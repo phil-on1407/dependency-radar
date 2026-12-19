@@ -1,3 +1,4 @@
+mod advisory_link;
 mod upgrades;
 mod setup;
 mod assistant;
@@ -1052,7 +1053,7 @@ pub fn run() {
             commands::clear_advisory_cache,
             commands::apply_scan_retention,
             commands::reset_app_settings,
-            commands::open_external_url,
+            commands::open_external_url,advisory_link::open_advisory_detail,
             commands::list_ai_profiles,
             commands::provider_vault,commands::configure_session_provider,commands::test_saved_origin,
             commands::save_ai_profile,

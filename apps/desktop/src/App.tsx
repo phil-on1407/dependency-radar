@@ -44,6 +44,7 @@ import { FindingAssistant } from "./views/AiAssistantPanel.js";
 import { SavedReview } from "./views/ReviewDecisionPanel.js";
 import { HistoryCompare } from "./views/HistoryCompare.js";
 import { Portfolio, useProjectTree, type EpssCatalog, type KevCatalog } from "./views/Portfolio.js";
+import { DependencyActions } from "./views/DependencyActions.js";
 import { DependencyNetwork, NetworkInspector } from "./views/DependencyNetwork.js";
 import { Usage } from "./views/Usage.js";
 import { ReportsView } from "./views/ReportsView.js";
@@ -592,8 +593,9 @@ export function App({ bridge = tauriBridge }: AppProps) {
           <dt>Workspace</dt><dd>{node.workspace}</dd>
           {node.sourceLocator && <><dt>Source</dt><dd>{node.sourceLocator}{node.sourceLineSpan && `:${node.sourceLineSpan[0]}`}</dd></>}
           {occurrence?.relativeLocator && <><dt>Locator</dt><dd>{occurrence.relativeLocator}</dd></>}
-          <dt>Advisories</dt><dd>{node.advisoryIds.join(", ") || "No verified advisory evidence"}</dd>
+          {!node.advisoryIds.length && <><dt>Advisories</dt><dd>No verified advisory evidence</dd></>}
         </dl>
+        {scanEnvelope && <DependencyActions key={scanEnvelope.scanId+node.occurrenceId} scan={scanEnvelope} occurrenceId={node.occurrenceId}/>}
         {activeProjectKey && !github && occurrence?.ecosystem === "npm" && occurrence.relativeLocator &&
           <Usage key={`${scanEnvelope?.scanId}:${node.pathId}`} projectKey={activeProjectKey} name={node.alias ?? node.canonicalName} />}
         </>

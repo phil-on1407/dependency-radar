@@ -1,3 +1,4 @@
+import { DependencyActions } from "./DependencyActions.js";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type Ref } from "react";
 import type { ProtocolEnvelope, ScanReport } from "@philon-radar/contracts";
 import { AlertTriangleIcon, CheckCircleIcon, PackageIcon, SearchInput, type DependencyTreeNode as Row } from "@philon-radar/ui";
@@ -171,10 +172,9 @@ export function NetworkInspector({scan,node,nodes,selectedFindingId,onFinding,on
   const status=state(scan,node);
   const parent=nodes.find(n=>n.pathId===node.parentPathId);
   const fix=finding?fixFor(finding):undefined;
-  const id=finding?.aliases.find(a=>a.startsWith("CVE-"))??finding?.advisoryId;
   return <div className="net-detail">
     <h2>{node.canonicalName}{node.version!=="unresolved" && "@"+node.version}</h2>
-    <div className="net-state"><strong data-state={status}>{status}</strong>{id && <b>{id}</b>}</div>
+    <div className="net-state"><strong data-state={status}>{status}</strong></div>
     {matches.length>1 && <select className="radar-select" aria-label="Advisory for this version"
       value={finding?.id} onChange={event=>onFinding(event.target.value)}>
       {matches.map(f=><option key={f.id} value={f.id}>{f.aliases.find(a=>a.startsWith("CVE-"))??f.advisoryId} · {severity(f)}</option>)}
@@ -189,6 +189,7 @@ export function NetworkInspector({scan,node,nodes,selectedFindingId,onFinding,on
       {fix && <><dt>Candidate</dt><dd>{fix}</dd></>}
       {node.sourceLocator && <><dt>Source</dt><dd>{node.sourceLocator}{node.sourceLineSpan && ":"+node.sourceLineSpan[0]}</dd></>}
     </dl>
+    <DependencyActions key={scan.scanId+node.occurrenceId} scan={scan} occurrenceId={node.occurrenceId}/>
     <div className="net-guidance">
       <h3>Review evidence</h3>
       <strong>What to check</strong>

@@ -563,3 +563,29 @@ it("saves a scoped decision and reloads it after reopening Findings", async()=>{
   fireEvent.click(screen.getByRole("button",{name:"Findings"}));
   expect(await screen.findByText(/Reviewed offline/)).toBeTruthy();
 });
+
+it("links each CVE for the affected occurrence in Graph and Tree only",async()=>{
+  await openTestProject();
+  fireEvent.click(screen.getByRole("button",{name:"Dependencies"}));
+  fireEvent.click(screen.getByRole("button",{name:/lodash 4.17.20/}));
+  const cve=()=>screen.getByRole("link",{name:/CVE-2021-23337/});
+  expect(cve()).toHaveAttribute("href","https://nvd.nist.gov/vuln/detail/CVE-2021-23337");
+  fireEvent.click(screen.getByRole("button",{name:"Tree"}));
+  expect(cve()).toHaveAttribute("rel","noopener noreferrer");
+  fireEvent.click(screen.getByRole("button",{name:"Graph"}));
+  fireEvent.click(screen.getByRole("button",{name:/lodash 4.17.21/}));
+  expect(screen.queryByRole("link",{name:/CVE-2021-23337/})).toBeNull();
+});
+
+it("deduplicates CVE details, falls back to OSV and ignores unsafe IDs",async()=>{
+  const {detailLinks}=await import("./views/DependencyActions.js");
+  const f=testScan("B").payload.findings[0];
+  if(!f)throw new Error("Expected a test finding");
+  const links=detailLinks([
+    {...f,advisoryId:"CVE-2021-23337",aliases:["CVE-2021-23337","CVE-2026-12345"]},
+    {...f,aliases:[]},
+    {...f,advisoryId:"../unsafe",aliases:["CVE-2026-12345?redirect=bad"]},
+  ]);
+  expect([...links.keys()]).toEqual(["CVE-2021-23337","CVE-2026-12345",f.advisoryId]);
+  expect(links.get(f.advisoryId)).toBe("https://osv.dev/vulnerability/"+f.advisoryId);
+});
