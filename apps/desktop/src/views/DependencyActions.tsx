@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { Button } from "@philon-radar/ui";
 import { invoke } from "@tauri-apps/api/core";
 import type { Finding, ProtocolEnvelope, ScanReport } from "@philon-radar/contracts";
 import { isTauriRuntime } from "../bridge.js";
@@ -37,5 +38,46 @@ export function DependencyActions({scan,occurrenceId}:{
     </div>
     {!links.size && <small>No validated public link available.</small>}
     {failed && <small role="alert">Browser unavailable. Copy this address to open it manually. {failed}</small>}
+    {findings.some(f=>f.evidenceState==="affected") && <PatchPrompt scanId={scan.scanId} occurrenceId={occurrenceId}/>}
   </section>;
+}
+
+function PatchPrompt({scanId,occurrenceId}:{scanId:string;occurrenceId:string}){
+  const [text,setText]=useState("");
+  const [error,setError]=useState("");
+  const [status,setStatus]=useState<"idle"|"copying"|"copied"|"manual">("idle");
+  const [show,setShow]=useState(false);
+  useEffect(()=>{
+    let active=true;
+    void invoke<string>("dependency_patch_prompt",{scanId,occurrenceId,copy:false}).then(value=>{
+      if(active && typeof value==="string")setText(value);
+    }).catch(()=>{if(active)setError("A patch prompt requires a confirmed public package and saved advisory evidence.");});
+    return ()=>{active=false;};
+  },[scanId,occurrenceId]);
+
+  async function copy(){
+    setStatus("copying");
+    try{
+      if(isTauriRuntime() && /Mac/.test(navigator.platform)){
+        setText(await invoke<string>("dependency_patch_prompt",{scanId,occurrenceId,copy:true}));
+      }else{
+        await navigator.clipboard.writeText(text);
+      }
+      setStatus("copied");
+    }catch{
+      setShow(true);
+      setStatus("manual");
+    }
+  }
+
+  if(error)return <small role="status">{error}</small>;
+  if(!text)return <small role="status">Preparing patch prompt…</small>;
+  return <>
+    <Button variant="primary" disabled={status==="copying"} onClick={()=>void copy()}>Copy patch prompt</Button>
+    <small role="status">{status==="manual"?"Select and copy the prompt below.":status==="copied"?"Prompt copied.":"Generated locally. No AI request sent."}</small>
+    <details open={show} onToggle={e=>setShow(e.currentTarget.open)}>
+      <summary>Preview AI prompt</summary>
+      <textarea aria-label="Patch prompt" readOnly value={text} rows={10} onFocus={e=>e.currentTarget.select()}/>
+    </details>
+  </>;
 }

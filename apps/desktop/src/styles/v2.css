@@ -346,3 +346,6 @@
 .advisory-links { display:flex; gap:6px; flex-wrap:wrap; }
 .advisory-links a { color:var(--radar-primary); border:1px solid var(--radar-border); padding:4px 7px; font:12px/1.5 var(--radar-font-code); border-radius:6px; text-decoration:none; }
 .advisory-links a:hover { text-decoration:underline; }
+.dependency-actions small { font-size:12px; line-height:1.5; color:var(--radar-subtle); }
+.dependency-actions summary { font-weight:550; cursor:pointer; font-size:13px; }
+.dependency-actions textarea { width:100%; box-sizing:border-box; margin:8px 0 0; font:12px/1.55 var(--radar-font-code); color:var(--radar-ink); background:var(--radar-surface); border:1px solid var(--radar-border); padding:10px; border-radius:6px; resize:vertical; }

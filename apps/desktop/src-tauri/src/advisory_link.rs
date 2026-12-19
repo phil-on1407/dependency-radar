@@ -1,5 +1,5 @@
 // Only accept identifiers. Never pass a repository-provided URL to the system opener.
-fn detail_url(id: &str) -> Result<String, String> {
+pub(super) fn detail_url(id: &str) -> Result<String, String> {
     let invalid = "Invalid public advisory identifier.";
     if id.len() > 128
         || !id

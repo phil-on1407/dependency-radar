@@ -589,3 +589,34 @@ it("deduplicates CVE details, falls back to OSV and ignores unsafe IDs",async()=
   expect([...links.keys()]).toEqual(["CVE-2021-23337","CVE-2026-12345",f.advisoryId]);
   expect(links.get(f.advisoryId)).toBe("https://osv.dev/vulnerability/"+f.advisoryId);
 });
+
+it("prepares a local prompt on selection and only copies after the user asks",async()=>{
+  const draft="Check lodash 4.17.20 and CVE-2021-23337";
+  vi.mocked(invoke).mockReset().mockImplementation(async cmd=>cmd==="dependency_patch_prompt"?draft:[]);
+  const writeText=vi.fn().mockResolvedValueOnce(undefined).mockRejectedValueOnce(new Error("denied"));
+  const original=Object.getOwnPropertyDescriptor(navigator,"clipboard");
+  Object.defineProperty(navigator,"clipboard",{configurable:true,value:{writeText}});
+  try{
+    await openTestProject();
+    fireEvent.click(screen.getByRole("button",{name:"Dependencies"}));
+    fireEvent.click(screen.getByRole("button",{name:/lodash 4.17.20/}));
+    const copy=await screen.findByRole("button",{name:"Copy patch prompt"});
+    expect(invoke).toHaveBeenCalledWith("dependency_patch_prompt",{
+      scanId:"scan_demo_B",occurrenceId:"occ_report_lodash",copy:false,
+    });
+    expect(writeText).not.toHaveBeenCalled();
+    fireEvent.click(copy);
+    expect(await screen.findByText("Prompt copied.")).toBeTruthy();
+    expect(writeText).toHaveBeenCalledWith(draft);
+    fireEvent.click(copy);
+    expect(await screen.findByText(/Select and copy the prompt below/)).toBeTruthy();
+    expect(screen.getByLabelText("Patch prompt")).toHaveValue(draft);
+    expect(screen.queryByText("Prompt copied.")).toBeNull();
+    fireEvent.click(screen.getByRole("button",{name:/lodash 4.17.21/}));
+    expect(screen.queryByLabelText("Patch prompt")).toBeNull();
+    expect(vi.mocked(invoke).mock.calls.some(([cmd])=>cmd==="run_ai_action")).toBe(false);
+  } finally {
+    if(original)Object.defineProperty(navigator,"clipboard",original);
+    else Reflect.deleteProperty(navigator,"clipboard");
+  }
+});

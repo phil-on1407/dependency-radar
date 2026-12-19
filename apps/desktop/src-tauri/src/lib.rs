@@ -1,3 +1,4 @@
+mod patch_prompt;
 mod advisory_link;
 mod upgrades;
 mod setup;
@@ -1054,6 +1055,7 @@ pub fn run() {
             commands::apply_scan_retention,
             commands::reset_app_settings,
             commands::open_external_url,advisory_link::open_advisory_detail,
+            patch_prompt::dependency_patch_prompt,
             commands::list_ai_profiles,
             commands::provider_vault,commands::configure_session_provider,commands::test_saved_origin,
             commands::save_ai_profile,
