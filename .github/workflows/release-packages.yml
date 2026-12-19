@@ -1,0 +1,162 @@
+# Manual packaging matrix for Dependency Radar beta builds.
+# Publication to GitHub Releases or package registries is intentionally DISABLED.
+# Code signing and notarization must run in a separate protected workflow with
+# dedicated secrets — never pass signing credentials into untrusted build jobs.
+# Note: Replace version tags below with verified 40-char commit SHAs before
+# enabling this workflow in a hosted repository.
+
+name: Package Beta Builds (No Publish)
+
+on:
+  workflow_dispatch:
+    inputs:
+      package_desktop:
+        description: "Build Tauri desktop installers (requires Tauri CLI)"
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+jobs:
+  cli-archives:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-14
+            rust_target: aarch64-apple-darwin
+            label: macos-arm64
+          - os: macos-13
+            rust_target: x86_64-apple-darwin
+            label: macos-x64
+          - os: ubuntu-24.04
+            rust_target: x86_64-unknown-linux-gnu
+            label: linux-x64
+          - os: windows-2022
+            rust_target: x86_64-pc-windows-msvc
+            label: windows-x64
+    runs-on: ${{ matrix.os }}
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4.2.2
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4.1.0
+        with:
+          node-version: "22.14.0"
+
+      - name: Set up Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.rust_target }}
+
+      - name: Build release CLI binary
+        run: cargo build --release --locked -p philon-radar-cli --target ${{ matrix.rust_target }}
+
+      - name: Package and verify archive + SHA-256 (Unix)
+        if: runner.os != 'Windows'
+        shell: bash
+        run: |
+          BIN="target/${{ matrix.rust_target }}/release/philon-radar"
+          STAGE="dist-local/philon-radar-${{ matrix.label }}"
+          mkdir -p "$STAGE"
+          cp "$BIN" README.md LICENSE "$STAGE/"
+          tar -czf "dist-local/philon-radar-${{ matrix.label }}.tar.gz" -C dist-local "philon-radar-${{ matrix.label }}"
+          shasum -a 256 "dist-local/philon-radar-${{ matrix.label }}.tar.gz" > "dist-local/philon-radar-${{ matrix.label }}.tar.gz.sha256"
+          "$BIN" version --json
+          "$BIN" demo scan --case B --format json > /dev/null
+
+      - name: Package and verify archive + SHA-256 (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $bin = "target/${{ matrix.rust_target }}/release/philon-radar.exe"
+          $stage = "dist-local/philon-radar-${{ matrix.label }}"
+          New-Item -ItemType Directory -Force -Path $stage | Out-Null
+          Copy-Item $bin, README.md, LICENSE -Destination $stage
+          Compress-Archive -Path "$stage/*" -DestinationPath "dist-local/philon-radar-${{ matrix.label }}.zip" -Force
+          (Get-FileHash "dist-local/philon-radar-${{ matrix.label }}.zip" -Algorithm SHA256).Hash | Out-File "dist-local/philon-radar-${{ matrix.label }}.zip.sha256"
+          & $bin version --json
+          & $bin demo scan --case B --format json | Out-Null
+
+      - name: Upload unsigned CLI artifact (retention 14 days, no public release)
+        uses: actions/upload-artifact@v4.5.0
+        with:
+          name: cli-${{ matrix.label }}
+          path: dist-local/*.{tar.gz,zip,sha256}
+          retention-days: 14
+
+  desktop-installers:
+    if: ${{ inputs.package_desktop }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-14
+            rust_target: aarch64-apple-darwin
+            bundles: dmg
+            label: macos-arm64-dmg
+          - os: macos-13
+            rust_target: x86_64-apple-darwin
+            bundles: dmg
+            label: macos-x64-dmg
+          - os: ubuntu-24.04
+            rust_target: x86_64-unknown-linux-gnu
+            bundles: deb,appimage
+            label: linux-x64-deb-appimage
+          - os: windows-2022
+            rust_target: x86_64-pc-windows-msvc
+            bundles: nsis,msi
+            label: windows-x64-nsis-msi
+    runs-on: ${{ matrix.os }}
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4.2.2
+
+      - name: Install Linux Tauri system libraries
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev build-essential curl wget file libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev pkg-config
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4.1.0
+        with:
+          node-version: "22.14.0"
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@v4.0.0
+        with:
+          version: "10.8.1"
+
+      - name: Set up Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.rust_target }}
+
+      - name: Install JS dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build desktop web bundle
+        run: pnpm build:web
+
+      - name: Install pinned Tauri CLI
+        run: cargo install tauri-cli --version "^2.0.0" --locked
+
+      - name: Build unsigned desktop installers (signing intentionally separate)
+        run: cargo tauri build --target ${{ matrix.rust_target }} --bundles ${{ matrix.bundles }}
+
+      - name: Record checksums
+        shell: bash
+        run: |
+          find apps/desktop/src-tauri/target/${{ matrix.rust_target }}/release/bundle -type f \( -name '*.dmg' -o -name '*.deb' -o -name '*.AppImage' -o -name '*.exe' -o -name '*.msi' \) -print0 | xargs -0 shasum -a 256 > dist-local/desktop-${{ matrix.label }}.sha256 || true
+
+      - name: Upload unsigned desktop artifacts (retention 14 days, no public release)
+        uses: actions/upload-artifact@v4.5.0
+        with:
+          name: desktop-${{ matrix.label }}
+          path: |
+            apps/desktop/src-tauri/target/${{ matrix.rust_target }}/release/bundle/**/*
+            dist-local/desktop-${{ matrix.label }}.sha256
+          retention-days: 14

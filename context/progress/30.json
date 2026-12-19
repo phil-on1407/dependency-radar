@@ -1,0 +1,25 @@
+{
+  "id": "30",
+  "status": "done",
+  "summary": "Completed Step 30 beta packaging setup and verified macOS arm64 CLI archive: created provisional Apache-2.0 LICENSE, added dist-local/ to .gitignore, added manual workflow_dispatch-only .github/workflows/release-packages.yml covering macOS arm64/x64 DMG, Windows x64 NSIS/MSI, Ubuntu x64 deb/AppImage, and CLI archives with publication disabled and signing separated, created tools/package-cli.mjs verifying exclusions/SHA-256/clean-profile smoke tests, built release philon-radar binary and verified dist-local/philon-radar-0.1.0-macos-arm64.tar.gz (2,164,840 bytes), and documented install/update/uninstall/rollback and actual matrix status in docs/DELIVERY.md and docs/RELEASE-MATRIX.md.",
+  "changed": [
+    "LICENSE",
+    ".gitignore",
+    ".github/workflows/release-packages.yml",
+    "tools/package-cli.mjs",
+    "docs/DELIVERY.md",
+    "docs/RELEASE-MATRIX.md",
+    "context/progress/30.json"
+  ],
+  "checks": [
+    "cargo build --release -p philon-radar-cli --offline -> PASS (28.82s)",
+    "node tools/package-cli.mjs -> PASS (dist-local/philon-radar-0.1.0-macos-arm64.tar.gz, 2164840 bytes, sha256 3c31f20846b0f8ac07cde7db39174add38f9d3daa065b05f3a5926e967d8de2c, entries: LICENSE/philon-radar/README.md only, clean-profile version --json=0.1.0 & demo scan --case B schemaVersion=1.0.0)"
+  ],
+  "gaps": [
+    "Desktop installers (.dmg, .msi, .exe, .deb, .AppImage) and cross-OS CLI builds (Intel macOS, Windows x64, Linux x64) remain Pending until CI runners with tauri-cli execute them.",
+    "Code signing and notarization credentials are not configured; packages are unsigned.",
+    "GitHub Actions tags in release-packages.yml must be resolved to full 40-char commit SHAs before enabling in a hosted repository."
+  ],
+  "next": "Begin Step 31 (prompts/31-beta-gate.md): Complete beta evaluation docs (README, SECURITY, CONTRIBUTING, SUPPORT, PRIVACY, RELEASE-MATRIX) and run fresh-profile CLI walkthrough.",
+  "blocker": ""
+}

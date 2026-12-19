@@ -18,5 +18,6 @@ coverage/
 context/progress/*.tmp-*
 .claude/settings.local.json
 .local-review/
+dist-local/
 *.tsbuildinfo
 .vite/
