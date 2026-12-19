@@ -92,6 +92,7 @@ export interface SettingsViewProps {
   onResetSettings?: (() => void | Promise<void>) | undefined;
   onRemoveActiveProject?: (() => void | Promise<void>) | undefined;
   onRevokeConsent?: (() => void | Promise<void>) | undefined;
+  onVault?: (id:string, origin:string, operation:"save"|"load"|"delete")=>Promise<void>;
   onSaveAiKey?: ((profileId: string, baseUrl: string, modelId: string, key: string) => void | Promise<void>) | undefined;
   onDeleteAiKey?: ((profileId: string) => void | Promise<void>) | undefined;
   onApplyRetention?: ((count:number)=>Promise<void>) | undefined;
@@ -106,7 +107,7 @@ export function SettingsView({
   onResetSettings,
   onRemoveActiveProject,
   onRevokeConsent,
-  onSaveAiKey,
+  onSaveAiKey, onVault,
   onDeleteAiKey,
   onTestAiConnection,
   onApplyRetention,
@@ -117,6 +118,7 @@ export function SettingsView({
   const [aiBaseUrl, setAiBaseUrl] = useState<string>(DEFAULT_AI_PRESET.defaultBaseUrl);
   const [aiModelId, setAiModelId] = useState<string>("");
   const [aiKeyInput, setAiKeyInput] = useState<string>("");
+  const [vaultBusy,setVaultBusy]=useState(false);
   const [storedAiKeys, setStoredAiKeys] = useState<Record<string, boolean>>({});
   function perform(action:()=>void|Promise<void>, success:string, done?:()=>void) {
     const finish=()=>{done?.();setStatusMessage(success);};
@@ -129,6 +131,18 @@ export function SettingsView({
     } catch { setStatusMessage("Action unavailable."); }
   }
   const activePreset = AI_PRESETS.find((p) => p.id === selectedAiId) ?? DEFAULT_AI_PRESET;
+
+  async function vault(operation:"save"|"load"|"delete"){
+    if(!onVault)return;
+    setVaultBusy(true);
+    try{
+      await onVault(activePreset.id,aiBaseUrl,operation);
+      setStoredAiKeys(prev=>({...prev,[activePreset.id]:operation!=="delete"}));
+      setAiKeyInput("");
+      setStatusMessage({save:"Provider key saved to the OS vault.",load:"Key loaded for this session.",delete:"Vault and session keys deleted."}[operation]);
+    }catch(e){setStatusMessage(typeof e==="string"?e:"Vault unavailable. Use session storage.");}
+    finally{setVaultBusy(false);}
+  }
 
   return (
     <div style={{ maxWidth: "700px", display: "flex", flexDirection: "column", gap: "16px" }}>
@@ -243,6 +257,7 @@ export function SettingsView({
                 const next = AI_PRESETS.find((p) => p.id === e.target.value) ?? DEFAULT_AI_PRESET;
                 setSelectedAiId(next.id);
                 setAiBaseUrl(next.defaultBaseUrl);
+                setAiModelId("");
                 setAiKeyInput("");
               }}
             >
@@ -275,7 +290,7 @@ export function SettingsView({
         </label>
         {activePreset.requiresKey && (
           <label style={{ display: "flex", flexDirection: "column", gap: "4px", fontSize: "12px" }}>
-            API key (masked, session-only until OS vault integration)
+            API key (masked, session memory by default)
             <input
               type="password"
               autoComplete="off"
@@ -292,7 +307,7 @@ export function SettingsView({
         <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
           <Button
             variant="secondary"
-            disabled={!onSaveAiKey}
+            disabled={vaultBusy||!onSaveAiKey}
             onClick={()=>{
               if(!onSaveAiKey) return;
               const key=aiKeyInput;
@@ -313,7 +328,7 @@ export function SettingsView({
           </Button>
           <Button
             variant="ghost"
-            disabled={!onDeleteAiKey}
+            disabled={vaultBusy||!onDeleteAiKey}
             onClick={()=>onDeleteAiKey && perform(()=>onDeleteAiKey(activePreset.id),"Session key deleted.",()=>{
               setStoredAiKeys(prev=>({...prev,[activePreset.id]:false}));setAiKeyInput("");
             })}
@@ -321,6 +336,17 @@ export function SettingsView({
             Delete AI key
           </Button>
         </div>
+        {activePreset.requiresKey && onVault && <details>
+          <summary>Optional OS credential vault</summary>
+          <p>Save the profile first. Saving to the vault replaces the key for this provider.
+          After restart, save the same endpoint and model with a blank key, then load the vault key.
+          Delete AI key above clears the session only.</p>
+          <div style={{display:"flex",gap:8,flexWrap:"wrap"}}>
+            <Button disabled={vaultBusy||!!aiKeyInput} onClick={()=>void vault("save")}>Save session key to vault</Button>
+            <Button disabled={vaultBusy||!!aiKeyInput} onClick={()=>void vault("load")}>Load from vault</Button>
+            <Button disabled={vaultBusy} onClick={()=>void vault("delete")}>Delete vault and session keys</Button>
+          </div>
+        </details>}
 
       </section>
 

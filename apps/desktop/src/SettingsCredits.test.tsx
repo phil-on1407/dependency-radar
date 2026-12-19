@@ -100,3 +100,13 @@ it("never reports a failed native permission change as successful", async () => 
   expect(await screen.findByText(/Action failed/)).toBeTruthy();
   expect(screen.queryByText("Project approval revoked.")).toBeNull();
 });
+
+it("does not access the OS vault on mount or when saving a session", async()=>{
+  const vault=vi.fn().mockResolvedValue(undefined);
+  render(<SettingsView theme="light" onThemeChange={vi.fn()} onVault={vault} onSaveAiKey={vi.fn()}/>);
+  fireEvent.click(screen.getByRole("button",{name:"Save AI profile"}));
+  expect(vault).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByText("Load from vault"));
+  expect(await screen.findByText("Key loaded for this session.")).toBeTruthy();
+  expect(vault).toHaveBeenCalledWith("openai","https://api.openai.com/v1","load");
+});

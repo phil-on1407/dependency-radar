@@ -636,6 +636,7 @@ export function App({ bridge = tauriBridge }: AppProps) {
           onApplyRetention={activeProjectKey ? async keepLatest => {
             await invoke("apply_scan_retention",{projectKey:activeProjectKey,keepLatest});
           } : undefined}
+          onVault={async(profileId,baseUrl,operation)=>{await invoke("provider_vault",{profileId,baseUrl,operation});}}
           onSaveAiKey={async (profileId,baseUrl,modelId,rawSecret)=>{
             await invoke("configure_session_provider",{profileId,baseUrl,modelId,rawSecret});
           }}

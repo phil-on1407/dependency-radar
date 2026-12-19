@@ -35,3 +35,4 @@ pub use types::{
     AiError, AiProfileSummary, CancellationHandle, ConnectionTestResult, ProviderCapabilities,
     ProviderKind, ProviderProfile, SecretStorageMode,
 };
+pub mod vault;

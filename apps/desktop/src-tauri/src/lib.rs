@@ -795,6 +795,20 @@ mod commands {
     }
 
     #[tauri::command]
+    pub async fn provider_vault(state:tauri::State<'_,DesktopState>,profile_id:String,base_url:String,operation:String)->Result<(),String>{
+        let state=state.inner().clone();
+        tauri::async_runtime::spawn_blocking(move||{
+            let profile=state.ai_registry.lock().map_err(|_|"AI registry unavailable.")?
+                .get_profile(&profile_id).map_err(|_|"Unknown provider.")?;
+            if !profile.enabled || profile.base_url!=base_url {
+                return Err("Save the displayed profile before accessing the OS vault.".into());
+            }
+            philon_radar_ai::vault::provider_vault(&profile,state.ai_secrets.as_ref(),&operation)
+                .map_err(|e|e.to_string())
+        }).await.map_err(|_|"Vault request interrupted.")?
+    }
+
+    #[tauri::command]
     pub fn configure_session_provider(state:tauri::State<'_,DesktopState>,profile_id:String,base_url:String,model_id:String,raw_secret:String)->Result<(),String>{
         let mut registry=state.ai_registry.lock().map_err(|_|"AI registry unavailable.")?;
         let mut profile=registry.get_profile(&profile_id).map_err(|_|"Unknown provider.")?;
@@ -974,7 +988,7 @@ pub fn run() {
             commands::reset_app_settings,
             commands::open_external_url,
             commands::list_ai_profiles,
-            commands::configure_session_provider,commands::test_saved_origin,
+            commands::provider_vault,commands::configure_session_provider,commands::test_saved_origin,
             commands::save_ai_profile,
             commands::set_ai_secret,
             commands::delete_ai_secret,
