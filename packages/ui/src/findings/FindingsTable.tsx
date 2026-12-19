@@ -17,6 +17,7 @@ export interface FindingTableRow {
   pathCount: number;
   fixedVersion: string | null;
   scope: "Runtime" | "Dev / CI" | "Mixed" | "Optional" | "Peer" | "Unknown";
+  forecast?: string|null;
   kevListed: boolean | null;
   kevStale?: boolean;
   coverageComplete: boolean;
@@ -280,6 +281,7 @@ export function FindingsTable({
                     </td>
                     <td style={{ padding: "9px 10px", whiteSpace: "nowrap" }}>
                       <span>{row.severityLabel}{row.severityScore !== undefined && ` · ${row.severityScore.toFixed(1)}`}</span>
+                      {row.forecast && <div><small>EPSS · {row.forecast}</small></div>}
                       {row.kevListed && (
                         <span style={{ marginLeft: "6px" }}>
                           <StatusBadge tone="critical">KEV{row.kevStale && " (stale)"}</StatusBadge>

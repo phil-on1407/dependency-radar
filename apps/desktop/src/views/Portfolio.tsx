@@ -6,8 +6,10 @@ import { tauriBridge, type ScanModeKey } from "../bridge.js";
 type Alert = { id:string; package:string; versions:string[]; paths:string[]; aliases:string[] };
 type Project = { key:string; name:string; status:string; ended:string; mode:ScanModeKey; missing:boolean; partial:boolean; stale:boolean; approved:boolean; candidates:string[]; unchecked:number; kev:number|null; alerts:Alert[]; packages:string[] };
 
+export type EpssCatalog = {date:string;scores:Record<string,number>;stale:boolean};
 export type KevCatalog = {date:string; ids:string[]; stale:boolean};
-export function Portfolio({onOpen, onProjects, kev, setKev}: {
+export function Portfolio({onOpen, onProjects, kev, setKev,epss,setEpss}: {
+  epss?:EpssCatalog|undefined; setEpss?:(value:EpssCatalog|undefined)=>void;
   kev:KevCatalog|undefined; setKev:(value:KevCatalog|undefined)=>void;
   onOpen:(key:string)=>void; onProjects:()=>void}) {
   const [rows, setRows] = useState<Project[]>([]);
@@ -15,6 +17,12 @@ export function Portfolio({onOpen, onProjects, kev, setKev}: {
   const [notice, setNotice] = useState("Loading saved projects…");
   const [pending, setPending] = useState<string[]>([]);
   const [failures, setFailures] = useState<Record<string,string>>({});
+  async function forecast(file: File) {
+    try {
+      if (file.size>16777216) throw new Error("EPSS file exceeds 16 MiB.");
+      setEpss?.(await invoke("epss_catalog", {raw:await file.text()}));
+    } catch(e){setEpss?.(undefined);setNotice(String(e));}
+  }
   async function catalog(file: File) {
     try {
       if (file.size>16777216) throw new Error("KEV file exceeds 16 MiB.");
@@ -85,6 +93,10 @@ export function Portfolio({onOpen, onProjects, kev, setKev}: {
     <details><summary>Local KEV catalog{kev ? ` · ${kev.date}${kev.stale ? " · Stale" : ""}` : " · Not loaded"}</summary>
       <label>Session only <input type="file" accept=".json" onChange={e=>{const file=e.target.files?.[0]; if(file) void catalog(file);}} /></label>
     </details>
+    {setEpss && <details><summary>Local EPSS forecast{epss ? " · "+epss.date+(epss.stale?" · Stale":"") : " · Not loaded"}</summary>
+      <label>FIRST EPSS JSON <input type="file" accept=".json" onChange={e=>{const file=e.target.files?.[0];if(file)void forecast(file);}}/></label>
+      <p>Session only. Findings shows the highest reported 30-day probability across matching CVE aliases.</p>
+    </details>}
     {visible.map(r=><article key={r.key}>
       <div className="portfolio-row">
         <div><strong>{r.name}</strong><br/><small>{r.mode.replaceAll("_"," ")} · {new Date(r.ended).toLocaleString()}</small></div>

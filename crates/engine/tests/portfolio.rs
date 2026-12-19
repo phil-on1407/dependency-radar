@@ -101,3 +101,14 @@ fn trend_uses_latest_snapshot_each_day_and_does_not_treat_partial_as_zero() {
     assert!(store.trend("p").unwrap()[0]["count"].is_null());
     assert!(store.trend("other").unwrap().is_empty());
 }
+
+#[test]
+fn local_forecasts_keep_dated_zero_separate_from_missing_and_reject_future_feeds() {
+    let raw=r#"{"data":[{"cve":"CVE-2026-1001","epss":"0","percentile":"0.01","date":"2020-01-01"}]}"#;
+    let feed=epss(raw).unwrap();
+    assert_eq!(feed["stale"],true);
+    assert_eq!(feed["scores"]["CVE-2026-1001"],0.0);
+    assert!(feed["scores"].get("CVE-2026-2002").is_none());
+    assert!(epss(&raw.replace("2020","2999")).is_err());
+    assert!(kev(r#"{"dateReleased":"2999-01-01T00:00:00Z","vulnerabilities":[]}"#).is_err());
+}

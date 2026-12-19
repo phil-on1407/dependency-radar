@@ -42,7 +42,7 @@ import { UpgradePlanView } from "./views/UpgradePlanView.js";
 import { FindingAssistant } from "./views/AiAssistantPanel.js";
 import { SavedReview } from "./views/ReviewDecisionPanel.js";
 import { HistoryCompare } from "./views/HistoryCompare.js";
-import { Portfolio, type KevCatalog } from "./views/Portfolio.js";
+import { Portfolio, type EpssCatalog, type KevCatalog } from "./views/Portfolio.js";
 import { DependencyNetwork, NetworkInspector } from "./views/DependencyNetwork.js";
 import { Usage } from "./views/Usage.js";
 import { ReportsView } from "./views/ReportsView.js";
@@ -93,6 +93,7 @@ export function App({ bridge = tauriBridge }: AppProps) {
   const [activeProjectKey, setActiveProjectKey] = useState<string | null>(null);
   const [activeProjectName, setActiveProjectName] = useState<string | null>(null);
   const [activeRootExists, setActiveRootExists] = useState<boolean>(true);
+  const [epss,setEpss]=useState<EpssCatalog>();
   const [kev, setKev] = useState<KevCatalog>();
   const [scanMode, setScanMode] = useState<ScanModeKey>("local_only");
   const [monitorEpoch,setMonitorEpoch]=useState(0);
@@ -236,6 +237,10 @@ export function App({ bridge = tauriBridge }: AppProps) {
             : scopes.has("optional")
               ? "Optional"
               : scopes.has("dev") || scopes.has("build") ? "Dev / CI" : scopes.has("peer") ? "Peer" : "Unknown";
+      const probabilities = [f.advisoryId,...f.aliases].flatMap(id=>{
+        const value=epss?.scores[id];
+        return typeof value==="number" ? [value] : [];
+      });
       const workspaces = findingWorkspaces(f,occurrences);
       const fixedVersion = fixFor(f) ?? null;
       return {
@@ -253,6 +258,8 @@ export function App({ bridge = tauriBridge }: AppProps) {
         pathCount: f.affectedPaths.length + f.unknownPaths.length,
         fixedVersion,
         scope,
+        forecast:epss ? (probabilities.length ? (Math.max(...probabilities)*100).toFixed(2)+"%" : "Unavailable")+
+          " · "+epss.date+(epss.stale?" · stale":"") : null,
         kevListed: kev ? [f.advisoryId, ...f.aliases].some(id=>listed.has(id)) : null,
         kevStale: kev?.stale ?? false,
         coverageComplete: scanEnvelope.coverage.complete,
@@ -260,7 +267,7 @@ export function App({ bridge = tauriBridge }: AppProps) {
         summary: adv?.summary ?? "No upstream summary recorded.",
       };
     });
-  }, [scanEnvelope, kev]);
+  }, [scanEnvelope, kev, epss]);
 
   const activeFindingDetail: RiskInspectorDetail | null = useMemo(() => {
     if (!scanEnvelope || activeNav !== "findings" || findingRows.length === 0) return null;
@@ -600,7 +607,7 @@ export function App({ bridge = tauriBridge }: AppProps) {
     if (scanning && (activeNav === "overview" || activeNav === "portfolio")) return null;
 
     if (activeNav === "portfolio") {
-      return <Portfolio kev={kev} setKev={setKev} onOpen={key => void handleSelectRealProject(key)} onProjects={()=>{
+      return <Portfolio epss={epss} setEpss={setEpss} kev={kev} setKev={setKev} onOpen={key => void handleSelectRealProject(key)} onProjects={()=>{
         ++requestGenRef.current;
         setCheckInstalled(false);
         setScanMode("local_only");

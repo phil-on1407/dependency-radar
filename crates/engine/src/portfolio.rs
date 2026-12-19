@@ -187,7 +187,21 @@ pub fn kev(raw: &str) -> Result<serde_json::Value, String> {
         .map_err(|_| "Invalid KEV JSON.")?;
     let date = DateTime::parse_from_rfc3339(&catalog.date_released)
         .map_err(|_| "Missing KEV timestamp.")?;
+    if date > Utc::now() { return Err("KEV catalog is future dated.".into()); }
     Ok(
         serde_json::json!({"date":catalog.date_released,"ids":catalog.entries.keys().collect::<Vec<_>>(),"stale":Utc::now().timestamp()-date.timestamp()>7*86400}),
     )
+}
+
+pub fn epss(raw:&str)->Result<serde_json::Value,String> {
+    let catalog=philon_radar_advisory::parse_epss_json(raw.as_bytes(), 16*1024*1024,false)
+        .map_err(|_|"Invalid FIRST EPSS JSON.")?;
+    let date=chrono::NaiveDate::parse_from_str(&catalog.score_date,"%Y-%m-%d")
+        .map_err(|_|"Missing EPSS score date.")?;
+    let age=(Utc::now().date_naive()-date).num_days();
+    if age<0 || catalog.entries.values().any(|e|e.score_date!=catalog.score_date){
+        return Err("Use a single EPSS score date through today.".into());
+    }
+    let scores=catalog.entries.iter().map(|(k,e)|(k,e.probability)).collect::<std::collections::BTreeMap<_,_>>();
+    Ok(serde_json::json!({"date":catalog.score_date,"scores":scores,"stale":age>7}))
 }

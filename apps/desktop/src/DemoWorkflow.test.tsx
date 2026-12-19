@@ -492,7 +492,8 @@ it("filters on the actual workspace and a session KEV catalog imported in Portfo
   const project={...scan,payload:{...scan.payload,occurrences:scan.payload.occurrences.map(o=>
     o.id==="occ_root" ? {...o,workspace:"apps/worker"} : o)}};
   vi.mocked(invoke).mockImplementation(async cmd=>cmd==="kev_catalog"
-    ? {date:"2026-12-18",ids:["CVE-2021-23337"],stale:true} : []);
+    ? {date:"2026-12-18",ids:["CVE-2021-23337"],stale:true}
+    : cmd==="epss_catalog" ? {date:"2025-01-01",scores:{"CVE-2021-23337":0},stale:true} : []);
   render(<App bridge={{
     getAppInfo:async()=>({brand:DEFAULT_BRAND,version:"0.1.0",protocolMajor:1,protocolSchemaVersion:"1.0.0",localOnlyDefault:true}),
     openProject:async()=>project,
@@ -507,11 +508,14 @@ it("filters on the actual workspace and a session KEV catalog imported in Portfo
   fireEvent.click(screen.getByRole("button",{name:"Portfolio"}));
   fireEvent.change(screen.getByLabelText(/Session only/),{target:{files:[{size:2,text:async()=>"{}"}]}});
   await screen.findByText(/Local KEV catalog · 2026-12-18/);
+  fireEvent.change(screen.getByLabelText(/FIRST EPSS JSON/),{target:{files:[{size:2,text:async()=>"{}"}]}});
+  await screen.findByText(/Local EPSS forecast · 2025-01-01/);
   fireEvent.click(screen.getByRole("button",{name:"Findings"}));
   fireEvent.change(screen.getByLabelText("Filter by workspace"),{target:{value:"apps/worker"}});
   fireEvent.click(screen.getByLabelText(/KEV only/));
   await screen.findByText("Saved decisions (0)");
   expect(screen.getByRole("table")).toHaveTextContent("KEV (stale)");
+  expect(screen.getByRole("table")).toHaveTextContent("EPSS · 0.00% · 2025-01-01 · stale");
 });
 
 it("keeps a zero-score advisory visible even without graph paths", async()=>{

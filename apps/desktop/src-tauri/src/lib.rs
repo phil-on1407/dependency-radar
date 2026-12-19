@@ -377,6 +377,8 @@ async fn run_job(
 mod commands {
     use super::*;
     #[tauri::command]
+    pub fn epss_catalog(raw:String)->Result<serde_json::Value,String>{philon_radar_engine::portfolio::epss(&raw)}
+    #[tauri::command]
     pub fn kev_catalog(raw:String)->Result<serde_json::Value,String>{philon_radar_engine::portfolio::kev(&raw)}
     #[tauri::command]
     pub fn portfolio(state:tauri::State<'_,DesktopState>)->Result<Vec<philon_radar_engine::portfolio::Row>,String>{
@@ -919,7 +921,7 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             commands::usage,
             commands::review_snapshot_keys,
-            commands::kev_catalog,commands::portfolio,commands::portfolio_consent,commands::refresh_project,
+            commands::epss_catalog,commands::kev_catalog,commands::portfolio,commands::portfolio_consent,commands::refresh_project,
             commands::sbom,
             commands::offline_index,
             commands::get_app_info,
