@@ -267,6 +267,11 @@ it("distinguishes an online scan awaiting OSV approval from a checked result", a
   expect(screen.getByRole("button",{name:"Review public lookups"})).toBeEnabled();
   expect(screen.queryByText("No matches in the checked packages")).toBeNull();
   expect(refreshProject).toHaveBeenCalledTimes(1);
+  refreshProject.mockReturnValueOnce(new Promise(()=>{}));
+  fireEvent.click(screen.getByRole("button",{name:"Rescan"}));
+  expect(screen.getByRole("progressbar")).toBeInTheDocument();
+  expect(screen.queryByText(/Scan finished/)).toBeNull();
+  expect(screen.queryByText("OSV approval required")).toBeNull();
 });
 
 it("separates unmatched references from attempted keys and shows why a package was excluded", async()=>{

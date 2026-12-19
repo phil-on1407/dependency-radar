@@ -581,6 +581,7 @@ export function App({ bridge = tauriBridge }: AppProps) {
   );
 
   const renderMainContent = () => {
+    if (scanning && (activeNav === "overview" || activeNav === "portfolio")) return null;
 
     if (activeNav === "portfolio") {
       return <Portfolio onOpen={key => void handleSelectRealProject(key)} onProjects={()=>{
