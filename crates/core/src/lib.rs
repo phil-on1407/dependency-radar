@@ -1,6 +1,7 @@
 pub mod advisory;
 pub mod brand;
 pub mod compare;
+pub mod consent;
 pub mod fixtures;
 pub mod model;
 pub mod protocol;
@@ -8,6 +9,11 @@ pub mod protocol;
 pub use advisory::{AdvisoryLookup, LookupError, LookupKey, LookupResult};
 pub use brand::{app_info, app_info_with_brand, AppInfo, BrandIdentity};
 pub use compare::compare_scans;
+pub use consent::{
+    authorize_outbound_keys, build_outbound_preview, validate_advisory_destination,
+    ConsentDuration, ConsentError, ExcludedOutboundEntry, OutboundDecision, OutboundPreview,
+    ProjectConsentPolicy, APPROVED_ADVISORY_DESTINATIONS, OSV_API_DESTINATION,
+};
 pub use fixtures::{
     reject_fixture_for_mode, DemoCaseId, DemoModeToken, FixtureCaseData, FixtureCaseReader,
     FixtureError, FixtureSourceFile, FixtureTransport, FIXTURE_DATE_PLACEHOLDER, FIXTURE_SIGNPOST,

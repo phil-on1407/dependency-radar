@@ -1,3 +1,7 @@
+pub mod scan;
+
+pub use scan::{project_key_for_root, run_repository_scan, RepositoryScanOptions};
+
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 

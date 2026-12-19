@@ -570,14 +570,23 @@ export function App({ bridge = tauriBridge }: AppProps) {
 
     if (activeNav === "settings") {
       return (
-        <div style={{ maxWidth: "620px", display: "flex", flexDirection: "column", gap: "12px" }}>
-          <h1 className="demo-heading">Settings</h1>
-          <p className="demo-subtitle">
-            Local-only mode is active by default. No advisory requests or AI calls are sent.
+        <div style={{ maxWidth: "660px", display: "flex", flexDirection: "column", gap: "14px" }}>
+          <h1 className="demo-heading">Settings &amp; Privacy</h1>
+          <p className="demo-subtitle" style={{ marginBottom: 0 }}>
+            Local-only mode is active by default. No advisory requests or AI calls are sent without
+            per-project review and explicit approval.
           </p>
           <Callout
+            title="Default scan mode: Local only"
+            description="Discovery and lockfile parsing read approved data files only. Advisory data is marked Not checked until an offline index or reviewed online destination is approved."
+          />
+          <Callout
+            title="Approved advisory destination allowlist"
+            description="Only https://api.osv.dev is eligible for future online lookups (scheduled for step 13). Private, local, git, unknown, and unseen public packages are blocked in the Rust backend."
+          />
+          <Callout
             title="Offline sample isolation"
-            description="Sample scenarios A, B, C, and D use synthetic fixture data and are never stored in real project history."
+            description="Sample scenarios A, B, C, and D use synthetic fixture data and are rejected from real SQLite project history."
           />
         </div>
       );

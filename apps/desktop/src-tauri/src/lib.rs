@@ -2,9 +2,12 @@ use std::path::PathBuf;
 use std::str::FromStr;
 
 use philon_radar_core::{
-    app_info, AppInfo, ComparisonReport, DemoCaseId, ProtocolEnvelope, ScanReport,
+    app_info, build_outbound_preview, AppInfo, ComparisonReport, DemoCaseId, OutboundPreview,
+    ProtocolEnvelope, ScanMode, ScanReport, OSV_API_DESTINATION,
 };
-use philon_radar_engine::{run_demo_compare, run_demo_scan};
+use philon_radar_engine::{
+    run_demo_compare, run_demo_scan, run_repository_scan, RepositoryScanOptions,
+};
 use philon_radar_local::{discover_repository, CancellationFlag, DiscoveryLimits, DiscoveryPreview};
 
 fn resolve_fixtures_dir() -> Result<PathBuf, String> {
@@ -62,9 +65,60 @@ mod commands {
         )
         .map_err(|e| e.to_string())
     }
+
+    /// Scans a real repository locally (or previews incomplete online state when no client exists).
+    #[tauri::command]
+    pub fn scan_project(
+        root_path: String,
+        mode: String,
+        check_installed: bool,
+    ) -> Result<ProtocolEnvelope<ScanReport>, String> {
+        let scan_mode = match mode.as_str() {
+            "local_only" | "local-only" => ScanMode::LocalOnly,
+            "authorized_online" | "online" => ScanMode::AuthorizedOnline,
+            other => return Err(format!("Invalid scan mode '{other}'.")),
+        };
+        let cancel = CancellationFlag::new();
+        run_repository_scan(RepositoryScanOptions {
+            root: std::path::Path::new(&root_path),
+            mode: scan_mode,
+            check_installed,
+            destination: OSV_API_DESTINATION,
+            consent_policy: None,
+            lookup: None,
+            storage: None,
+            cancel: &cancel,
+        })
+        .map_err(|e| e.to_string())
+    }
+
+    /// Previews exact public lookup tuples and excluded entries before any outbound request.
+    #[tauri::command]
+    pub fn preview_outbound_consent(
+        root_path: String,
+        destination: Option<String>,
+    ) -> Result<OutboundPreview, String> {
+        let cancel = CancellationFlag::new();
+        let envelope = run_repository_scan(RepositoryScanOptions {
+            root: std::path::Path::new(&root_path),
+            mode: ScanMode::LocalOnly,
+            check_installed: false,
+            destination: OSV_API_DESTINATION,
+            consent_policy: None,
+            lookup: None,
+            storage: None,
+            cancel: &cancel,
+        })
+        .map_err(|e| e.to_string())?;
+        let target_dest = destination.as_deref().unwrap_or(OSV_API_DESTINATION);
+        build_outbound_preview(target_dest, &envelope.payload.occurrences, None)
+            .map_err(|e| e.to_string())
+    }
 }
 
-pub use commands::{demo_compare, demo_scan, discover_project, get_app_info};
+pub use commands::{
+    demo_compare, demo_scan, discover_project, get_app_info, preview_outbound_consent, scan_project,
+};
 
 /// Builds and runs the Tauri 2 desktop application.
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -74,7 +128,9 @@ pub fn run() {
             commands::get_app_info,
             commands::demo_scan,
             commands::demo_compare,
-            commands::discover_project
+            commands::discover_project,
+            commands::scan_project,
+            commands::preview_outbound_consent
         ])
         .run(tauri::generate_context!())
         .expect("error while running Dependency Radar desktop application");

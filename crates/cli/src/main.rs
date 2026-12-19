@@ -4,9 +4,16 @@ use std::process::ExitCode;
 use std::str::FromStr;
 
 use clap::{Parser, Subcommand, ValueEnum};
-use philon_radar_core::{app_info, ComparisonOutcome, DemoCaseId, EnvelopeStatus, EvidenceState};
-use philon_radar_engine::{reject_normal_scan_fixture_fallback, run_demo_compare, run_demo_scan};
+use philon_radar_core::{
+    app_info, ComparisonOutcome, DemoCaseId, EnvelopeStatus, EvidenceState, ScanMode,
+    OSV_API_DESTINATION,
+};
+use philon_radar_engine::{
+    reject_normal_scan_fixture_fallback, run_demo_compare, run_demo_scan, run_repository_scan,
+    RepositoryScanOptions,
+};
 use philon_radar_local::{discover_repository, CancellationFlag, DiscoveryLimits};
+use philon_radar_storage::Storage;
 
 const EXIT_OK: u8 = 0;
 const EXIT_ERROR: u8 = 1;
@@ -52,11 +59,23 @@ enum Commands {
         #[command(subcommand)]
         action: DemoCommands,
     },
-    /// Placeholder guard for real repository scans (fixture fallback is forbidden).
+    /// Scan a local repository (local-only by default; fixture fallback is forbidden).
     Scan {
         /// Path to a repository root.
         #[arg(long)]
         path: PathBuf,
+        /// Scan privacy mode (local-only or online).
+        #[arg(long, default_value = "local-only")]
+        mode: String,
+        /// Opt-in check for installed node_modules package metadata.
+        #[arg(long)]
+        check_installed: bool,
+        /// Optional SQLite database path for persisting scan history.
+        #[arg(long)]
+        db: Option<PathBuf>,
+        /// Output format (json or human).
+        #[arg(long, value_enum, default_value_t = OutputFormat::Json)]
+        format: OutputFormat,
         /// Rejected flag proving normal scans never fall back to demo fixtures.
         #[arg(long)]
         fixture: bool,
@@ -211,9 +230,71 @@ fn run(cli: Cli) -> Result<u8, String> {
                 Ok(EXIT_OK)
             }
         }
-        Commands::Scan { path: _, fixture } => {
+        Commands::Scan {
+            path,
+            mode,
+            check_installed,
+            db,
+            format,
+            fixture,
+        } => {
             reject_normal_scan_fixture_fallback(fixture).map_err(|e| e.to_string())?;
-            Err("Repository scanning is not implemented yet (scheduled for step 08+). Use `philon-radar demo` for offline sample cases.".to_string())
+            let scan_mode = match mode.as_str() {
+                "local-only" | "local" => ScanMode::LocalOnly,
+                "online" => ScanMode::AuthorizedOnline,
+                other => return Err(format!("Invalid scan mode '{other}'. Expected local-only or online.")),
+            };
+            let mut storage = match db {
+                Some(db_path) => Some(Storage::open(&db_path).map_err(|e| e.to_string())?),
+                None => None,
+            };
+            let cancel = CancellationFlag::new();
+            let envelope = run_repository_scan(RepositoryScanOptions {
+                root: &path,
+                mode: scan_mode,
+                check_installed,
+                destination: OSV_API_DESTINATION,
+                consent_policy: None,
+                lookup: None,
+                storage: storage.as_mut(),
+                cancel: &cancel,
+            })
+            .map_err(|e| e.to_string())?;
+
+            match format {
+                OutputFormat::Json => write_json(&envelope)?,
+                OutputFormat::Human => {
+                    let mut out = io::stdout().lock();
+                    writeln!(
+                        out,
+                        "Scan for '{}' (mode={:?}, status={:?})",
+                        envelope.payload.scan.project_name, envelope.payload.scan.mode, envelope.status
+                    )
+                    .map_err(|e| e.to_string())?;
+                    writeln!(
+                        out,
+                        "Physical occurrences: {} | Logical routes: {} | Not requested: {} | Checked: {} | Failed: {}",
+                        envelope.payload.counts.physical_occurrences,
+                        envelope.payload.counts.logical_routes,
+                        envelope.coverage.not_requested_count,
+                        envelope.coverage.checked_count,
+                        envelope.coverage.failed_count
+                    )
+                    .map_err(|e| e.to_string())?;
+                    if envelope.payload.scan.mode == ScanMode::LocalOnly {
+                        writeln!(out, "Advisory data has not been checked.").map_err(|e| e.to_string())?;
+                    }
+                }
+            }
+
+            if envelope.status == EnvelopeStatus::Canceled {
+                Ok(EXIT_CANCELED)
+            } else if envelope.status == EnvelopeStatus::Incomplete {
+                let _ = writeln!(io::stderr(), "Incomplete coverage: advisory lookup was requested but unavailable.");
+                Ok(EXIT_INCOMPLETE)
+            } else {
+                Ok(EXIT_OK)
+            }
         }
         Commands::Demo { action } => match action {
             DemoCommands::Scan {

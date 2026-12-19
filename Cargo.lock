@@ -2345,6 +2345,7 @@ dependencies = [
  "philon-radar-core",
  "philon-radar-engine",
  "philon-radar-local",
+ "philon-radar-storage",
  "serde",
  "serde_json",
 ]
@@ -2379,9 +2380,13 @@ dependencies = [
 name = "philon-radar-engine"
 version = "0.1.0"
 dependencies = [
+ "chrono",
  "hex",
  "philon-radar-core",
+ "philon-radar-local",
  "philon-radar-parsers",
+ "philon-radar-storage",
+ "serde_json",
  "sha2 0.10.9",
  "thiserror 2.0.21",
 ]

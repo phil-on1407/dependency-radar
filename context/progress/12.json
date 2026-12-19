@@ -1,0 +1,28 @@
+{
+  "id": "12",
+  "status": "done",
+  "summary": "Connected bounded discovery, npm v2/v3 parsing, optional local drift checks, SQLite storage, and strict per-project outbound consent policy in crates/core/src/consent.rs and crates/engine/src/scan.rs. Default LocalOnly mode sends zero outbound requests and marks advisory data Not checked. Wired real `philon-radar scan` CLI, restricted Tauri `scan_project`/`preview_outbound_consent` commands, updated Settings & Privacy UI, and documented verified data flow in docs/PRIVACY.md. Canary test caught and fixed host directory basename leaking into portable ScanMetadata.project_name.",
+  "changed": [
+    "crates/core/src/consent.rs",
+    "crates/core/src/lib.rs",
+    "crates/engine/Cargo.toml",
+    "crates/engine/src/lib.rs",
+    "crates/engine/src/scan.rs",
+    "crates/engine/tests/scan_consent.rs",
+    "crates/cli/Cargo.toml",
+    "crates/cli/src/main.rs",
+    "apps/desktop/src-tauri/src/lib.rs",
+    "apps/desktop/src/App.tsx",
+    "docs/PRIVACY.md"
+  ],
+  "checks": [
+    "macOS 15.7.7 arm64: cargo test --workspace --offline — PASS with zero warnings (including scan_consent.rs local-only zero egress, canary isolation for path/private-pkg/.env, unseen package blocking, bad destination rejection, and zero requests after revocation).",
+    "macOS 15.7.7 arm64: pnpm check:contracts && pnpm typecheck && pnpm lint:js && pnpm test:js && pnpm build:web — PASS (contracts 4/4, desktop 6/6, Vite build succeeded in 416ms)."
+  ],
+  "gaps": [
+    "Live OSV HTTP client is intentionally unavailable until step 13; AuthorizedOnline with no client reports failed/incomplete coverage without falling back to fixtures.",
+    "Native OS folder-chooser dialog UI for opening arbitrary real repos inside desktop is expanded in step 18 (Projects and Overview)."
+  ],
+  "next": "Milestone 02 complete (steps 08–12). Begin Milestone 03 at step 13 (prompts/13-osv-batch.md) to create crates/advisory with injectable HTTP transport and OSV batch lookup with per-query pagination.",
+  "blocker": ""
+}

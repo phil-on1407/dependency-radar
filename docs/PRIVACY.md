@@ -19,3 +19,11 @@ Show exact destinations and fields. Apply authorization in the trusted backend f
 Keep logs minimal, avoid logging HTTP bodies or raw errors, use a stable error category and synthetic correlation IDs. Store local project paths separately from portable evidence with restrictive permissions. Add project removal, user-controlled cache/history clearing and a retention explanation. Do not promise secure erasure of filesystem backups. Use no analytics, tracking pixels or external fonts in a local-only session.
 
 Test with fake markers in paths, secret stores, metadata, headings and reference URLs. Capture all outgoing transports, stdout, stderr, exports, logs and application state. Assert no secret appears. Render untrusted strings as text and validate all external and file links in native code. Test denied permission, interrupted writes, offline mode and revoked consent.
+
+## Verified data flow (step 12)
+
+1. `crates/local::discover_repository` reads only approved manifest/lockfile names under the canonicalized root handle. It skips VCS folders, `node_modules`, build output, `.env*`, keys, and escaping symlinks.
+2. `crates/parsers::parse_npm_workspace_lockfiles` parses approved files purely as data and classifies sources conservatively (`registry.npmjs.org` only = `public_registry`).
+3. `crates/core::consent::authorize_outbound_keys` enforces per-project, per-destination HTTPS allowlisting (`https://api.osv.dev`) before any lookup call. Private, local, git, unknown, revoked, and unseen public keys are blocked in Rust.
+4. `crates/storage::Storage` keeps host paths in `local_root_mappings`, separate from portable `scans` envelopes, with `0600` Unix permissions. Demo fixture scans are rejected from real project history.
+5. `crates/engine/tests/scan_consent.rs` verifies local-only zero egress, canary isolation (`CANARY_SECRET_PATH`, `@private-canary/secret-pkg`, `CANARY_ENV_TOKEN`), unseen-package blocking, and zero requests after revocation.

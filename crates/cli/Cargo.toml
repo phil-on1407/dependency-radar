@@ -14,6 +14,7 @@ path = "src/main.rs"
 [dependencies]
 philon-radar-core.workspace = true
 philon-radar-local.workspace = true
+philon-radar-storage.workspace = true
 philon-radar-engine.workspace = true
 clap.workspace = true
 serde.workspace = true
