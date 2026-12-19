@@ -349,8 +349,20 @@ fn scan_source(
             });
         }
     }
-    let scope = inventory.occurrences.iter().map(|o| o.ecosystem.as_str())
+    let mut scope = inventory.occurrences.iter().map(|o| o.ecosystem.as_str())
         .collect::<BTreeSet<_>>().into_iter().collect::<Vec<_>>().join(", ");
+    let skipped = preview.excluded_entries.iter().map(|entry| entry.relative_path.as_str())
+        .filter(|name| philon_radar_local::discovery::outside_project_scope(name))
+        .collect::<BTreeSet<_>>().into_iter().collect::<Vec<_>>();
+    if !skipped.is_empty() {
+        let names = skipped.join(", ");
+        scope.push_str(&format!(" (excluding {names})"));
+        issues.push(DiagnosticIssue {
+            code: "outside_project_scope".into(), level: DiagnosticLevel::Info,
+            message: format!("Skipped top-level folders {names}. Open a folder separately to include its dependencies."),
+            location: None, retryable: false,
+        });
+    }
 
     if opts.cancel.is_canceled(){
         report(ProgressStage::Canceled, 0, None, "Scan canceled");

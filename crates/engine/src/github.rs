@@ -104,9 +104,16 @@ impl Repository {
             return Err("GitHub returned a partial tree. Use a local checkout instead.".into());
         }
         let mut selected = Vec::new();
+        let mut skipped = std::collections::BTreeSet::new();
         let mut total = 0;
         let inspected = tree.tree.len();
         for item in tree.tree {
+            if let Some((root, _)) = item.path.split_once('/') {
+                if philon_radar_local::discovery::outside_project_scope(root) {
+                    skipped.insert(root.to_owned());
+                    continue;
+                }
+            }
             let Some(format) = supported_input(&item.path) else {
                 continue;
             };
@@ -158,7 +165,10 @@ impl Repository {
                 projects: vec![],
                 supported_files,
                 unsupported_files: vec![],
-                excluded_entries: vec![],
+                excluded_entries: skipped.into_iter().map(|relative_path| DiscoveredFile {
+                    relative_path, format:None, status:DiscoveredEntryStatus::Excluded,
+                    size_bytes:None, reason:Some("Excluded default directory.".into()),
+                }).collect(),
                 unavailable_entries: vec![],
                 files_inspected: inspected,
                 canceled: cancel.is_canceled(),
@@ -185,7 +195,7 @@ mod tests {
         let repo = Repository::parse("https://github.com/example/repo").unwrap();
         let sha = "a".repeat(40);
         let tree = serde_json::json!({"truncated":false,"tree":
-            (["a/package.json","a/.env","a/src/app.js","vendor/foo/package.json","node_modules/bar/package.json"].map(|path|
+            (["a/package.json","a/.env","a/src/app.js","examples/web/package.json","fixtures/package.json","vendor/foo/package.json","node_modules/bar/package.json"].map(|path|
             serde_json::json!({"path":path,"mode":"100644","sha":sha,"size":2})))});
         let flag = CancellationFlag::new();
         let mut calls = 0;

@@ -175,6 +175,11 @@ pub(crate) fn is_ignored_dir(name: &str) -> bool {
     DEFAULT_IGNORED_DIRS.iter().any(|d| name.eq_ignore_ascii_case(d))
 }
 
+/// Keep separately selectable examples and generated releases out of parent inventories.
+pub fn outside_project_scope(name: &str) -> bool {
+    matches!(name, "examples" | "fixtures" | "dist-local")
+}
+
 /// Share the local input allowlist with anonymous GitHub imports.
 pub fn supported_input(path: &str) -> Option<RecognizedFormat> {
     let mut parts = path.split('/').rev();
@@ -440,7 +445,7 @@ pub fn discover_repository(
             }
 
             if meta.is_dir() {
-                if is_ignored_dir(&file_name) {
+                if is_ignored_dir(&file_name) || (depth == 0 && outside_project_scope(&file_name)) {
                     excluded_entries.push(DiscoveredFile {
                         relative_path: rel_path,
                         format: None,

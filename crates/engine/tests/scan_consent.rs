@@ -411,3 +411,24 @@ fn version_counts_use_package_identity_and_pending_details_do_not_confirm_routes
     assert_eq!(pending.payload.counts.unknown_routes, 2);
     assert!(pending.payload.findings.iter().all(|f| f.affected_paths.is_empty() && !f.unknown_paths.is_empty()));
 }
+
+#[test]
+fn excludes_example_and_fixture_projects_from_parent_scan_and_consent() {
+    let repo=TempRepo::new("scope");
+    let lock=include_str!("../../../fixtures/npm/v2-no-double-count/package-lock.json");
+    repo.write("web/package-lock.json",lock);
+    for name in ["fixtures","examples","dist-local"] {
+        repo.write(&format!("{name}/package-lock.json"),&lock.replace("mini-util","unrelated"));
+    }
+    let scan=|root:&std::path::Path|run_repository_scan(RepositoryScanOptions {
+        root,mode:ScanMode::AuthorizedOnline,check_installed:false,destination:OSV_API_DESTINATION,
+        consent_policy:None,lookup:None,storage:None,cancel:&CancellationFlag::new(),
+    }).unwrap();
+    let root=scan(&repo.0);
+    assert_eq!(root.payload.scan.lockfile_hashes.len(),1);
+    assert_eq!(root.coverage.denominator,1);
+    assert!(root.issues.iter().any(|i|i.code=="outside_project_scope"));
+    assert!(!root.payload.occurrences.iter().any(|o|o.canonical_name=="unrelated"));
+    let selected=scan(&repo.0.join("examples"));
+    assert!(selected.payload.occurrences.iter().any(|o|o.canonical_name=="unrelated"));
+}
