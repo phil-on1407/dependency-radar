@@ -20,7 +20,7 @@ for(const [source,name] of [["LICENSE","LICENSE"],["dist-local/THIRD-PARTY.md","
  fs.copyFileSync(path.join(root,source),path.join(contents,"Resources",name));
 }
 const plist=path.join(contents,"Info.plist");
-const properties={CFBundleExecutable:bin,CFBundleName:productName,CFBundleDisplayName:productName,CFBundleIdentifier:identifier,CFBundlePackageType:"APPL",CFBundleShortVersionString:version,CFBundleVersion:"1",CFBundleIconFile:"icon.icns",NSHighResolutionCapable:true};
+const properties={CFBundleExecutable:bin,CFBundleName:productName,CFBundleDisplayName:productName,CFBundleIdentifier:identifier,CFBundlePackageType:"APPL",CFBundleShortVersionString:version,CFBundleVersion:"2",CFBundleIconFile:"icon.icns",NSHighResolutionCapable:true};
 fs.writeFileSync(plist,JSON.stringify(properties));
 execFileSync("plutil",["-convert","xml1",plist]);
 execFileSync("codesign",["--force","--sign","-",app]);

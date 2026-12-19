@@ -924,6 +924,21 @@ pub use commands::{
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
+        .setup(|_| {
+            #[cfg(target_os = "macos")]
+            {
+                use objc2::{AllocAnyThread, MainThreadMarker};
+                use objc2_app_kit::{NSApplication, NSImage};
+                use objc2_foundation::NSData;
+
+                let main = MainThreadMarker::new().ok_or("Dock icon requires the main thread")?;
+                let data = NSData::with_bytes(include_bytes!("../icons/icon.icns"));
+                let icon = NSImage::initWithData(NSImage::alloc(), &data).ok_or("Invalid Dock icon")?;
+                // SAFETY: AppKit receives a live, non-null image on the main thread.
+                unsafe { NSApplication::sharedApplication(main).setApplicationIconImage(Some(&icon)) };
+            }
+            Ok(())
+        })
         .manage(DesktopState::default())
         .invoke_handler(tauri::generate_handler![
             commands::usage,
