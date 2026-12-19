@@ -1,5 +1,5 @@
 import { OfflineIndex } from "./OfflineIndex.js";
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Button, type ThemeMode } from "@philon-radar/ui";
 
 export interface AiProviderPreset {
@@ -83,7 +83,9 @@ const AI_PRESETS: readonly AiProviderPreset[] = [
   },
 ];
 
+export interface SavedProfile {profileId:string;modelId:string;baseUrl:string;enabled:boolean;secretOriginBound:boolean}
 export interface SettingsViewProps {
+  readProfiles?:(()=>Promise<SavedProfile[]>)|undefined;
   theme: ThemeMode;
   onThemeChange: (theme: ThemeMode) => void;
   monitoring?: React.ReactNode;
@@ -107,7 +109,7 @@ export function SettingsView({
   onResetSettings,
   onRemoveActiveProject,
   onRevokeConsent,
-  onSaveAiKey, onVault,
+  onSaveAiKey, onVault, readProfiles,
   onDeleteAiKey,
   onTestAiConnection,
   onApplyRetention,
@@ -120,6 +122,20 @@ export function SettingsView({
   const [aiKeyInput, setAiKeyInput] = useState<string>("");
   const [vaultBusy,setVaultBusy]=useState(false);
   const [storedAiKeys, setStoredAiKeys] = useState<Record<string, boolean>>({});
+  const [saved,setSaved]=useState<Record<string,{modelId:string;baseUrl:string}>>({});
+  useEffect(()=>{
+    if(!readProfiles)return;
+    let active=true;
+    void readProfiles().then(items=>{
+      if(!active)return;
+      const enabled=items.filter(p=>p.enabled);
+      setStoredAiKeys(Object.fromEntries(enabled.map(p=>[p.profileId,p.secretOriginBound])));
+      setSaved(Object.fromEntries(enabled.map(p=>[p.profileId,p])));
+      const first=enabled[0];
+      if(first){setSelectedAiId(first.profileId);setAiBaseUrl(first.baseUrl);setAiModelId(first.modelId);}
+    }).catch(()=>{if(active)setStatusMessage("Session profiles unavailable.");});
+    return ()=>{active=false;};
+  },[readProfiles]);
   function perform(action:()=>void|Promise<void>, success:string, done?:()=>void) {
     const finish=()=>{done?.();setStatusMessage(success);};
     try {
@@ -256,8 +272,8 @@ export function SettingsView({
               onChange={(e) => {
                 const next = AI_PRESETS.find((p) => p.id === e.target.value) ?? DEFAULT_AI_PRESET;
                 setSelectedAiId(next.id);
-                setAiBaseUrl(next.defaultBaseUrl);
-                setAiModelId("");
+                setAiBaseUrl(saved[next.id]?.baseUrl??next.defaultBaseUrl);
+                setAiModelId(saved[next.id]?.modelId??"");
                 setAiKeyInput("");
               }}
             >
@@ -313,7 +329,8 @@ export function SettingsView({
               const key=aiKeyInput;
               setAiKeyInput("");
               perform(()=>onSaveAiKey(activePreset.id,aiBaseUrl,aiModelId,key),"Profile saved for this session.",()=>{
-                if(key) setStoredAiKeys(prev=>({...prev,[activePreset.id]:true}));
+                setSaved(prev=>({...prev,[activePreset.id]:{modelId:aiModelId,baseUrl:aiBaseUrl}}));
+                setStoredAiKeys(prev=>({...prev,[activePreset.id]:!!key || (prev[activePreset.id]===true && saved[activePreset.id]?.baseUrl===aiBaseUrl)}));
               });
             }}
           >
@@ -322,7 +339,12 @@ export function SettingsView({
           <Button
             variant="secondary"
             disabled={!onTestAiConnection}
-            onClick={()=>onTestAiConnection && perform(()=>onTestAiConnection(activePreset.id,aiBaseUrl),"Connection verified.")}
+            onClick={async()=>{
+              if(!onTestAiConnection)return;
+              setStatusMessage("Checking saved endpoint…");
+              try{await onTestAiConnection(activePreset.id,aiBaseUrl);setStatusMessage("Connection verified.");}
+              catch(e){setStatusMessage(typeof e==="string"?e:"Could not verify the connection.");}
+            }}
           >
             Test connection
           </Button>

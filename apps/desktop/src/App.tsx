@@ -48,7 +48,7 @@ import { Usage } from "./views/Usage.js";
 import { ReportsView } from "./views/ReportsView.js";
 import { CreditsView } from "./views/CreditsView.js";
 import { ProjectMonitor } from "./views/ProjectMonitor.js";
-import { SettingsView } from "./views/SettingsView.js";
+import { SettingsView, type SavedProfile } from "./views/SettingsView.js";
 import { buildTreeNodesFromScanEnvelope } from "./tree-adapter.js";
 import { buildWhyInstalledFromEnvelope } from "./graph-adapter.js";
 import { ScanProgress } from "./views/ScanProgress.js";
@@ -74,6 +74,8 @@ function parseInitialDevFlag(name: string): string | null {
   if (!import.meta.env.DEV || typeof window === "undefined") return null;
   return new URLSearchParams(window.location.search).get(name);
 }
+
+const readProfiles=()=>invoke<SavedProfile[]>("list_ai_profiles");
 
 export function App({ bridge = tauriBridge }: AppProps) {
 
@@ -626,7 +628,7 @@ export function App({ bridge = tauriBridge }: AppProps) {
 
     if (activeNav === "settings") {
       return (
-        <SettingsView monitoring={monitor}
+        <SettingsView monitoring={monitor} readProfiles={bridge===tauriBridge?readProfiles:undefined}
           theme={theme}
           onThemeChange={setTheme}
           activeProjectName={activeProjectName}

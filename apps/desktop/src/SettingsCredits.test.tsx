@@ -64,7 +64,7 @@ describe("Settings and About & Credits (Step 27)", () => {
     expect(onRemove).toHaveBeenCalledTimes(1);
   });
 
-  it("clears masked AI key input after save and deletes keys per provider independently", () => {
+  it("clears masked AI key input after save and deletes keys per provider independently", async () => {
     const onSave = vi.fn();
     const onDelete = vi.fn();
     const onTest = vi.fn();
@@ -87,6 +87,7 @@ describe("Settings and About & Credits (Step 27)", () => {
     expect(keyInput.value).toBe("");
 
     fireEvent.click(screen.getByRole("button", { name: "Test connection" }));
+    await screen.findByText("Connection verified.");
     expect(onTest).toHaveBeenCalledWith("openai", "https://api.openai.com/v1");
 
     fireEvent.click(screen.getByRole("button", { name: "Delete AI key" }));
@@ -109,4 +110,14 @@ it("does not access the OS vault on mount or when saving a session", async()=>{
   fireEvent.click(screen.getByText("Load from vault"));
   expect(await screen.findByText("Key loaded for this session.")).toBeTruthy();
   expect(vault).toHaveBeenCalledWith("openai","https://api.openai.com/v1","load");
+});
+
+it("restores the provider model and key status without ever filling the password field",async()=>{
+  const readProfiles=async()=>[{profileId:"deepseek",enabled:true,secretOriginBound:true,modelId:"saved-model",baseUrl:"https://api.deepseek.com"}];
+  render(<SettingsView theme="light" onThemeChange={vi.fn()} readProfiles={readProfiles}
+    onTestAiConnection={async()=>{throw "Provider rejected this key.";}}/>);
+  expect(await screen.findByDisplayValue("saved-model")).toBeTruthy();
+  expect(screen.getByPlaceholderText(/Stored/)).toHaveValue("");
+  fireEvent.click(screen.getByRole("button",{name:"Test connection"}));
+  expect(await screen.findByText("Provider rejected this key.")).toBeTruthy();
 });

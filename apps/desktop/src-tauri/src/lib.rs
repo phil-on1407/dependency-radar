@@ -836,7 +836,14 @@ mod commands {
             let profile=registry.get_profile(&profile_id).map_err(|_|"Unknown provider.")?;
             if !profile.enabled || profile.base_url!=base_url{return Err("Save the displayed origin before testing.".to_string())}
             registry.test_connection(&profile_id,state.ai_secrets.as_ref(),&UreqAiTransport,&CancellationHandle::new())
-                .map(|_|()).map_err(|_|"Connection failed. Check the profile, endpoint and session key.".to_string())
+                .map(|_|()).map_err(|e|match e {
+                    philon_radar_ai::AiError::MissingCredentials(_)=>"No session key. Save a key or explicitly load it from the vault.",
+                    philon_radar_ai::AiError::OriginMismatch(_)=>"The saved key belongs to another origin.",
+                    philon_radar_ai::AiError::AuthDenied(_)=>"Provider rejected this key.",
+                    philon_radar_ai::AiError::RateLimited=>"Provider rate limit reached.",
+                    philon_radar_ai::AiError::Timeout(_)=>"Connection timed out.",
+                    _=>"Unable to verify the configured provider endpoint.",
+                }.to_string())
         }).await.map_err(|_|"Connection test interrupted.")?
     }
 
