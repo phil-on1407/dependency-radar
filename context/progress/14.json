@@ -1,0 +1,21 @@
+{
+  "id": "14",
+  "status": "done",
+  "summary": "Implemented OSV detail fetching with strict ID validation and HTTPS-only reference URL sanitization, conservative ecosystem/package-scoped alias normalization preserving active peers when an alias is withdrawn and keeping related IDs and no-CVE entries distinct, and SEMVER/explicit-version range evaluation extracting candidate patches only from matching-package fixed events with conflict warnings.",
+  "changed": [
+    "crates/advisory/src/osv/details.rs",
+    "crates/advisory/src/osv/mod.rs",
+    "crates/advisory/src/normalize.rs",
+    "crates/advisory/src/ranges.rs",
+    "crates/advisory/src/lib.rs",
+    "crates/advisory/tests/advisory_details.rs"
+  ],
+  "checks": [
+    "macOS 15.7.7 arm64: cargo test --offline -p philon-radar-advisory — PASS (5/5 tests: ID/URL sanitization, missing detail stays visible, ecosystem separation npm vs PyPI, withdrawn alias with active peer kept active, no-CVE retention, multiple fix branches without cross-package or last_affected/limit patch invention, batch conflict warning)."
+  ],
+  "gaps": [
+    "Non-SEMVER ecosystem version comparators (PEP 440, Maven, NuGet, RubyGems, Dart) are added with each ecosystem adapter in steps 40–49."
+  ],
+  "next": "Begin step 15 (prompts/15-cache.md) to add an injected clock, freshness-aware SQLite advisory caching for positive and empty responses, stale fallback, offline-only reads, and explicit Refresh now.",
+  "blocker": ""
+}
