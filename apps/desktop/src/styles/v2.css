@@ -293,3 +293,5 @@
   border: 1px solid var(--radar-primary);
   border-radius: var(--radar-radius-panel);
 }
+.coverage-gaps { max-height:260px; overflow:auto; overflow-wrap:anywhere; }
+.coverage-gaps p { padding:6px 0; margin:0; border-top:1px solid var(--radar-border); }

@@ -1,4 +1,4 @@
-import type { Finding, ScanReport } from "@philon-radar/contracts";
+import type { CoverageSummary, Finding, ScanReport } from "@philon-radar/contracts";
 
 export const levels = ["Critical", "High", "Medium", "Low", "Unknown", "None"] as const;
 export type Level = typeof levels[number];
@@ -30,4 +30,14 @@ export function fixFor(report: ScanReport, finding: Finding) {
     .filter(a => a.packageName === finding.canonicalPackage && a.ecosystem === finding.ecosystem)
     .flatMap(a => a.ranges.flatMap(r => r.events.flatMap(e => e.fixed ? [e.fixed] : []))));
   return fixes.size === 1 ? [...fixes][0] : undefined;
+}
+
+// Older snapshots included parser errors in the query denominator.
+export function lookupCounts(coverage: CoverageSummary) {
+  const pending = coverage.entries.filter(e => e.status === "unresolved").length;
+  const total = coverage.entries.length
+    ? coverage.checkedCount + coverage.failedCount + pending
+    : coverage.denominator;
+  const unresolved = Math.max(0, coverage.unresolvedCount - pending);
+  return {pending, total, unresolved};
 }

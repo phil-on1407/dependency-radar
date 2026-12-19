@@ -268,3 +268,22 @@ it("distinguishes an online scan awaiting OSV approval from a checked result", a
   expect(screen.queryByText("No matches in the checked packages")).toBeNull();
   expect(refreshProject).toHaveBeenCalledTimes(1);
 });
+
+it("separates unmatched references from attempted keys and shows why a package was excluded", async()=>{
+  const base=makeLocalOnlyZeroCoverageScan("real","repo");
+  const snapshot:ProtocolEnvelope<ScanReport>={
+    ...base,payload:{...base.payload,scan:{...base.payload.scan,mode:"authorized_online"}},
+    coverage:{...base.coverage,denominator:2,checkedCount:1,unresolvedCount:1,excludedCount:1,notRequestedCount:0,entries:[
+      {queryKey:"npm/public@2.0.0",ecosystem:"npm",packageName:"public",version:"2.0.0",status:"checked",retryable:false},
+      {queryKey:"npm/local@1.0.0",ecosystem:"npm",packageName:"local",version:"1.0.0",status:"excluded",reason:"Private registry excluded.",retryable:false},
+    ]},issues:[{level:"error",code:"unresolved_reference",message:"No matching version.",retryable:false}],
+  };
+  render(<App bridge={{getAppInfo:async()=>mockInfo,openProject:async()=>snapshot}}/>);
+  fireEvent.click(screen.getByRole("button",{name:"Open project"}));
+  fireEvent.change(screen.getByLabelText("Local repository path"),{target:{value:"/tmp/repo"}});
+  fireEvent.click(screen.getByRole("button",{name:"Scan locally"}));
+  expect(await screen.findByText("1 of 1 lookup keys checked")).toBeInTheDocument();
+  expect(screen.queryByText(/lookup\(s\) could not be checked/)).toBeNull();
+  fireEvent.click(screen.getByRole("button",{name:"Excluded (1)"}));
+  expect(screen.getByText(/Private registry excluded/)).toBeInTheDocument();
+});

@@ -307,3 +307,17 @@ fn progress_comes_from_the_selected_files_and_cancellation_preserves_history() {
     assert_eq!(current.last().unwrap().stage,ProgressStage::Completed);
     assert_eq!(events.last().unwrap().stage,ProgressStage::Canceled);
 }
+
+#[test]
+fn unresolved_references_do_not_inflate_advisory_query_totals() {
+    let repo = TempRepo::new("inventory-gap");
+    repo.write("pnpm-lock.yaml", "lockfileVersion: '9.0'\nimporters:\n  .:\n    dependencies:\n      lib: {specifier: 'workspace:*', version: 'link:missing'}");
+    let env = run_repository_scan(RepositoryScanOptions {
+        root: &repo.0, mode: ScanMode::AuthorizedOnline, check_installed: false,
+        destination: OSV_API_DESTINATION, consent_policy: None, lookup: None,
+        storage: None, cancel: &CancellationFlag::new(),
+    }).unwrap();
+    assert_eq!(env.coverage.unresolved_count,1);
+    assert_eq!(env.coverage.denominator,0);
+    assert!(!env.coverage.complete);
+}

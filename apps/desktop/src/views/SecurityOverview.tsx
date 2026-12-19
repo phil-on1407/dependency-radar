@@ -57,9 +57,10 @@ type Props = {
   onPick:(finding:Finding)=>void;
   onSeeAll:()=>void;
   onDependencies:()=>void;
+  onGaps:()=>void;
 };
 
-export function SecurityOverview({envelope,onPick,onSeeAll,onDependencies}:Props){
+export function SecurityOverview({envelope,onPick,onSeeAll,onDependencies,onGaps}:Props){
   const {payload,coverage}=envelope;
   const [filter,setFilter]=useState<{workspace?:string;level:Level}>();
   const occurrences = useMemo(()=>new Map(payload.occurrences.map(o=>[o.id,o])),[payload]);
@@ -90,7 +91,7 @@ export function SecurityOverview({envelope,onPick,onSeeAll,onDependencies}:Props
       <button onClick={onDependencies}>Dependencies<strong>{payload.occurrences.filter(o=>o.relativeLocator).length}</strong></button>
       <button onClick={onSeeAll}>Open findings<strong style={{color:open.length?"var(--radar-critical)":undefined}}>{number(open.length)}</strong></button>
       <div>Fixes available<strong style={{color:"var(--radar-success)"}}>{number(details.filter(d=>d.fix).length)}</strong></div>
-      <button onClick={onDependencies}>Unchecked<strong>{unchecked}</strong></button>
+      <button onClick={onGaps}>Unchecked<strong>{unchecked}</strong></button>
     </div>
     <div className="v2-charts">
       <Trend envelope={envelope}/>

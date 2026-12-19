@@ -310,9 +310,10 @@ pub fn scan_with_progress(
     let mut failed_count = 0u64;
     let mut excluded_count = 0u64;
     let mut not_requested_count = 0u64;
-    let mut unresolved_count = issues.iter().filter(|i| {
+    let inventory_gaps = issues.iter().filter(|i| {
         i.level == DiagnosticLevel::Error && !i.code.ends_with("unsupported_version")
     }).count() as u64;
+    let mut unresolved_count=inventory_gaps;
     let unsupported_versions = issues.iter().filter(|i| i.code.ends_with("unsupported_version")).count() as u64;
     let mut sources = Vec::new();
     let mut affected_occ_ids: BTreeSet<String> = BTreeSet::new();
@@ -652,7 +653,7 @@ pub fn scan_with_progress(
         status,
         coverage: CoverageSummary {
             scope_description: scope.to_string(),
-            denominator: checked_count + failed_count + unresolved_count,
+            denominator: checked_count + failed_count + (unresolved_count - inventory_gaps),
             checked_count,
             failed_count,
             unresolved_count,

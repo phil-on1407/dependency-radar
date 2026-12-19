@@ -36,7 +36,7 @@ import {
   type ScanModeKey,
 } from "./bridge.js";
 import { ProjectsHome } from "./views/ProjectsHome.js";
-import { severity, severityDetail } from "./views/evidence.js";
+import { lookupCounts, severity, severityDetail } from "./views/evidence.js";
 import { OverviewView } from "./views/OverviewView.js";
 import { UpgradePlanView } from "./views/UpgradePlanView.js";
 import {
@@ -293,7 +293,7 @@ export function App({ bridge = tauriBridge }: AppProps) {
       remainingUnknowns: [
         ...(f?.unknowns ?? []),
         ...(!scanEnvelope.coverage.complete
-          ? [`Incomplete coverage (${scanEnvelope.coverage.checkedCount} of ${scanEnvelope.coverage.denominator} checked).`]
+          ? [`Incomplete coverage (${scanEnvelope.coverage.checkedCount} of ${lookupCounts(scanEnvelope.coverage).total} checked).`]
           : []),
         "Runtime call-path reachability has not been established.",
       ],
@@ -568,7 +568,7 @@ export function App({ bridge = tauriBridge }: AppProps) {
         Partial coverage
       </span>
       <span>
-        {scanEnvelope?.coverage.checkedCount ?? 0} of {scanEnvelope?.coverage.denominator ?? 1} lookup keys checked
+        {scanEnvelope?.coverage.checkedCount ?? 0} of {scanEnvelope ? lookupCounts(scanEnvelope.coverage).total : 0} lookup keys checked
       </span>
     </>
   ) : (
@@ -683,20 +683,8 @@ export function App({ bridge = tauriBridge }: AppProps) {
             setInspectorOpen(window.innerWidth>=960);
             setActiveNav("dependencies");
           }}
-          onDrillDownUnresolved={() => {
-            setStatusFilter("unresolved");
-            setWhyTargetOccId(null);
-            setExplorerMode("tree");
-            setInspectorOpen(window.innerWidth>=960);
-            setActiveNav("dependencies");
-          }}
-          onDrillDownExcluded={() => {
-            setStatusFilter("excluded");
-            setWhyTargetOccId(null);
-            setExplorerMode("tree");
-            setInspectorOpen(window.innerWidth>=960);
-            setActiveNav("dependencies");
-          }}
+          gapFilter={statusFilter}
+          setGapFilter={setStatusFilter}
         />
       );
     }

@@ -1,3 +1,5 @@
+import { useRef } from "react";
+import { lookupCounts } from "./evidence.js";
 import { ScanEvidence } from "./ScanProgress.js";
 import { SecurityOverview } from "./SecurityOverview.js";
 import type { Finding, ProtocolEnvelope, ScanReport } from "@philon-radar/contracts";
@@ -20,8 +22,8 @@ export interface OverviewViewProps {
   onRetryLookup?: (() => void) | undefined;
   onReviewFindings: () => void;
   onViewDependencies: () => void;
-  onDrillDownUnresolved: () => void;
-  onDrillDownExcluded: () => void;
+  gapFilter: "all" | "unresolved" | "excluded";
+  setGapFilter: (filter: "all" | "unresolved" | "excluded") => void;
 }
 
 export function OverviewView({
@@ -36,11 +38,20 @@ export function OverviewView({
   onRetryLookup,
   onReviewFindings,
   onViewDependencies,
-  onDrillDownUnresolved,
-  onDrillDownExcluded,
+  gapFilter,
+  setGapFilter,
 }: OverviewViewProps) {
   const { coverage, payload } = envelope;
   const affectedRouteCount = payload.counts.affectedRoutes;
+  const gaps = useRef<HTMLElement>(null);
+  const {pending, total, unresolved} = lookupCounts(coverage);
+  const gapItems = gapFilter === "all" ? [] : coverage.entries.filter(e =>
+    gapFilter === "excluded" ? e.status === "excluded" : ["unresolved","failed","stale","unsupported"].includes(e.status));
+  const gapIssues = gapFilter === "unresolved" ? envelope.issues.filter(i=>i.level==="error") : [];
+  const openGaps = () => {
+    setGapFilter(coverage.unresolvedCount + coverage.failedCount > 0 ? "unresolved" : "excluded");
+    gaps.current?.scrollIntoView?.({block:"nearest"});
+  };
   const zeroChecked = coverage.checkedCount === 0;
   const isIncomplete = !coverage.complete || zeroChecked;
   const freshnessLabels = coverage.sources
@@ -82,16 +93,16 @@ export function OverviewView({
 
       {zeroChecked && payload.findings.length===0 && payload.occurrences.length>0 ? (
         <InventoryOverview report={payload} onInspect={onInspectPackage} onView={onViewDependencies}/>
-      ) : <SecurityOverview key={envelope.scanId} envelope={envelope} onPick={onPick} onSeeAll={onSeeAll} onDependencies={onViewDependencies} />}
+      ) : <SecurityOverview key={envelope.scanId} envelope={envelope} onPick={onPick} onSeeAll={onSeeAll} onDependencies={onViewDependencies} onGaps={openGaps} />}
       {/* Never present zero findings with 0% coverage as a clean scan. */}
       {zeroChecked && affectedRouteCount === 0 ? (
         <Callout
           tone="warning"
           icon={<AlertTriangleIcon size={16} />}
           title="Advisory data has not been checked"
-          description={coverage.denominator === 0
+          description={total === 0
             ? "Local inventory shows locked dependencies. Advisory lookup was not requested."
-            : `0 of ${coverage.denominator} lookup key(s) were checked. Unchecked packages may still be affected.`}
+            : `0 of ${total} lookup key(s) were checked. Unchecked packages may still be affected.`}
           action={
             <Button variant="secondary" onClick={onViewDependencies}>
               View coverage
@@ -102,15 +113,15 @@ export function OverviewView({
         <Callout
           tone="warning"
           icon={<AlertTriangleIcon size={16} />}
-          title={`${Math.max(1, coverage.failedCount + coverage.unresolvedCount)} lookup(s) could not be checked. Previous findings remain unverified.`}
-          description={`${coverage.checkedCount} of ${coverage.denominator} lookup key(s) checked. Unchecked packages cannot clear prior risk.`}
+          title="Some dependencies still need review"
+          description={`${coverage.checkedCount} of ${total} lookup keys checked · ${coverage.failedCount} failed · ${pending} pending · ${unresolved} inventory gaps · ${coverage.excludedCount} excluded. Unchecked packages cannot clear prior risk.`}
           action={
             onRetryLookup ? (
               <Button variant="secondary" onClick={onRetryLookup}>
                 Retry lookup
               </Button>
             ) : (
-              <Button variant="secondary" onClick={onViewDependencies}>
+              <Button variant="secondary" onClick={openGaps}>
                 Inspect gaps
               </Button>
             )
@@ -142,6 +153,7 @@ export function OverviewView({
       )}
 
       <section
+        ref={gaps}
         aria-label="Coverage and freshness"
         style={{
           padding: "14px 16px",
@@ -155,7 +167,7 @@ export function OverviewView({
       >
         <div style={{ display: "flex", justifyContent: "space-between", flexWrap: "wrap", gap: "8px", fontSize: "13px" }}>
           <span>
-            <strong>Coverage:</strong> {coverage.checkedCount} of {coverage.denominator} checked
+            <strong>Coverage:</strong> {coverage.checkedCount} of {total} checked
           </span>
           <span style={{ color: "var(--radar-subtle)" }}>
             <strong>Last scan:</strong> {payload.scan.endedAt}
@@ -166,19 +178,22 @@ export function OverviewView({
           {freshnessLabels || "No advisory source queried in this scan"}
         </div>
         <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
-          <Button variant="secondary" onClick={onDrillDownUnresolved}>
+          <Button variant="secondary" aria-expanded={gapFilter==="unresolved"} onClick={()=>setGapFilter(gapFilter==="unresolved"?"all":"unresolved")}>
             Unresolved ({coverage.unresolvedCount + coverage.failedCount})
           </Button>
-          <Button variant="secondary" onClick={onDrillDownExcluded}>
+          <Button variant="secondary" aria-expanded={gapFilter==="excluded"} onClick={()=>setGapFilter(gapFilter==="excluded"?"all":"excluded")}>
             Excluded ({coverage.excludedCount})
           </Button>
           <Button variant="ghost" onClick={onReviewFindings}>
             Open findings
           </Button>
         </div>
+        {gapFilter !== "all" && <div className="coverage-gaps">
+          {gapIssues.map((issue,i)=><p key={i}>{issue.location?.file} · {issue.message}</p>)}
+          {gapItems.map((entry,i)=><p key={i}><code>{entry.queryKey}</code> · {entry.reason || entry.status}</p>)}
+          {!gapItems.length && !gapIssues.length && <p>No additional details in this snapshot.</p>}
+        </div>}
       </section>
-
-
     </div>
   );
 }
