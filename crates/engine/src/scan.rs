@@ -317,7 +317,7 @@ pub fn scan_with_progress(
     let unsupported_versions = issues.iter().filter(|i| i.code.ends_with("unsupported_version")).count() as u64;
     let mut sources = Vec::new();
     let mut affected_occ_ids: BTreeSet<String> = BTreeSet::new();
-    let mut affected_versions: BTreeSet<String> = BTreeSet::new();
+    let mut affected_versions = BTreeSet::new();
     let mut affected_routes: BTreeSet<String> = BTreeSet::new();
     let mut unknown_routes: BTreeSet<String> = BTreeSet::new();
     let mut path_lower_bound = false;
@@ -516,14 +516,15 @@ pub fn scan_with_progress(
                     occ_ids.dedup();
                     let mut paths = Vec::new();
                     let mut versions = BTreeSet::new();
+                    let adv = advisories_map.get(&adv_id);
                     let mut observations = Vec::new();
                     for oid in &occ_ids {
-                        affected_occ_ids.insert(oid.clone());
+                        if adv.is_some() { affected_occ_ids.insert(oid.clone()); }
                         if let Some(occ) = inventory.occurrence_by_id(oid) {
                             observations.push(occ.observation.as_ref().and_then(|o| o.status));
                             if let Some(v) = occ.version.exact_value() {
                                 versions.insert(v.to_string());
-                                affected_versions.insert(v.to_string());
+                                if adv.is_some() { affected_versions.insert((ecosystem.clone(), pkg.clone(), v.to_string())); }
                             }
                         }
                         let (mut p, trunc) =
@@ -531,8 +532,8 @@ pub fn scan_with_progress(
                         if trunc {
                             path_lower_bound = true;
                         }
-                        for route in &p {
-                            affected_routes.insert(route.route_id.clone());
+                        if adv.is_some() {
+                            affected_routes.extend(p.iter().map(|route|route.route_id.clone()));
                         }
                         paths.append(&mut p);
                     }
@@ -547,7 +548,7 @@ pub fn scan_with_progress(
                     } else {
                         LocalInstallationState::Unknown
                     };
-                    let adv = advisories_map.get(&adv_id);
+                    let (affected_paths, unknown_paths) = if adv.is_some() { (paths, vec![]) } else { (vec![], paths) };
                     findings.push(Finding {
                         id: stable_id("fnd", &[&project_key, &ecosystem, &pkg, &adv_id]),
                         project_key: project_key.clone(),
@@ -557,8 +558,8 @@ pub fn scan_with_progress(
                         aliases: adv.map(|a| a.aliases.clone()).unwrap_or_default(),
                         affected_versions: versions.into_iter().collect(),
                         affected_occurrence_ids: occ_ids,
-                        affected_paths: paths,
-                        unknown_paths: vec![],
+                        affected_paths,
+                        unknown_paths,
                         path_count_is_lower_bound: path_lower_bound,
                         evidence_state: if adv.is_some(){EvidenceState::Affected}else{EvidenceState::Unverified},
                         severity: adv

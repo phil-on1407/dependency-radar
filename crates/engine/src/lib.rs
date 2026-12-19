@@ -279,7 +279,7 @@ pub fn run_demo_scan(
     let mut findings: Vec<Finding> = Vec::new();
     let mut path_count_is_lower_bound = false;
     let mut affected_occurrence_ids_total: BTreeSet<String> = BTreeSet::new();
-    let mut affected_versions_total: BTreeSet<String> = BTreeSet::new();
+    let mut affected_versions_total = BTreeSet::new();
     let mut affected_routes_total: BTreeSet<String> = BTreeSet::new();
     let mut unknown_routes_total: BTreeSet<String> = BTreeSet::new();
 
@@ -293,7 +293,7 @@ pub fn run_demo_scan(
             if let Some(occ) = inventory.occurrence_by_id(occ_id) {
                 if let Some(v) = occ.version.exact_value() {
                     versions.insert(v.to_string());
-                    affected_versions_total.insert(v.to_string());
+                    affected_versions_total.insert((ecosystem.clone(), canonical_package.clone(), v.to_string()));
                 }
             }
             let (mut p, trunc) =

@@ -44,6 +44,8 @@ impl Drop for TempRepo {
 #[derive(Default)]
 struct CapturingLookup {
     with_hits: bool,
+    partial: bool,
+    missing_detail: bool,
     details: RefCell<Vec<String>>,
     captured: RefCell<Vec<String>>,
 }
@@ -67,8 +69,8 @@ impl AdvisoryLookup for CapturingLookup {
             let formatted = k.formatted();
             self.captured.borrow_mut().push(formatted.clone());
             if self.with_hits {
-                let advisory_ids = if k.canonical_name == "a" { vec!["ADV".into()] } else { vec![] };
-                let response = if k.exact_version == "1.0.0" {
+                let advisory_ids = if !self.partial || k.canonical_name == "a" { vec!["ADV".into()] } else { vec![] };
+                let response = if self.partial && k.exact_version == "1.0.0" {
                     LookupResult::Partial { advisory_ids, reason: "Page failed".into(), retryable: true }
                 } else {
                     LookupResult::Ok { advisory_ids }
@@ -88,7 +90,7 @@ impl AdvisoryLookup for CapturingLookup {
 
     fn fetch_advisory(&self, id: &str) -> Result<Advisory, LookupError> {
         self.details.borrow_mut().push(id.into());
-        if self.with_hits {
+        if self.with_hits && !self.missing_detail {
             return Ok(serde_json::from_value(serde_json::json!({
                 "id":id, "source":"osv", "aliases":[], "summary":"test", "affected":[],
                 "severities":[], "references":[], "provenance":{
@@ -358,7 +360,7 @@ fn partial_pages_keep_known_hits_and_share_details_across_versions() {
         revoked: false,
     };
     repo.write("node_modules/a/package.json", r#"{"name":"a","version":"0.9.0"}"#);
-    let lookup = CapturingLookup { with_hits:true, ..Default::default() };
+    let lookup = CapturingLookup { with_hits:true, partial:true, ..Default::default() };
     let env = run_repository_scan(RepositoryScanOptions {
         root: &repo.0, mode: ScanMode::AuthorizedOnline, check_installed: true,
         destination: OSV_API_DESTINATION, consent_policy: Some(&policy), lookup: Some(&lookup),
@@ -372,4 +374,40 @@ fn partial_pages_keep_known_hits_and_share_details_across_versions() {
     assert_eq!(env.coverage.failed_count, 1);
     assert_eq!(env.coverage.checked_count, 2);
     assert!(!env.coverage.complete);
+}
+
+#[test]
+fn version_counts_use_package_identity_and_pending_details_do_not_confirm_routes() {
+    let repo = TempRepo::new("counts");
+    repo.write("package-lock.json", r#"{
+      "name":"app","lockfileVersion":3,"packages":{
+        "":{"name":"app","version":"1.0.0","dependencies":{"a":"1.0.0","b":"1.0.0"}},
+        "node_modules/a":{"version":"1.0.0","resolved":"https://registry.npmjs.org/a/-/a-1.0.0.tgz"},
+        "node_modules/b":{"version":"1.0.0","resolved":"https://registry.npmjs.org/b/-/b-1.0.0.tgz"}
+      }
+    }"#);
+    let policy = ProjectConsentPolicy {
+        project_key: project_key_for_root(&repo.0).unwrap(),
+        destination: OSV_API_DESTINATION.into(),
+        duration: ConsentDuration::Remembered,
+        approved_keys: ["npm/a@1.0.0","npm/b@1.0.0"].map(String::from).into(),
+        revoked: false,
+    };
+    let run = |missing_detail| {
+        let lookup = CapturingLookup { with_hits:true, missing_detail, ..Default::default() };
+        run_repository_scan(RepositoryScanOptions {
+            root:&repo.0, mode:ScanMode::AuthorizedOnline, check_installed:false,
+            destination:OSV_API_DESTINATION, consent_policy:Some(&policy), lookup:Some(&lookup),
+            storage:None, cancel:&CancellationFlag::new(),
+        }).unwrap()
+    };
+    let complete = run(false);
+    assert_eq!(complete.payload.counts.distinct_affected_versions, Some(2));
+    let pending = run(true);
+    assert_eq!(pending.coverage.failed_count, 2);
+    assert_eq!(pending.payload.findings.len(), 2);
+    assert_eq!(pending.payload.counts.affected_occurrences, 0);
+    assert_eq!(pending.payload.counts.affected_routes, 0);
+    assert_eq!(pending.payload.counts.unknown_routes, 2);
+    assert!(pending.payload.findings.iter().all(|f| f.affected_paths.is_empty() && !f.unknown_paths.is_empty()));
 }
