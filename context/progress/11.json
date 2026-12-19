@@ -1,0 +1,23 @@
+{
+  "id": "11",
+  "status": "done",
+  "summary": "Implemented SQLite persistence in crates/storage with bundled rusqlite, WAL mode, busy_timeout, restrictive 0600 Unix file permissions, versioned schema migrations (0001_initial), separate local_root_mappings table keeping host paths out of portable envelopes, transactional atomic snapshot promotion rejecting sample scans and protecting latest-good from canceled/failed jobs, independent scan retention and cache clearing, per-project delete cascade, consent policy storage with revocation, and MIGRATIONS.md guide.",
+  "changed": [
+    "Cargo.toml",
+    "Cargo.lock",
+    "crates/storage/Cargo.toml",
+    "crates/storage/MIGRATIONS.md",
+    "crates/storage/src/migrations.rs",
+    "crates/storage/src/lib.rs",
+    "crates/storage/tests/storage.rs"
+  ],
+  "checks": [
+    "macOS 15.7.7 arm64: cargo test --offline -p philon-radar-storage — PASS (2/2 integration tests: latest-good survives canceled/duplicate writes and reopen, sample scans rejected, independent cache clear, single-project delete cascade, consent save/revoke, WAL busy_timeout multi-connection, future schema version rejection, no local path leak in portable envelopes)."
+  ],
+  "gaps": [
+    "Windows file ACL hardening for SQLite app-data file is deferred to Windows CI runs.",
+    "philon-radar-storage workspace dependency is wired into crates/engine and CLI/desktop in step 12."
+  ],
+  "next": "Begin step 12 (prompts/12-scan-modes.md) to connect discovery, npm v2/v3 parsing, optional drift checks, SQLite storage, and per-project outbound consent policy across engine, CLI, and desktop.",
+  "blocker": ""
+}

@@ -1,0 +1,183 @@
+use std::collections::BTreeSet;
+use std::fs;
+
+use philon_radar_core::{
+    CoverageSummary, EnvelopeStatus, ProtocolEnvelope, ScanCounts, ScanMetadata, ScanMode,
+    ScanReport, PROTOCOL_SCHEMA_VERSION,
+};
+use philon_radar_storage::{CachedAdvisoryEntry, Storage, StorageError};
+use tempfile::tempdir;
+
+fn make_envelope(
+    project_key: &str,
+    scan_id: &str,
+    status: EnvelopeStatus,
+    complete: bool,
+    canceled: bool,
+    is_sample: bool,
+) -> ProtocolEnvelope<ScanReport> {
+    ProtocolEnvelope {
+        schema_version: PROTOCOL_SCHEMA_VERSION.to_string(),
+        request_id: format!("req_{scan_id}"),
+        scan_id: scan_id.to_string(),
+        status,
+        coverage: CoverageSummary {
+            scope_description: "npm".to_string(),
+            denominator: 1,
+            checked_count: if complete { 1 } else { 0 },
+            failed_count: if complete { 0 } else { 1 },
+            unresolved_count: 0,
+            unsupported_count: 0,
+            excluded_count: 0,
+            stale_count: 0,
+            not_requested_count: 0,
+            complete,
+            entries: vec![],
+            sources: vec![],
+        },
+        payload: ScanReport {
+            scan: ScanMetadata {
+                project_key: project_key.to_string(),
+                project_name: "demo-repo".to_string(),
+                scope_description: "npm".to_string(),
+                lockfile_hashes: Default::default(),
+                parser_version: "npm-v2-v3/0.2.0".to_string(),
+                started_at: "2026-12-19T00:00:00Z".to_string(),
+                ended_at: "2026-12-19T00:00:01Z".to_string(),
+                mode: ScanMode::LocalOnly,
+                is_sample,
+                canceled,
+            },
+            counts: ScanCounts {
+                advisory_groups: if complete { Some(0) } else { None },
+                distinct_affected_versions: if complete { Some(0) } else { None },
+                physical_occurrences: 2,
+                logical_routes: 1,
+                affected_occurrences: 0,
+                affected_routes: 0,
+                unknown_routes: 0,
+                path_count_is_lower_bound: false,
+            },
+            occurrences: vec![],
+            edges: vec![],
+            advisories: vec![],
+            findings: vec![],
+        },
+        issues: vec![],
+    }
+}
+
+#[test]
+fn preserves_latest_good_snapshot_across_canceled_and_failed_writes() {
+    let dir = tempdir().unwrap();
+    let db_path = dir.path().join("radar.sqlite3");
+    let mut store = Storage::open(&db_path).unwrap();
+    assert_eq!(store.schema_version().unwrap(), 1);
+
+    store.upsert_project("proj_a", "Alpha", "/tmp/alpha").unwrap();
+    store.upsert_project("proj_b", "Beta", "/tmp/beta").unwrap();
+
+    // Sample snapshots are rejected from real project history.
+    let sample = make_envelope("proj_a", "scan_sample", EnvelopeStatus::Completed, true, false, true);
+    assert!(matches!(
+        store.save_scan_snapshot(&sample),
+        Err(StorageError::SampleScanForbidden)
+    ));
+
+    // Publish valid snapshot 1.
+    let good = make_envelope("proj_a", "scan_1", EnvelopeStatus::Completed, true, false, false);
+    store.save_scan_snapshot(&good).unwrap();
+    assert_eq!(store.latest_good_scan("proj_a").unwrap().unwrap().scan_id, "scan_1");
+
+    // Canceled scan MUST NOT replace the last good snapshot.
+    let canceled = make_envelope("proj_a", "scan_canceled", EnvelopeStatus::Canceled, false, true, false);
+    store.save_scan_snapshot(&canceled).unwrap();
+    assert_eq!(store.latest_good_scan("proj_a").unwrap().unwrap().scan_id, "scan_1");
+
+    // Duplicate scan_id fails cleanly inside transaction without losing scan_1.
+    assert!(store.save_scan_snapshot(&good).is_err());
+    assert_eq!(store.latest_good_scan("proj_a").unwrap().unwrap().scan_id, "scan_1");
+
+    // Reopen from disk to prove durability & WAL recovery.
+    drop(store);
+    let mut reopened = Storage::open(&db_path).unwrap();
+    assert_eq!(reopened.latest_good_scan("proj_a").unwrap().unwrap().scan_id, "scan_1");
+
+    // Independent advisory cache clear does not delete scans.
+    reopened
+        .put_cached_advisory(&CachedAdvisoryEntry {
+            cache_key: "npm/lodash@4.17.21".to_string(),
+            source_id: "osv".to_string(),
+            status: "ok".to_string(),
+            payload_json: "[]".to_string(),
+            source_modified: None,
+            fetched_at: "2026-12-19T00:00:00Z".to_string(),
+        })
+        .unwrap();
+    assert_eq!(reopened.clear_advisory_cache().unwrap(), 1);
+    assert!(reopened.latest_good_scan("proj_a").unwrap().is_some());
+
+    // Delete proj_a leaves proj_b untouched.
+    assert!(reopened.delete_project("proj_a").unwrap());
+    assert_eq!(reopened.list_projects().unwrap().len(), 1);
+    assert_eq!(reopened.list_projects().unwrap()[0].project_key, "proj_b");
+}
+
+#[test]
+fn supports_consent_policies_and_busy_contention_and_no_secret_leaks() {
+    let dir = tempdir().unwrap();
+    let db_path = dir.path().join("radar.sqlite3");
+    let mut store = Storage::open(&db_path).unwrap();
+    store.upsert_project("proj_sec", "SecApp", "/tmp/CANARY_LOCAL_PATH").unwrap();
+
+    let mut approved = BTreeSet::new();
+    approved.insert("npm/lodash@4.17.21".to_string());
+    store
+        .save_consent_policy("proj_sec", "https://api.osv.dev", "remembered", &approved)
+        .unwrap();
+    let pol = store
+        .get_consent_policy("proj_sec", "https://api.osv.dev")
+        .unwrap()
+        .unwrap();
+    assert!(pol.revoked_at.is_none());
+    assert!(pol.approved_keys.contains("npm/lodash@4.17.21"));
+
+    assert!(store
+        .revoke_consent_policy("proj_sec", "https://api.osv.dev")
+        .unwrap());
+    let revoked = store
+        .get_consent_policy("proj_sec", "https://api.osv.dev")
+        .unwrap()
+        .unwrap();
+    assert!(revoked.revoked_at.is_some());
+    assert!(revoked.approved_keys.is_empty());
+
+    // Second connection opens cleanly under WAL + busy_timeout.
+    let mut conn2 = Storage::open(&db_path).unwrap();
+    conn2.set_setting("theme", "\"dark\"").unwrap();
+    assert_eq!(store.get_setting("theme").unwrap().as_deref(), Some("\"dark\""));
+
+    // Portable scan envelope does not contain the local root path mapping.
+    let env = make_envelope("proj_sec", "scan_sec", EnvelopeStatus::Completed, true, false, false);
+    store.save_scan_snapshot(&env).unwrap();
+    let loaded_json = serde_json::to_string(&store.get_scan("scan_sec").unwrap().unwrap()).unwrap();
+    assert!(!loaded_json.contains("CANARY_LOCAL_PATH"));
+
+    // Simulate future schema version -> explicit clean error rather than silent corruption.
+    store
+        .raw_connection()
+        .execute(
+            "INSERT INTO schema_migrations (version, name, applied_at) VALUES (99, 'future', '2027-01-01T00:00:00Z')",
+            [],
+        )
+        .unwrap();
+    drop(conn2);
+    drop(store);
+    assert!(matches!(
+        Storage::open(&db_path),
+        Err(StorageError::UnsupportedSchemaVersion { found: 99, .. })
+    ));
+
+    // Verify DB file exists on disk cleanly.
+    assert!(fs::metadata(&db_path).unwrap().len() > 0);
+}
