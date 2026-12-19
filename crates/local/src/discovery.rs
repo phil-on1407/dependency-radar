@@ -610,6 +610,7 @@ pub fn read_bounded_file(
     }
 
     let meta = fs::metadata(&canonical_target).map_err(|e| LocalError::Io(e.to_string()))?;
+    if !meta.is_file() { return Err(LocalError::BoundaryEscape); }
     if meta.len() > max_bytes {
         return Err(LocalError::FileTooLarge { limit: max_bytes });
     }

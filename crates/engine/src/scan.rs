@@ -24,7 +24,7 @@ use sha2::{Digest, Sha256};
 
 use crate::EngineError;
 
-fn hash_str(input: &str) -> String {
+pub(crate) fn hash_str(input: &str) -> String {
     let mut hasher = Sha256::new();
     hasher.update(input.as_bytes());
     format!("sha256:{}", hex::encode(hasher.finalize()))

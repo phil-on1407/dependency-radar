@@ -209,6 +209,54 @@ impl MonitorScheduler {
     }
 }
 
+#[derive(Debug, Serialize)]
+#[serde(rename_all="camelCase")]
+pub struct MonitorProbe {
+    pub changed: bool,
+    pub due: bool,
+    pub paused: bool,
+    pub next: i64,
+}
+
+/// Only inspect previously identified inputs. A changed online project needs a manual review.
+pub fn probe(store:&philon_radar_storage::Storage, settings:&MonitorSettings, scan_id:&str, now:i64)
+    -> Result<MonitorProbe,String> {
+    use philon_radar_local::{read_bounded_file,DiscoveryLimits};
+    let key=&settings.project_key;
+    let env=store.latest_good_scan(key).map_err(|_|"History unavailable.")?.ok_or("No saved scan.")?;
+    let scan=&env.payload.scan;
+    if env.scan_id!=scan_id || &scan.project_key!=key || scan.is_sample {
+        return Err("Open the latest saved snapshot to resume monitoring.".into());
+    }
+    let last=chrono::DateTime::parse_from_rfc3339(&scan.ended_at).map_err(|_|"Invalid scan time.")?.timestamp();
+    let next=last+DAILY_REFRESH_INTERVAL_SECS;
+    let online=scan.mode==ScanMode::AuthorizedOnline && settings.daily_advisory_refresh;
+    let due=online && now>=next;
+    let mut changed=false;
+    if settings.watch_lockfiles || due {
+        let path=store.get_local_root(key).map_err(|_|"Project unavailable.")?.ok_or("Missing root.")?;
+        let root=std::path::Path::new(&path);
+        if crate::project_key_for_root(root).as_ref().ok()!=Some(key) {
+            return Err("Reopen the selected folder.".into());
+        }
+        let mut budget=64*1024*1024;
+        for (file,expected) in &scan.lockfile_hashes {
+            let Ok(data)=read_bounded_file(root,file,DiscoveryLimits::default().max_file_bytes) else {
+                changed=true;
+                break;
+            };
+            if data.len()>budget {return Err("Monitoring paused at the 64 MiB read limit.".into());}
+            budget-=data.len();
+            if &crate::scan::hash_str(&data)!=expected { changed=true; break; }
+        }
+    }
+    let approved=online && crate::portfolio::consent(store,key).is_some_and(|policy| {
+        philon_radar_core::build_outbound_preview(&policy.destination,&env.payload.occurrences,None)
+            .is_ok_and(|p| !p.candidate_public_keys.is_empty() && p.candidate_public_keys.iter().all(|k| policy.approved_keys.contains(k)))
+    });
+    Ok(MonitorProbe {changed, due:due && approved && !changed, paused:online && !approved, next})
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
