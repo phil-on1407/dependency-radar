@@ -464,7 +464,8 @@ it("uses the same CVSS band in overview, the findings filter and the inspector",
 
 it("keeps the selected advisory when several findings share one package version", async () => {
   const base=testScan("B");
-  const first=base.payload.findings[0]!;
+  const first=base.payload.findings[0];
+  if (!first) throw new Error("Expected a baseline finding.");
   const second={...first,id:"second",advisoryId:"GHSA-0000-0000-0002",aliases:["CVE-2026-0002"]};
   const scan={...base,payload:{...base.payload,findings:[first,second]}};
   render(<App bridge={{
