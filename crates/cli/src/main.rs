@@ -5,8 +5,8 @@ use std::str::FromStr;
 
 use clap::{Parser, Subcommand, ValueEnum};
 use philon_radar_core::{
-    app_info, ComparisonOutcome, DemoCaseId, EnvelopeStatus, EvidenceState, ScanMode,
-    APPROVED_ADVISORY_DESTINATIONS, OSV_API_DESTINATION,
+    app_info, build_upgrade_plan, ComparisonOutcome, DemoCaseId, EnvelopeStatus, EvidenceState,
+    ScanMode, APPROVED_ADVISORY_DESTINATIONS, OSV_API_DESTINATION,
 };
 use philon_radar_engine::{
     explain_package_paths, load_external_consent_file, project_key_for_root,
@@ -113,6 +113,24 @@ enum Commands {
         /// Optional path to the local SQLite database.
         #[arg(long)]
         db: Option<PathBuf>,
+        /// Output format (json or human).
+        #[arg(long, value_enum, default_value_t = OutputFormat::Json)]
+        format: OutputFormat,
+    },
+    /// Generate a read-only upgrade plan grouped by direct parent without modifying the target.
+    Plan {
+        /// Path to a repository root.
+        #[arg(long)]
+        path: PathBuf,
+        /// Scan privacy mode (local-only or online).
+        #[arg(long, default_value = "local-only")]
+        mode: String,
+        /// External consent policy JSON file (must reside outside the scanned repository).
+        #[arg(long)]
+        consent_file: Option<PathBuf>,
+        /// Optional deterministic offline advisory dataset JSON file.
+        #[arg(long)]
+        advisory_dataset: Option<PathBuf>,
         /// Output format (json or human).
         #[arg(long, value_enum, default_value_t = OutputFormat::Json)]
         format: OutputFormat,
@@ -596,6 +614,73 @@ fn run(cli: Cli) -> Result<u8, String> {
                 }
             }
         },
+        Commands::Plan {
+            path,
+            mode,
+            consent_file,
+            advisory_dataset,
+            format,
+        } => {
+            let scan_mode = match mode.as_str() {
+                "local-only" | "local_only" => ScanMode::LocalOnly,
+                "online" | "authorized_online" => ScanMode::AuthorizedOnline,
+                other => return Err(format!("Invalid scan mode '{other}'.")),
+            };
+            let consent = match consent_file {
+                Some(cf) => {
+                    let pk = project_key_for_root(&path).map_err(|e| e.to_string())?;
+                    Some(load_external_consent_file(&path, &cf, &pk).map_err(|e| e.to_string())?)
+                }
+                None => None,
+            };
+            let dataset = match advisory_dataset {
+                Some(ds) => Some(OfflineDatasetLookup::load(&ds).map_err(|e| e.to_string())?),
+                None => None,
+            };
+            let lookup_ref: Option<&dyn philon_radar_core::AdvisoryLookup> = dataset
+                .as_ref()
+                .map(|d| d as &dyn philon_radar_core::AdvisoryLookup);
+            let cancel = CancellationFlag::new();
+            let envelope = run_repository_scan(RepositoryScanOptions {
+                root: &path,
+                mode: scan_mode,
+                check_installed: false,
+                destination: OSV_API_DESTINATION,
+                consent_policy: consent.as_ref(),
+                lookup: lookup_ref,
+                storage: None,
+                cancel: &cancel,
+            })
+            .map_err(|e| e.to_string())?;
+            let plan = build_upgrade_plan(&envelope.payload, lookup_ref, consent.as_ref());
+            let mut out = io::stdout().lock();
+            match format {
+                OutputFormat::Json => {
+                    let json = serde_json::to_string_pretty(&plan).map_err(|e| e.to_string())?;
+                    writeln!(out, "{json}").map_err(|e| e.to_string())?;
+                }
+                OutputFormat::Human => {
+                    writeln!(out, "Upgrade plan ({} group(s))", plan.groups.len())
+                        .map_err(|e| e.to_string())?;
+                    writeln!(out, "{}", plan.read_only_guarantee).map_err(|e| e.to_string())?;
+                    for g in &plan.groups {
+                        writeln!(
+                            out,
+                            "- {} -> {} ({})",
+                            g.direct_parent,
+                            g.target_package,
+                            g.current_versions.join(", ")
+                        )
+                        .map_err(|e| e.to_string())?;
+                    }
+                }
+            }
+            if !envelope.coverage.complete {
+                Ok(EXIT_INCOMPLETE)
+            } else {
+                Ok(EXIT_OK)
+            }
+        }
     }
 }
 

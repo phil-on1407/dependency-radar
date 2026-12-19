@@ -4,8 +4,9 @@ use std::str::FromStr;
 use std::sync::{Arc, Mutex};
 
 use philon_radar_core::{
-    app_info, build_outbound_preview, AppInfo, ComparisonReport, DemoCaseId, OutboundPreview,
-    ProtocolEnvelope, ScanMode, ScanReport, OSV_API_DESTINATION,
+    app_info, build_outbound_preview, build_upgrade_plan as core_build_upgrade_plan, AppInfo,
+    ComparisonReport, DemoCaseId, OutboundPreview, ProtocolEnvelope, ScanMode, ScanReport,
+    UpgradePlan, OSV_API_DESTINATION,
 };
 use philon_radar_engine::{
     run_demo_compare, run_demo_scan, run_repository_scan, RepositoryScanOptions,
@@ -484,12 +485,18 @@ mod commands {
     ) -> Result<Option<StoredProjectPreferences>, String> {
         get_project_filters_with_state(&state, &project_key)
     }
+
+    #[tauri::command]
+    pub fn build_upgrade_plan(report: ScanReport) -> UpgradePlan {
+        core_build_upgrade_plan(&report, None, None)
+    }
 }
 
 pub use commands::{
-    cancel_scan, demo_compare, demo_scan, discover_project, get_app_info, get_project_filters,
-    list_projects, load_project_snapshot, open_project, preview_outbound_consent, relocate_project,
-    remove_project, save_project_filters, scan_project,
+    build_upgrade_plan, cancel_scan, demo_compare, demo_scan, discover_project, get_app_info,
+    get_project_filters, list_projects, load_project_snapshot, open_project,
+    preview_outbound_consent, relocate_project, remove_project, save_project_filters,
+    scan_project,
 };
 
 /// Builds and runs the Tauri 2 desktop application.
@@ -511,7 +518,8 @@ pub fn run() {
             commands::remove_project,
             commands::cancel_scan,
             commands::save_project_filters,
-            commands::get_project_filters
+            commands::get_project_filters,
+            commands::build_upgrade_plan
         ])
         .run(tauri::generate_context!())
         .expect("error while running Dependency Radar desktop application");

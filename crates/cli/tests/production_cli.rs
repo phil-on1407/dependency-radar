@@ -189,4 +189,25 @@ fn scans_non_ascii_repo_with_external_consent_offline_dataset_projects_explain_a
         .output()
         .unwrap();
     assert_eq!(inc.status.code(), Some(3));
+
+    // 7. Plan command is strictly read-only and leaves target files byte-for-byte unchanged.
+    let before_pkg = fs::read(repo.0.join("package.json")).unwrap();
+    let before_lock = fs::read(repo.0.join("package-lock.json")).unwrap();
+    let plan = Command::new(bin_path())
+        .args([
+            "plan",
+            "--path",
+            repo.0.to_str().unwrap(),
+            "--mode",
+            "local-only",
+            "--format",
+            "json",
+        ])
+        .output()
+        .unwrap();
+    assert_eq!(plan.status.code(), Some(0), "stderr: {}", String::from_utf8_lossy(&plan.stderr));
+    let plan_val: Value = serde_json::from_slice(&plan.stdout).unwrap();
+    assert!(plan_val["readOnlyGuarantee"].as_str().unwrap().contains("read-only"));
+    assert_eq!(fs::read(repo.0.join("package.json")).unwrap(), before_pkg);
+    assert_eq!(fs::read(repo.0.join("package-lock.json")).unwrap(), before_lock);
 }

@@ -7,6 +7,7 @@ pub mod explain;
 pub mod fixtures;
 pub mod graph;
 pub mod model;
+pub mod planner;
 pub mod protocol;
 pub mod tree;
 
@@ -30,6 +31,10 @@ pub use graph::{
     WhyInstalledPath,
 };
 pub use model::*;
+pub use planner::{
+    build_upgrade_plan, BlockingConstraint, CandidateRecheckStatus, ChangeKind,
+    DirectParentRemediation, UpgradeCandidate, UpgradePlan,
+};
 pub use protocol::*;
 pub use tree::{build_dependency_tree, build_stable_path_id, BoundedTreeSlice, TreeNodeView};
 

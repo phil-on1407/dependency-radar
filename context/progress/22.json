@@ -1,0 +1,26 @@
+{
+  "id": "22",
+  "status": "done",
+  "summary": "Implemented the read-only upgrade planner grouped by direct parent: added crates/core/src/planner.rs (build_upgrade_plan supporting lockfile-only vs manifest minor/patch vs major-only, blocking parent ranges, no-fix upstream link preservation, candidate advisory recheck under consent, and strict non-invention of parent releases), added philon-radar plan CLI command with read-only byte-identity test, added build_upgrade_plan Tauri command, built apps/desktop/src/views/UpgradePlanView.tsx, and added UpgradePlan.test.tsx.",
+  "changed": [
+    "crates/core/src/planner.rs",
+    "crates/core/src/lib.rs",
+    "crates/cli/src/main.rs",
+    "crates/cli/tests/production_cli.rs",
+    "apps/desktop/src-tauri/src/lib.rs",
+    "apps/desktop/src/views/UpgradePlanView.tsx",
+    "apps/desktop/src/App.tsx",
+    "apps/desktop/src/UpgradePlan.test.tsx"
+  ],
+  "checks": [
+    "cargo test -p philon-radar-core -p philon-radar-cli -p philon-radar-desktop --offline: PASS (core 10/10 + 2/2, cli 3/3 + 1/1 including read-only plan immutability, desktop 4/4 + 1/1)",
+    "NPM_CONFIG_USERCONFIG=/dev/null pnpm typecheck && pnpm lint:js && pnpm test:js && pnpm build:web: PASS (contracts 4/4, desktop 14/14 including UpgradePlan)",
+    "Visual review via headless Chrome (.local-review/step-22/): inspected upgrade-1440x900-light.png and upgrade-1024x768-dark.png — clean light/dark contrast, Estimates only callout, direct parent grouping, upstream link, zero clipping."
+  ],
+  "gaps": [
+    "UpgradePlanView in browser dev mode computes its preview locally; full Rust planner candidate recheck runs in CLI `plan` and Tauri backend `build_upgrade_plan`.",
+    "cargo-clippy is not installed on this macOS host."
+  ],
+  "next": "Begin Step 23 (prompts/23-compare.md): Extend snapshot comparison with withdrawn, scope-changed, newly disclosed vs newly installed, moved packages, removed workspaces, and residual local drift verification.",
+  "blocker": ""
+}

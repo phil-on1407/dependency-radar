@@ -42,6 +42,7 @@ import {
 } from "./bridge.js";
 import { ProjectsHome } from "./views/ProjectsHome.js";
 import { OverviewView } from "./views/OverviewView.js";
+import { UpgradePlanView } from "./views/UpgradePlanView.js";
 import { buildTreeNodesFromScanEnvelope } from "./tree-adapter.js";
 import { buildWhyInstalledFromEnvelope } from "./graph-adapter.js";
 import {
@@ -1517,6 +1518,15 @@ export function App({ bridge = tauriBridge }: AppProps) {
               : "This comparison covers the lockfile. Installed copies are checked separately."}
           </p>
         </div>
+      );
+    }
+
+    if (activeNav === "upgrade" && scanEnvelope) {
+      return (
+        <UpgradePlanView
+          envelope={scanEnvelope}
+          onOpenCompare={() => setActiveNav("compare")}
+        />
       );
     }
 
