@@ -177,8 +177,8 @@ fn reports_structured_issues_for_malformed_json_and_missing_targets() {
         .iter()
         .any(|e| matches!(e.target, EdgeTarget::Unresolved { .. })));
 
-    let v2 = parse_npm_v3("p3", "{}", r#"{"lockfileVersion": 2, "packages": {"": {}}}"#, "package-lock.json");
-    assert!(v2
+    let v1 = parse_npm_v3("p3", "{}", r#"{"lockfileVersion": 1, "dependencies": {}}"#, "package-lock.json");
+    assert!(v1
         .issues
         .iter()
         .any(|i| i.code == "unsupported_lockfile_version"));

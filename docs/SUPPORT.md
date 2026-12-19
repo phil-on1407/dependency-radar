@@ -4,7 +4,7 @@ These are planned targets. Replace Planned only after fixture and integration te
 
 | Step | Inventory | Required distinction | Status |
 |---|---|---|---|
-| 04, 09 | npm v2/v3 | Physical copy, logical path, workspace and alias | Partial (v3 basic/nested/hoisted/diamond/cycle done in step 04; v2/aliases/workspaces/overrides planned in step 09) |
+| 04, 09 | npm v2/v3 | Physical copy, logical path, workspace and alias | Supported (v2/v3 packages map without double-counting, aliases, workspaces, mixed scopes, overlapping peer warnings, manifest-only unresolved, v1 explicitly unsupported) |
 | 40 | RubyGems | Platform variant and source kind | Planned |
 | 41 | pnpm | Importer, snapshot and peer context | Planned |
 | 42 | Yarn Classic and modern | Selector, locator and workspace | Planned |

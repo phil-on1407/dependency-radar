@@ -1,15 +1,16 @@
-# npm lockfile v3 parser (step 04 slice)
+# npm lockfile v2/v3 parser
 
 | Feature | Status | Notes |
 |---|---|---|
-| `lockfileVersion: 3` `packages` map | Supported | Pure data parsing of root `""` and all `node_modules/...` physical entries |
-| Nested-before-ancestor resolution | Supported | Resolves `parent/node_modules/dep`, walking up to root `node_modules/dep` |
-| Duplicate physical copies | Supported | Preserves distinct occurrences even for equal `(name, version)` |
-| Hoisted shared node (diamond) | Supported | One physical occurrence referenced by multiple parent routes |
-| Dependency cycles | Supported | Path-local visited set guarantees termination |
-| Reverse edges and per-path scope | Supported | Propagates `runtime` / `dev` / `optional` / `peer` per route |
-| Scoped packages (`@scope/name`) | Supported | Extracts scoped name from trailing `node_modules/` segment |
-| Missing dependency targets & bad JSON | Supported | Emits structured `DiagnosticIssue` and `EdgeTarget::Unresolved` |
-| `lockfileVersion: 2` fallback | Planned (step 09) | Rejected explicitly with structured issue in step 04 |
-| `npm:` aliases, workspaces, overrides, link entries | Planned (step 09) | Full npm v2/v3 resolution completed in step 09 |
-| `lockfileVersion: 1` | Unsupported | Out of scope for this parser |
+| `lockfileVersion: 2` (`packages` map) | Supported | Legacy `dependencies` tree is ignored when `packages` is present (zero double-counting) |
+| `lockfileVersion: 3` (`packages` map) | Supported | Pure data parsing of root `""` and all physical entries |
+| Nested-before-ancestor resolution | Supported | Resolves `parent/node_modules/dep`, walking up to root |
+| Duplicate copies & hoisted diamonds | Supported | Preserves distinct occurrences and shared multi-parent routes |
+| Mixed dev/runtime scope propagation | Supported | Distinct effective scope per route from root |
+| `npm:` aliases & `name` overrides | Supported | Keeps `originalName` (alias) distinct from `canonicalName` |
+| Workspaces & `link: true` entries | Supported | Resolves link pointers to physical workspace entries |
+| Peer & optional dependencies | Supported (partial confidence when overlapping) | Multiple peer versions or missing peers emit `uncertain_peer_context` |
+| Public / private / git / local / ambiguous | Supported | Only `registry.npmjs.org` classifies as `public_registry` |
+| Manifest-only folder (no lockfile) | Supported (unresolved) | Emits `ResolvedVersion::Unresolved` and `missing_lockfile` warning |
+| Multiple lockfiles in one repository | Supported | Combined with workspace-scoped deterministic IDs |
+| `lockfileVersion: 1` | Unsupported | Rejected explicitly with `unsupported_lockfile_version` issue |

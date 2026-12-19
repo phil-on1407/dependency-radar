@@ -1,0 +1,10 @@
+{
+  "name": "manifest-only-app",
+  "version": "0.1.0",
+  "dependencies": {
+    "some-pkg": "^1.2.3"
+  },
+  "devDependencies": {
+    "aliased-tool": "npm:real-tool@^3.0.0"
+  }
+}

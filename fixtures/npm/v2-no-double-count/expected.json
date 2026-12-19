@@ -1,0 +1,5 @@
+{
+  "expectedOccurrences": 2,
+  "expectedEdges": 1,
+  "expectedCanonicalNames": ["mini-util", "v2-legacy-app"]
+}

@@ -1,0 +1,29 @@
+{
+  "id": "09",
+  "status": "done",
+  "summary": "Completed npm v2/v3 resolution in crates/parsers/src/npm: packages-map parsing for v2 without double-counting legacy dependencies, npm: alias and lockfile name overrides, workspace link resolution, overlapping peer context partial-confidence warnings, omitted optional dependency diagnostics, mixed dev/runtime scope tracking, strict public/private/git/local/unknown classification, 1-based source line spans, manifest-only unresolved mode, explicit v1 rejection, and multi-lockfile combination. Added golden fixtures under fixtures/npm/ and updated docs/SUPPORT.md.",
+  "changed": [
+    "crates/parsers/src/npm/mod.rs",
+    "crates/parsers/src/lib.rs",
+    "crates/parsers/src/npm/README.md",
+    "crates/parsers/tests/npm_v3.rs",
+    "crates/parsers/tests/npm_resolution.rs",
+    "fixtures/npm/v2-no-double-count/package-lock.json",
+    "fixtures/npm/v2-no-double-count/expected.json",
+    "fixtures/npm/aliases-and-workspaces/package-lock.json",
+    "fixtures/npm/peers-and-mixed-scope/package-lock.json",
+    "fixtures/npm/public-private-collision/package-lock.json",
+    "fixtures/npm/manifest-only/package.json",
+    "fixtures/npm/unsupported-v1/package-lock.json",
+    "docs/SUPPORT.md"
+  ],
+  "checks": [
+    "macOS 15.7.7 arm64: cargo test --offline -p philon-radar-parsers — PASS with zero warnings (npm_v3 5/5 updated to assert v1 unsupported, npm_resolution 6/6 covering v2 no-double-count, aliases/workspace links, overlapping peers/mixed scope, public/private/git/ambiguous collision, manifest-only/v1 with line spans, multi-lockfile zero ID collision)."
+  ],
+  "gaps": [
+    "Line span lookup scans for the first occurrence of the parent locator or dependency key in the raw JSON; duplicate key names across unrelated subtrees could match an earlier line in rare malformed manifests.",
+    "Real npm CLI comparison output is avoided on user targets; golden fixtures are synthetic."
+  ],
+  "next": "Begin step 10 (prompts/10-local-drift.md) to add opt-in local node_modules installed-version drift checks and carry mismatches forward across lockfile fixes.",
+  "blocker": ""
+}
