@@ -5,7 +5,7 @@ use philon_radar_core::{
 };
 use philon_radar_storage::{Storage, StorageError};
 use serde::Serialize;
-use std::{collections::BTreeSet, path::Path};
+use std::collections::BTreeSet;
 
 #[derive(Serialize)]
 pub struct Alert {
@@ -19,6 +19,8 @@ pub struct Alert {
 pub struct Row {
     pub key: String,
     pub name: String,
+    pub files: Vec<String>,
+    pub github: bool,
     pub status: String,
     pub ended: String,
     pub partial: bool,
@@ -159,9 +161,11 @@ pub fn rows(store: &Storage) -> Result<Vec<Row>, StorageError> {
             .map_or(last.mode.clone(), |p| p.scan_mode);
         rows.push(Row {
             name: project.display_name,
+            files:latest.payload.scan.lockfile_hashes.keys().cloned().collect(),
+            github:key.starts_with("github_"),
             missing: !store
                 .get_local_root(&key)?
-                .is_some_and(|p| Path::new(&p).is_dir()),
+                .is_some_and(|p| crate::github::available(&key,&p)),
             approved: consent(store, &key).is_some(),
             key,
             mode,

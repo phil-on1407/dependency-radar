@@ -16,6 +16,7 @@ use philon_radar_core::{
     OutboundPreview, ProgressEvent, ProtocolEnvelope, ReportExportOptions, ReportFormat, ReviewDecision, ScanMode,
     ScanReport, UpgradePlan, OSV_API_DESTINATION,
 };
+use philon_radar_engine::github;
 use philon_radar_engine::{
     compare_persisted_snapshots, run_demo_compare, run_demo_scan, run_repository_scan,
     MonitorSettings, RepositoryScanOptions,
@@ -181,7 +182,7 @@ pub fn list_projects_with_state(state: &DesktopState) -> Result<Vec<ProjectListI
         let root_exists = store
             .get_local_root(&proj.project_key)
             .map_err(|e| e.to_string())?
-            .map(|p| Path::new(&p).is_dir())
+            .map(|p| github::available(&proj.project_key,&p))
             .unwrap_or(false);
         let prefs = store
             .get_project_preferences(&proj.project_key)
@@ -285,7 +286,7 @@ pub fn load_project_snapshot_with_state(
     let root_exists = store
         .get_local_root(project_key)
         .map_err(|e| e.to_string())?
-        .map(|p| Path::new(&p).is_dir())
+        .map(|p| github::available(project_key,&p))
         .unwrap_or(false);
     let prefs = store
         .get_project_preferences(project_key)
@@ -313,6 +314,7 @@ pub fn relocate_project_with_state(
     project_key: &str,
     new_root_path: &str,
 ) -> Result<DiscoveryPreview, String> {
+    if project_key.starts_with("github_"){return Err("GitHub projects cannot be relocated to local folders.".into());}
     let new_root = Path::new(new_root_path);
     if !new_root.is_dir() {
         return Err("New project folder does not exist or is not a directory.".to_string());
@@ -409,6 +411,30 @@ mod commands {
         }
         Ok(())
     }
+    fn fetch_repository(state:&DesktopState,repo:github::Repository,cancel:&CancellationFlag,
+        progress:tauri::ipc::Channel<ProgressEvent>)->Result<ProtocolEnvelope<ScanReport>,String>{
+        let mut store=state.open_storage()?;
+        let key=repo.key();
+        let consent=philon_radar_engine::portfolio::consent(&store,&key);
+        let live=consent.as_ref().map(|policy|philon_radar_engine::live::Live{db:&state.db_path,policy,cancel});
+        let env=philon_radar_engine::scan::scan_github(&repo,&mut store,cancel,consent.as_ref(),
+            live.as_ref().map(|client|client as &dyn philon_radar_core::AdvisoryLookup),
+            |event|{let _=progress.send(event);}).map_err(|e|e.to_string())?;
+        if env.status!=philon_radar_core::EnvelopeStatus::Canceled {
+            let filters=store.get_project_preferences(&key).map_err(|e|e.to_string())?
+                .map_or_else(||"{}".into(),|p|p.filters_json);
+            store.save_project_preferences(&key,"authorized_online",&filters).map_err(|e|e.to_string())?;
+        }
+        Ok(env)
+    }
+
+    #[tauri::command]
+    pub async fn import_github(state:tauri::State<'_,DesktopState>,url:String,job_id:String,
+        on_progress:tauri::ipc::Channel<ProgressEvent>)->Result<ProtocolEnvelope<ScanReport>,String>{
+        let repo=github::Repository::parse(&url)?;
+        run_job(&state,job_id,move |state,cancel|fetch_repository(state,repo,cancel,on_progress)).await
+    }
+
     #[tauri::command]
     pub async fn refresh_project(
         state:tauri::State<'_,DesktopState>, key:String, job_id:String, check_installed:bool, scheduled_scan:Option<String>,
@@ -417,6 +443,11 @@ mod commands {
         run_job(&state,job_id,move |state,cancel|{
             let store=state.open_storage()?;
             let root=store.get_local_root(&key).map_err(|_|"Missing project.")?.ok_or("Missing project.")?;
+            if key.starts_with("github_") {
+                let repo=github::Repository::parse(&root)?;
+                if scheduled_scan.is_some() || repo.key()!=key {return Err("Reopen the public repository to refresh it.".into());}
+                return fetch_repository(state,repo,cancel,on_progress);
+            }
             if philon_radar_engine::project_key_for_root(Path::new(&root)).map_err(|_|"Root unavailable.")?!=key{return Err("Project root changed. Open the new location first.".into())}
             let mode=store.get_project_preferences(&key).map_err(|_|"Missing project settings.")?.map_or("local_only".into(),|p|p.scan_mode);
             if let Some(id)=scheduled_scan {
@@ -436,6 +467,7 @@ mod commands {
 
     #[tauri::command]
     pub async fn usage(state:tauri::State<'_,DesktopState>,project_key:String,package:String)->Result<philon_radar_local::usage::Review,String>{
+        if project_key.starts_with("github_"){return Err("Usage review requires a local project.".into());}
         let root=state.open_storage()?.get_local_root(&project_key).map_err(|_|"Cannot load project.")?.ok_or("Select a saved project.")?;
         tauri::async_runtime::spawn_blocking(move||philon_radar_local::usage::review(Path::new(&root),&package,true)).await.map_err(|_|"Review interrupted.")?
     }
@@ -941,7 +973,7 @@ pub fn run() {
         })
         .manage(DesktopState::default())
         .invoke_handler(tauri::generate_handler![
-            commands::usage,
+            commands::import_github,commands::usage,
             commands::review_snapshot_keys,
             commands::epss_catalog,commands::kev_catalog,commands::portfolio,commands::portfolio_consent,commands::refresh_project,
             commands::sbom,

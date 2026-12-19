@@ -39,6 +39,7 @@ export interface LoadedProjectSnapshot {
 
 export interface DesktopBridge {
   getAppInfo(): Promise<AppInfo>;
+  importGithub?(url:string,jobId:string,onProgress:(event:ProgressEvent)=>void):Promise<ProtocolEnvelope<ScanReport>>;
   refreshProject?(key: string, jobId: string, onProgress?: (event: ProgressEvent) => void, checkInstalled?: boolean, scheduledScan?:string): Promise<ProtocolEnvelope<ScanReport>>;
   listProjects?(): Promise<ProjectListItem[]>;
   openProject?(
@@ -91,6 +92,10 @@ export const tauriBridge: DesktopBridge = {
     );
   },
 
+  async importGithub(url,jobId,onProgress) {
+    if(!isTauriRuntime())throw new Error("Open the desktop app to read public GitHub repositories.");
+    return invoke<ProtocolEnvelope<ScanReport>>("import_github",{url,jobId,onProgress:new Channel<ProgressEvent>(onProgress)});
+  },
   async refreshProject(key, jobId, onProgress, checkInstalled = false, scheduledScan) {
     return invoke<ProtocolEnvelope<ScanReport>>("refresh_project", {
       key, jobId, checkInstalled, scheduledScan, onProgress: isTauriRuntime() ? new Channel<ProgressEvent>(onProgress) : undefined,

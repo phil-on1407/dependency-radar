@@ -220,3 +220,12 @@ mod tests {
             .is_err());
     }
 }
+
+/// Repository URLs are stored in the project mapping, outside portable scan reports.
+pub fn available(key:&str,root:&str)->bool {
+    if key.starts_with("github_") {
+        Repository::parse(root).is_ok_and(|repo|repo.key()==key)
+    }else{
+        std::path::Path::new(root).is_dir()
+    }
+}
