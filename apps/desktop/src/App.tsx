@@ -139,7 +139,9 @@ export function App({ bridge = tauriBridge }: AppProps) {
     }
     return "overview";
   });
-  const [inspectorOpen, setInspectorOpen] = useState<boolean>(true);
+  const [inspectorOpen, setInspectorOpen] = useState<boolean>(() =>
+    typeof window === "undefined" ? true : window.innerWidth >= 960,
+  );
 
   const [activeCase, setActiveCase] = useState<DemoCaseId>(() =>
     parseCaseParam(parseInitialDevFlag("case"), "B"),
@@ -831,11 +833,7 @@ export function App({ bridge = tauriBridge }: AppProps) {
     <Button variant="secondary" onClick={handleCancelScan}>
       Cancel scan
     </Button>
-  ) : !hasOpenProject ? (
-    <Button variant="primary" onClick={handleOpenSample}>
-      Open sample
-    </Button>
-  ) : activeRetryKey && (activeNav === "compare" || activeCase === "D") ? (
+  ) : !hasOpenProject ? undefined : activeRetryKey && (activeNav === "compare" || activeCase === "D") ? (
     <Button variant="primary" onClick={handleRetryLookup} disabled={loading}>
       Retry lookup
     </Button>
@@ -1579,8 +1577,8 @@ export function App({ bridge = tauriBridge }: AppProps) {
         title={activeNav === "upgrade" ? "Upgrade plan" : "Reports"}
         description={
           activeNav === "upgrade"
-            ? "Candidate parent upgrade planning is scheduled for step 22. Use Compare to inspect snapshot changes in the offline sample."
-            : "Portable JSON and Markdown export is scheduled for step 25. Use the CLI `demo scan --format json` command for machine-readable output today."
+            ? "Open a project or try the sample project to generate a read-only candidate upgrade plan grouped by direct parent."
+            : "Open a project or try the sample project to preview and export default-redacted JSON or Markdown reports."
         }
         action={
           <Button variant="secondary" onClick={() => setActiveNav("compare")}>
@@ -1629,7 +1627,7 @@ export function App({ bridge = tauriBridge }: AppProps) {
           : "Risk inspector"
       }
       inspectorContent={inspectorContent}
-      inspectorOpen={inspectorOpen}
+      inspectorOpen={inspectorOpen && activeNav !== "settings" && activeNav !== "credits"}
       onInspectorOpenChange={setInspectorOpen}
       statusLeft={statusLeft}
       statusRight={

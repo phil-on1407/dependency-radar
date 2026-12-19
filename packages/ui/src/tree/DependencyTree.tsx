@@ -315,7 +315,7 @@ export function DependencyTree({
           ref={scrollRef}
           role="tree"
           aria-label="Dependency tree"
-          style={{ height: `${viewportHeight}px`, overflowY: "auto", position: "relative" }}
+          style={{ height: `${viewportHeight}px`, maxHeight: "min(440px, 52vh)", overflowY: "auto", position: "relative" }}
           onScroll={(e) => setScrollTop(e.currentTarget.scrollTop)}
         >
           {visibleRows.length === 0 ? (

@@ -1,0 +1,26 @@
+{
+  "id": "28",
+  "status": "done",
+  "summary": "Completed Step 28 usability and accessibility review: removed duplicate toolbar Open sample CTA on cold start, initialized inspectorOpen based on viewport width (>= 960px) and suppressed inspector overlay on settings/credits views so 800x600 Settings is unobstructed, scaled DependencyTree scroll container height to min(440px, 52vh), updated stale Upgrade/Reports empty-state copy, added AccessibilityJourneys.test.tsx covering cold offline start and keyboard/semantic journeys, recaptured and inspected screenshots in .local-review/step-28/, and documented observed results and pending manual/cross-OS checks in docs/design/REVIEW-LOG.md.",
+  "changed": [
+    "apps/desktop/src/App.tsx",
+    "apps/desktop/src/DemoWorkflow.test.tsx",
+    "apps/desktop/src/AccessibilityJourneys.test.tsx",
+    "packages/ui/src/tree/DependencyTree.tsx",
+    "docs/design/REVIEW-LOG.md",
+    "context/progress/28.json"
+  ],
+  "checks": [
+    "NPM_CONFIG_USERCONFIG=/dev/null pnpm typecheck -> PASS",
+    "NPM_CONFIG_USERCONFIG=/dev/null pnpm lint:js -> PASS",
+    "NPM_CONFIG_USERCONFIG=/dev/null pnpm test:js -> PASS (contracts 4/4, desktop 19/19 across 12 test files)",
+    "NPM_CONFIG_USERCONFIG=/dev/null pnpm build:web -> PASS (dist/assets/layoutWorker-C3S1H1ji.js bundled)",
+    "Headless Chrome visual inspection (.local-review/step-28/): welcome-1440x900-light.png PASS, case-d-1440x900-dark.png PASS, credits-1280x800-light.png PASS, settings-800x600-light.png PASS after inspector overlay fix, case-b-1024x768-light.png fits without overflow (transient loading note logged)"
+  ],
+  "gaps": [
+    "Transient loading flash on dependencies mode=tree before async sample snapshot arrives in standalone Vite mode logged in docs/design/REVIEW-LOG.md.",
+    "Manual VoiceOver/NVDA/Orca screen-reader walkthroughs, 125-200% OS display scaling checks, Windows WebView2 / Linux WebKitGTK renders, and real pilot user timing remain Pending."
+  ],
+  "next": "Begin Step 29 (prompts/29-hardening.md): Add 5,000-node deep/wide/cyclic performance benchmarks, hardening tests, and docs/QUALITY.md.",
+  "blocker": ""
+}

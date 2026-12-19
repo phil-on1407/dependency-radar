@@ -390,7 +390,7 @@ describe("Offline desktop demo journey (B -> report-builder -> C -> D)", () => {
     render(<App bridge={bridge} />);
 
     // 1. Open sample explicitly (starts at B with persistent sample label).
-    fireEvent.click(screen.getAllByRole("button", { name: "Open sample" })[0] as HTMLElement);
+    fireEvent.click(screen.getByRole("button", { name: "Try sample" }));
     expect(await screen.findByText("Sample project")).toBeInTheDocument();
     expect(await screen.findByText("1 of 2 paths still uses an affected version")).toBeInTheDocument();
 
