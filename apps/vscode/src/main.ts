@@ -47,7 +47,7 @@ export function activate(context: vscode.ExtensionContext) {
           if (item.contextValue === "dependency") {
             result.command = {
               command: "philonRadar.whyInstalled", title: "Inspect dependency",
-              arguments: [item.label, item.description],
+              arguments: [item.label, item.description, item.id],
             };
           }
           return result;

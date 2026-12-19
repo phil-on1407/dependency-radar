@@ -16,7 +16,7 @@ export interface ScanFindingLike {
   affectedVersions?: string[];
   version?: string;
   evidenceState?: string;
-  severity?: { label?: string; level?: string } | string;
+  severity?: { score?:number; label?: string; level?: string } | string;
   localInstallationState?: string;
   unknowns?: string[];
   affectedPaths?: Array<{ steps?: string[]; directParent?: string }>;
@@ -25,7 +25,9 @@ export interface ScanFindingLike {
 
 export interface ScanPayloadLike {
   scan?: { projectName?: string; isSample?: boolean; mode?: string; lockfileHashes?: Record<string, string> };
+  edges?: Array<{parentId:string;target:{kind:string;id?:string};requestedRange:string;kind:string}>;
   occurrences?: Array<{
+    workspace?: string;ecosystem?: string;
     id: string; canonicalName: string; relativeLocator: string;
     version: { kind: string; value?: string };
   }>;
@@ -65,6 +67,10 @@ export function isAllowedHttpsLink(rawUrl: string): boolean {
 function formatSeverityLabel(sev: ScanFindingLike["severity"]): string {
   if (!sev) return "Unknown severity";
   if (typeof sev === "string") return sev;
+  const score=sev.score;
+  if(typeof score==="number" && score>=0 && score<=10) {
+    return (score===0?"None":score>=9?"Critical":score>=7?"High":score>=4?"Medium":"Low")+" · "+score.toFixed(1);
+  }
   return sev.label ?? sev.level ?? "Unknown severity";
 }
 
@@ -85,7 +91,9 @@ export class FindingsTreeProvider implements TreeDataProviderLike<TreeItemLike> 
   setEnvelope(envelope: ProtocolEnvelopeLike<ScanPayloadLike>): void {
     const cov = envelope.coverage;
     const isComplete = cov.complete;
-    const covLabel = isComplete
+    const covLabel = envelope.payload.scan?.mode==="local_only"
+      ? isComplete ? "Local inventory · advisory checks off" : "Partial inventory · advisory checks off"
+      : isComplete
       ? `Coverage complete (${cov.checkedCount}/${cov.denominator} checked)`
       : `Partial coverage · Unverified (${cov.checkedCount}/${cov.denominator} checked)`;
 
@@ -112,9 +120,14 @@ export class FindingsTreeProvider implements TreeDataProviderLike<TreeItemLike> 
       locks.set(file, []);
     }
     for (const occ of envelope.payload.occurrences ?? []) {
-      const [file, ...parts] = occ.relativeLocator.split("#");
-      const locator = parts.join("#");
-      if (!file || !locator) continue;
+      if (!occ.relativeLocator) continue;
+      const [prefix,...parts]=occ.relativeLocator.split("#");
+      const scoped=occ.workspace && occ.workspace!=="." ? occ.workspace+"/" : "";
+      const npmLock=scoped+"package-lock.json";
+      const file=prefix && locks.has(prefix) ? prefix :
+        occ.ecosystem==="npm" && locks.has(npmLock) ? npmLock : scoped+"Other locked occurrences";
+      const locator=parts.join("#") || occ.relativeLocator;
+      if(!locks.has(file))locks.set(file,[]);
       locks.get(file)?.push({
         id: occ.id, label: `${occ.canonicalName}@${occ.version.value ?? "unresolved"}`,
         description: locator, collapsibleState: "none", contextValue: "dependency",

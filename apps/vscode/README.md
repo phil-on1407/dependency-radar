@@ -29,7 +29,7 @@ cursor --install-extension philon-radar-0.1.0-<platform>-<arch>.vsix
 - **Dependency Radar: Scan Workspace**
 - **Dependency Radar: Why Installed?**
 - **Dependency Radar: Open Finding**
-- **Dependency Radar: Compare Scans** directs you to saved snapshots in the desktop app.
+- **Dependency Radar: Compare Scans** compares file hashes and package occurrences from the last two local scans of the same trusted folder. Switching roots or clearing diagnostics discards that in-memory pair. Use desktop history to verify advisory outcomes.
 - **Dependency Radar: Cancel Scan**
 - **Dependency Radar: Clear Diagnostics**
 - **Dependency Radar: Open Credits**

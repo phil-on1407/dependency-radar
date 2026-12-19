@@ -226,3 +226,24 @@ it("displays real protocol field names and versions for shared advisories", () =
   });
   assert.ok(tree.getChildren().some(row=>row.label==="@demo/widget@1.0.0, 2.0.0"));
 });
+
+it("shows npm copies, their direct parents and a real two-scan inventory comparison",async()=>{
+  const root=resolve(process.cwd(),"../../fixtures/npm/v2-no-double-count");
+  const bridge=new CliBridge(findLocalCliBinary());
+  const {host,context,commands,panels}=makeMockHost(true,root);
+  const ext=activateWithHost(context,host,bridge);
+  try{
+    await commands.get("philonRadar.scanWorkspace")?.();
+    const pkg=ext.treeProvider.getChildren().flatMap(n=>n.children??[]).find(n=>n.label.startsWith("mini-util@"));
+    assert.ok(pkg);
+    await commands.get("philonRadar.whyInstalled")?.(pkg.label,pkg.description,pkg.id);
+    assert.ok(panels.at(-1)?.html.includes("Requested by"));
+    await commands.get("philonRadar.scanWorkspace")?.();
+    await commands.get("philonRadar.compareScans")?.();
+    assert.ok(panels.at(-1)?.html.includes("0 changed files"));
+    assert.ok(panels.at(-1)?.html.includes("Unverified"));
+    commands.get("philonRadar.clearDiagnostics")?.();
+    await commands.get("philonRadar.compareScans")?.();
+    assert.equal(panels.length,2);
+  }finally{ext.dispose();bridge.dispose();}
+});

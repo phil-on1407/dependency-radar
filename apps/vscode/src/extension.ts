@@ -25,6 +25,8 @@ export function activateWithHost(
 
   const diagnostics = host.createDiagnosticCollection("philon-radar");
   let activeAbort: AbortController | null = null;
+  let previous:ScanPayloadLike|undefined;
+  let current:ScanPayloadLike|undefined;
   let lastRoot: string | undefined = host.workspaceRoot;
 
   const ensureBridge = (): CliBridge => {
@@ -42,6 +44,7 @@ export function activateWithHost(
     // Root switch clears stale diagnostics before running.
     if (host.workspaceRoot !== lastRoot) {
       clearAllDiagnostics();
+      previous=current=undefined;
       lastRoot = host.workspaceRoot;
     }
     if (!demoCase && !host.isWorkspaceTrusted) {
@@ -75,6 +78,13 @@ export function activateWithHost(
       if (controller.signal.aborted || root !== host.workspaceRoot) return;
       if (!envelope.scanId) throw new Error("Scan response is missing its identifier.");
       clearAllDiagnostics();
+      if (!demoCase) {
+        if (envelope.payload.scan?.isSample || envelope.payload.scan?.mode!=="local_only") {
+          throw new Error("Expected a local workspace inventory.");
+        }
+        previous=current;
+        current=envelope.payload;
+      }
       treeProvider.setEnvelope(envelope);
       if (host.workspaceRoot) {
         const byFile = buildDiagnosticsByFile(host.workspaceRoot, envelope);
@@ -90,6 +100,8 @@ export function activateWithHost(
     } catch (err: unknown) {
       if (controller.signal.aborted || root !== host.workspaceRoot) return;
       const msg = err instanceof Error ? err.message : "Dependency Radar scan failed.";
+      clearAllDiagnostics();
+      previous=current=undefined;
       host.showErrorMessage(msg);
       treeProvider.setEmpty(msg);
     } finally {
@@ -114,15 +126,26 @@ export function activateWithHost(
         typeof cwdOverride === "string" ? cwdOverride : undefined,
       ),
     ),
-    host.registerCommand("philonRadar.whyInstalled", (pkg?: unknown, pathSummary?: unknown) => {
+    host.registerCommand("philonRadar.whyInstalled", (pkg?: unknown, pathSummary?: unknown, id?:unknown) => {
       const target = typeof pkg === "string" ? pkg : "Selected dependency";
       const pathText = typeof pathSummary === "string" ? pathSummary : "No logical path selected.";
+      const details=[pathText];
+      if (current && host.isWorkspaceTrusted && host.workspaceRoot===lastRoot && typeof id==="string"){
+        const names=new Map(current.occurrences?.map(o=>[o.id,o.canonicalName]));
+        for(const edge of current.edges??[]){
+          if(edge.target.kind==="occurrence" && edge.target.id===id) {
+            details.push("Requested by "+(names.get(edge.parentId)??"unknown")+" · "+edge.kind+" · "+edge.requestedRange);
+          }
+          if(details.length>50){details.push("Additional incoming edges omitted.");break;}
+        }
+        if(details.length===1)details.push("Parent information is unavailable in this inventory.");
+      }
       return openInspector(
         `Why installed: ${target}`,
         "Deterministic dependency path",
         "Local-only evidence",
         "Path membership comes strictly from lockfile graph data.",
-        [pathText],
+        details,
         ["Static dependency presence does not prove runtime reachability."],
       );
     }),
@@ -141,7 +164,21 @@ export function activateWithHost(
     }),
     host.registerCommand("philonRadar.compareScans", async (fromCase?: unknown, toCase?: unknown, cwdOverride?: unknown) => {
       if (typeof fromCase !== "string" || typeof toCase !== "string") {
-        host.showInformationMessage("Use Compare in Dependency Radar Desktop to compare saved repository scans.");
+        if (host.isWorkspaceTrusted && host.workspaceRoot && lastRoot===host.workspaceRoot && current && previous) {
+          const a=previous.scan?.lockfileHashes??{},b=current.scan?.lockfileHashes??{};
+          const changed=[...new Set([...Object.keys(a),...Object.keys(b)])].filter(file=>a[file]!==b[file]);
+          const packages=(scan:ScanPayloadLike)=>new Set(scan.occurrences?.filter(o=>o.relativeLocator)
+            .map(o=>[o.ecosystem,o.canonicalName+"@"+(o.version.value??"unresolved"),o.workspace,o.relativeLocator].join(" · ")));
+          const before=packages(previous),after=packages(current);
+          const added=[...after].filter(key=>!before.has(key));
+          const removed=[...before].filter(key=>!after.has(key));
+          return openInspector("Compare local inventories","Two most recent workspace scans","Unverified",
+            "Local inventory changes cannot establish a vulnerability fix.",
+            [changed.length+" changed files",...changed.slice(0,30),added.length+" added occurrences",
+              ...added.slice(0,50),removed.length+" removed occurrences",...removed.slice(0,50)],
+            ["Lists show up to 30 files and 50 occurrences per direction. Use desktop history for advisory comparison."]);
+        }
+        host.showInformationMessage("Run two scans in the same trusted folder or use desktop history to compare saved repository scans.");
         return undefined;
       }
       const from = fromCase;
@@ -186,6 +223,7 @@ export function activateWithHost(
     }),
     host.registerCommand("philonRadar.clearDiagnostics", () => {
       clearAllDiagnostics();
+      previous=current=undefined;
       treeProvider.setEmpty("Diagnostics cleared.");
     }),
   ];
