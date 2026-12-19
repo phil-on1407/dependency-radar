@@ -49,7 +49,8 @@ describe("ReviewDecisionPanel (Step 24)", () => {
     expect(screen.getByText(/Saved decisions \(1\)/)).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Revoke" }));
     expect(screen.getByText("Revoked")).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText("Expiry date"), {target:{value:"2099-06-30"}});
     fireEvent.click(screen.getByRole("button", { name: "Renew" }));
-    expect(screen.getByText(/expires 2027-06-30/)).toBeInTheDocument();
+    expect(screen.getByText(/expires 2099-06-30/)).toBeInTheDocument();
   });
 });

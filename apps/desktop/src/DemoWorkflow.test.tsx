@@ -459,6 +459,7 @@ it("uses the same CVSS band in overview, the findings filter and the inspector",
   fireEvent.click(screen.getByRole("button",{name:"Findings"}));
   fireEvent.change(screen.getByLabelText("Filter by severity"),{target:{value:"high"}});
   expect(screen.getByRole("table")).toHaveTextContent("lodash@4.17.20");
+  await screen.findByText("Saved decisions (0)");
   expect(screen.getByRole("complementary")).toHaveTextContent("High · CVSS 3.1 · 7.5");
 });
 
@@ -509,6 +510,7 @@ it("filters on the actual workspace and a session KEV catalog imported in Portfo
   fireEvent.click(screen.getByRole("button",{name:"Findings"}));
   fireEvent.change(screen.getByLabelText("Filter by workspace"),{target:{value:"apps/worker"}});
   fireEvent.click(screen.getByLabelText(/KEV only/));
+  await screen.findByText("Saved decisions (0)");
   expect(screen.getByRole("table")).toHaveTextContent("KEV (stale)");
 });
 
@@ -526,4 +528,23 @@ it("keeps a zero-score advisory visible even without graph paths", async()=>{
   await screen.findByRole("heading",{name:"Security overview"});
   expect(screen.queryByText(/No matches in the checked packages|No remaining affected paths/)).toBeNull();
   expect(screen.getByRole("button",{name:/None, 1 known findings/})).toBeEnabled();
+});
+
+it("saves a scoped decision and reloads it after reopening Findings", async()=>{
+  const decisions:unknown[]=[];
+  vi.mocked(invoke).mockImplementation(async(cmd,args)=>{
+    if(cmd==="save_review_decision") decisions.push((args as {decision:unknown}).decision);
+    if(cmd==="list_review_decisions") return decisions;
+    return [];
+  });
+  await openTestProject();
+  fireEvent.click(screen.getByRole("button",{name:"Findings"}));
+  await screen.findByText("Saved decisions (0)");
+  fireEvent.change(screen.getByLabelText("Decision owner"),{target:{value:"QA"}});
+  fireEvent.change(screen.getByLabelText("Decision rationale"),{target:{value:"Reviewed offline"}});
+  fireEvent.click(screen.getByRole("button",{name:"Save local decision"}));
+  expect(decisions).toMatchObject([{scope:{projectKey:"test-project",workspace:".",ecosystem:"npm",packageVersion:"4.17.20"}}]);
+  fireEvent.click(screen.getByRole("button",{name:"Overview"}));
+  fireEvent.click(screen.getByRole("button",{name:"Findings"}));
+  expect(await screen.findByText(/Reviewed offline/)).toBeTruthy();
 });

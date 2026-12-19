@@ -1,4 +1,6 @@
-import { useState } from "react";
+import { invoke } from "@tauri-apps/api/core";
+import type { ScanReport } from "@philon-radar/contracts";
+import { useEffect, useState } from "react";
 import { Button, Callout, StatusBadge } from "@philon-radar/ui";
 
 export interface LocalReviewDecisionItem {
@@ -20,6 +22,7 @@ export interface ReviewDecisionPanelProps {
   packageVersion: string;
   advisoryId: string;
   decisions: readonly LocalReviewDecisionItem[];
+  busy?: boolean;
   onSave: (item: Omit<LocalReviewDecisionItem, "decisionId" | "revokedAt">) => void;
   onRevoke: (decisionId: string) => void;
   onRenew: (decisionId: string, newExpiresAt: string) => void;
@@ -36,6 +39,7 @@ export function ReviewDecisionPanel({
   packageVersion,
   advisoryId,
   decisions,
+  busy,
   onSave,
   onRevoke,
   onRenew,
@@ -43,9 +47,10 @@ export function ReviewDecisionPanel({
   const [status, setStatus] = useState<LocalReviewDecisionItem["status"]>("accepted_risk");
   const [reason, setReason] = useState("");
   const [owner, setOwner] = useState("");
-  const [expiresAt, setExpiresAt] = useState("2027-01-31");
+  const [expiresAt, setExpiresAt] = useState(new Date(Date.now()+30*86400000).toISOString().slice(0,10));
   const [showSuppressed, setShowSuppressed] = useState(true);
 
+  const today = new Date().toISOString().slice(0,10);
   const handleSubmit = (event: React.FormEvent) => {
     event.preventDefault();
     if (!reason.trim() || !owner.trim()) return;
@@ -59,7 +64,7 @@ export function ReviewDecisionPanel({
       owner: owner.trim(),
       expiresAt,
     });
-    setReason("");
+
   };
 
   const visible = showSuppressed ? decisions : decisions.filter((d) => !d.revokedAt);
@@ -113,7 +118,7 @@ export function ReviewDecisionPanel({
           />
           <input
             aria-label="Expiry date"
-            type="date"
+            type="date" min={today} required
             className="radar-input"
             value={expiresAt}
             onChange={(e) => setExpiresAt(e.target.value)}
@@ -128,13 +133,14 @@ export function ReviewDecisionPanel({
           onChange={(e) => setReason(e.target.value)}
         />
         <div>
-          <Button type="submit" variant="secondary" disabled={!reason.trim() || !owner.trim()}>
+          <Button type="submit" variant="secondary" disabled={busy || expiresAt<today || !reason.trim() || !owner.trim()}>
             Save local decision
           </Button>
         </div>
       </form>
 
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", fontSize: "12px" }}>
+        <small>Renew uses the expiry date above (UTC).</small>
         <strong>Saved decisions ({decisions.length})</strong>
         <label style={{ display: "inline-flex", alignItems: "center", gap: "6px", cursor: "pointer" }}>
           <input
@@ -166,7 +172,7 @@ export function ReviewDecisionPanel({
               <div style={{ minWidth: 0 }}>
                 <div style={{ display: "flex", gap: "6px", alignItems: "center", flexWrap: "wrap" }}>
                   <StatusBadge tone={d.revokedAt ? "unknown" : "warning"}>
-                    {d.revokedAt ? "Revoked" : d.status.replace(/_/g, " ")}
+                    {d.revokedAt ? "Revoked" : d.expiresAt && d.expiresAt.slice(0,10)<today ? "Expired" : d.status.replace(/_/g, " ")}
                   </StatusBadge>
                   <span className="radar-mono" style={{ fontSize: "12px" }}>
                     {d.canonicalPackage}@{d.packageVersion} ({d.advisoryId})
@@ -177,11 +183,11 @@ export function ReviewDecisionPanel({
                 </div>
               </div>
               <div style={{ display: "flex", gap: "6px" }}>
-                <Button variant="ghost" onClick={() => onRenew(d.decisionId, "2027-06-30")}>
+                <Button variant="ghost" disabled={busy||expiresAt<today} onClick={() => onRenew(d.decisionId, expiresAt)}>
                   Renew
                 </Button>
                 {!d.revokedAt && (
-                  <Button variant="ghost" onClick={() => onRevoke(d.decisionId)}>
+                  <Button variant="ghost" disabled={busy} onClick={() => onRevoke(d.decisionId)}>
                     Revoke
                   </Button>
                 )}
@@ -192,4 +198,82 @@ export function ReviewDecisionPanel({
       )}
     </section>
   );
+}
+
+type Scope = Pick<LocalReviewDecisionItem,"workspace"|"canonicalPackage"|"packageVersion"|"advisoryId"> &
+  { projectKey:string; ecosystem:string };
+type Stored = Omit<LocalReviewDecisionItem,keyof Scope> & {scope:Scope};
+type Audit = {action:string; actor:string; timestamp:string; redactedNote:string};
+
+export function SavedReview({report,findingId}:{report:ScanReport;findingId:string}) {
+  const [selection,setSelection]=useState(0);
+  const f=report.findings.find(item=>item.id===findingId);
+  if(!f)return null;
+  const occ=new Map(report.occurrences.map(o=>[o.id,o]));
+  const choices=new Map<string,Scope>();
+  function add(root:string|undefined,id:string|undefined){
+    const leaf=occ.get(id??"");
+    if(!f || !leaf || leaf.version.kind!=="exact")return;
+    const workspace=occ.get(root??"")?.workspace??leaf.workspace;
+    const packageVersion=leaf.version.value;
+    choices.set(JSON.stringify([workspace,packageVersion]),{workspace,packageVersion,
+      projectKey:report.scan.projectKey,ecosystem:f.ecosystem,advisoryId:f.advisoryId,canonicalPackage:f.canonicalPackage});
+  }
+  for(const path of f.affectedPaths) add(path.occurrenceIds[0],path.occurrenceIds.at(-1));
+  if(!choices.size)for(const id of f.affectedOccurrenceIds)add(id,id);
+  const scopes=[...choices.values()];
+  const scope=scopes[selection];
+  if(!scope)return <p>Review requires an exact locked package version.</p>;
+  return <>
+    {scopes.length>1 && <select className="radar-select" aria-label="Review scope" value={selection}
+      onChange={e=>setSelection(Number(e.target.value))}>
+      {scopes.map((s,i)=><option key={i} value={i}>{s.workspace} · {s.canonicalPackage}@{s.packageVersion}</option>)}
+    </select>}
+    <DecisionStore key={selection} scope={scope}/>
+  </>;
+}
+
+function DecisionStore({scope}:{scope:Scope}) {
+  const [items,setItems]=useState<Stored[]>();
+  const [busy,setBusy]=useState(false);
+  const [error,setError]=useState("");
+  const [audit,setAudit]=useState<Audit[]>([]);
+  const {projectKey}=scope;
+  useEffect(()=>{
+    let active=true;
+    void invoke<Stored[]>("list_review_decisions",{projectKey}).then(rows=>{
+      if(active)setItems(rows ?? []);
+    }).catch(()=>{if(active)setError("Could not load decision history.");});
+    return ()=>{active=false;};
+  },[projectKey]);
+  const rows=(items??[]).filter(d=>Object.entries(scope).every(([k,v])=>d.scope[k as keyof Scope]===v));
+  async function write(command:string,args:Record<string,unknown>){
+    setBusy(true);setError("");setAudit([]);
+    try{
+      const updated=await invoke(command,args);
+      if(updated===false)throw new Error();
+      setItems(await invoke<Stored[]>("list_review_decisions",{projectKey}));
+    }catch{setError("Could not confirm the change. Reopen Findings before retrying.");}
+    finally{setBusy(false);}
+  }
+  const actor=(id:string)=>rows.find(d=>d.decisionId===id)?.owner;
+  const expiry=(date:string)=>date+"T23:59:59Z";
+  return <>
+    {error && <p role="alert">{error}</p>}
+    {items && <ReviewDecisionPanel {...scope} busy={busy} decisions={rows.map(d=>({...d,...scope}))}
+      onSave={({status,reason,owner,expiresAt})=>void write("save_review_decision",{decision:{
+        decisionId:crypto.randomUUID(),scope,status,reason,owner,createdAt:new Date().toISOString(),
+        expiresAt:expiry(expiresAt),revokedAt:null,
+      }})}
+      onRenew={(decisionId,date)=>void write("renew_review_decision",{decisionId,actor:actor(decisionId),
+        newExpiresAt:expiry(date),nowIso:new Date().toISOString()})}
+      onRevoke={decisionId=>void write("revoke_review_decision",{decisionId,actor:actor(decisionId),nowIso:new Date().toISOString()})}
+    />}
+    {rows.map(d=><Button key={d.decisionId} disabled={busy} onClick={()=>{
+      setBusy(true);
+      void invoke<Audit[]>("list_decision_audit",{decisionId:d.decisionId}).then(setAudit)
+        .catch(()=>setError("Could not load audit entries.")).finally(()=>setBusy(false));
+    }}>History · {d.owner} · {d.expiresAt?.slice(0,10)}</Button>)}
+    {audit.length>0 && <ul>{audit.map((a,i)=><li key={i}>{a.timestamp} · {a.actor} · {a.action} · {a.redactedNote}</li>)}</ul>}
+  </>;
 }

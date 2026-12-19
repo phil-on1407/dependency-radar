@@ -39,10 +39,7 @@ import { ProjectsHome } from "./views/ProjectsHome.js";
 import { findingWorkspaces, fixFor, lookupCounts, severity, severityDetail } from "./views/evidence.js";
 import { OverviewView } from "./views/OverviewView.js";
 import { UpgradePlanView } from "./views/UpgradePlanView.js";
-import {
-  ReviewDecisionPanel,
-  type LocalReviewDecisionItem,
-} from "./views/ReviewDecisionPanel.js";
+import { SavedReview } from "./views/ReviewDecisionPanel.js";
 import { HistoryCompare } from "./views/HistoryCompare.js";
 import { Portfolio, type KevCatalog } from "./views/Portfolio.js";
 import { DependencyNetwork, NetworkInspector } from "./views/DependencyNetwork.js";
@@ -110,10 +107,8 @@ export function App({ bridge = tauriBridge }: AppProps) {
   );
   const [whyMaxPaths, setWhyMaxPaths] = useState<number>(6);
   const [selectedFindingId, setSelectedFindingId] = useState<string | null>(null);
-  const [localDecisions, setLocalDecisions] = useState<LocalReviewDecisionItem[]>([]);
   const requestGenRef = useRef<number>(0);
 
-  useEffect(() => { setLocalDecisions([]); }, [activeProjectKey]);
   const hasOpenProject = activeProjectKey !== null;
   const [activeNav, setActiveNav] = useState<NavViewId>(() => {
     const view = parseInitialDevFlag("view");
@@ -744,35 +739,8 @@ export function App({ bridge = tauriBridge }: AppProps) {
                 setInspectorOpen(true);
               }}
             />
-            {activeRow && (
-              <ReviewDecisionPanel
-                workspace={activeRow.workspace}
-                canonicalPackage={activeRow.packageName}
-                packageVersion={activeRow.version}
-                advisoryId={activeRow.advisoryId}
-                decisions={localDecisions}
-                onSave={(d) =>
-                  setLocalDecisions((prev) => [
-                    ...prev,
-                    { ...d, decisionId: `dec_${Date.now()}_${prev.length}`, revokedAt: null },
-                  ])
-                }
-                onRevoke={(id) =>
-                  setLocalDecisions((prev) =>
-                    prev.map((d) =>
-                      d.decisionId === id ? { ...d, revokedAt: new Date().toISOString() } : d,
-                    ),
-                  )
-                }
-                onRenew={(id, newExp) =>
-                  setLocalDecisions((prev) =>
-                    prev.map((d) =>
-                      d.decisionId === id ? { ...d, expiresAt: newExp, revokedAt: null } : d,
-                    ),
-                  )
-                }
-              />
-            )}
+            {activeRow && <SavedReview key={scanEnvelope.scanId + activeRow.id}
+              report={scanEnvelope.payload} findingId={activeRow.id}/>}
           </div>
         );
       }
