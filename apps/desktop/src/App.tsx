@@ -25,6 +25,7 @@ import {
   SettingsIcon,
   StatusBadge,
   UpgradeIcon,
+  WhyInstalledGraph,
   type NavItem,
   type ThemeMode,
 } from "@philon-radar/ui";
@@ -38,6 +39,7 @@ import {
 import { ProjectsHome } from "./views/ProjectsHome.js";
 import { OverviewView } from "./views/OverviewView.js";
 import { buildTreeNodesFromScanEnvelope } from "./tree-adapter.js";
+import { buildWhyInstalledFromEnvelope } from "./graph-adapter.js";
 import {
   buildDemoTreeRows,
   CASE_LABELS,
@@ -100,6 +102,10 @@ export function App({ bridge = tauriBridge }: AppProps) {
   const [explorerMode, setExplorerMode] = useState<"list" | "tree">(
     () => (parseInitialDevFlag("mode") === "tree" ? "tree" : "list"),
   );
+  const [whyTargetOccId, setWhyTargetOccId] = useState<string | null>(
+    () => parseInitialDevFlag("why"),
+  );
+  const [whyMaxPaths, setWhyMaxPaths] = useState<number>(6);
   const requestGenRef = useRef<number>(0);
 
   const hasOpenProject = sampleOpen || activeProjectKey !== null;
@@ -270,6 +276,14 @@ export function App({ bridge = tauriBridge }: AppProps) {
   const liveTreeSlice = useMemo(
     () => (scanEnvelope ? buildTreeNodesFromScanEnvelope(scanEnvelope) : null),
     [scanEnvelope],
+  );
+
+  const whyGraphData = useMemo(
+    () =>
+      scanEnvelope && whyTargetOccId
+        ? buildWhyInstalledFromEnvelope(scanEnvelope, whyTargetOccId, whyMaxPaths, 40)
+        : null,
+    [scanEnvelope, whyTargetOccId, whyMaxPaths],
   );
 
   const filteredTreeRows = useMemo(() => {
@@ -925,6 +939,24 @@ export function App({ bridge = tauriBridge }: AppProps) {
     }
 
     if (activeNav === "dependencies" || activeNav === "findings") {
+      if (activeNav === "dependencies" && whyGraphData) {
+        return (
+          <div style={{ maxWidth: "960px" }}>
+            <h1 className="demo-heading">Why installed?</h1>
+            <p className="demo-subtitle">
+              Reverse dependency routes leading to the selected occurrence (shortest path first).
+            </p>
+            <WhyInstalledGraph
+              graph={whyGraphData}
+              selectedPathId={selectedTreePathId}
+              onSelectPath={(p) => setSelectedTreePathId(p.pathId)}
+              onReturnToTree={() => setWhyTargetOccId(null)}
+              onExpandMorePaths={() => setWhyMaxPaths((n) => n + 10)}
+            />
+          </div>
+        );
+      }
+
       if (activeNav === "dependencies" && liveTreeSlice && (!sampleOpen || explorerMode === "tree")) {
         return (
           <div style={{ maxWidth: "920px" }}>
@@ -971,6 +1003,11 @@ export function App({ bridge = tauriBridge }: AppProps) {
               onOpenInspector={(node) => {
                 setSelectedTreePathId(node.pathId);
                 setInspectorOpen(true);
+              }}
+              onWhyInstalled={(node) => {
+                setSelectedTreePathId(node.pathId);
+                setWhyMaxPaths(6);
+                setWhyTargetOccId(node.occurrenceId);
               }}
               onOpenSourceLocation={(locator, line) => {
                 setAnnouncement(`Validated relative source location: ${locator}${line ? `:${line}` : ""}`);

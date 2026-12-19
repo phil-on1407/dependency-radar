@@ -12,3 +12,4 @@ Initial brief, December 19, 2026. This register tracks durable choices. The curr
 | 06 | npm v2/v3 first, then RubyGems and the rest of the adapter matrix. | Exercise multi-stack Rails and frontend repositories early after the editor milestone. |
 | 07 | Show exactly what was checked. | Version matches alone do not establish reachability, exploitation or machine compromise. |
 | 08 | Creator Phil On, https://philon.net and https://ko-fi.com/philon1988 | Display in application, extension and README. Voluntary contributions only. |
+| 09 | Deterministic layered DAG SVG layout + Web Worker for `Why installed?` graph. | Offline-first lightweight equivalent to React Flow/ELK with zero extra external runtime deps; runs off the main thread via Web Worker with async microtask fallback in headless/jsdom tests. |

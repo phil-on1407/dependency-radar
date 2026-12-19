@@ -4,6 +4,7 @@ pub mod clock;
 pub mod compare;
 pub mod consent;
 pub mod fixtures;
+pub mod graph;
 pub mod model;
 pub mod protocol;
 pub mod tree;
@@ -21,6 +22,10 @@ pub use consent::{
 pub use fixtures::{
     reject_fixture_for_mode, DemoCaseId, DemoModeToken, FixtureCaseData, FixtureCaseReader,
     FixtureError, FixtureSourceFile, FixtureTransport, FIXTURE_DATE_PLACEHOLDER, FIXTURE_SIGNPOST,
+};
+pub use graph::{
+    build_why_installed_graph, GraphEdge, GraphNode, GraphRelationKind, WhyInstalledGraph,
+    WhyInstalledPath,
 };
 pub use model::*;
 pub use protocol::*;

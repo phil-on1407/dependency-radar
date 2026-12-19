@@ -1,0 +1,28 @@
+{
+  "id": "20",
+  "status": "done",
+  "summary": "Added the focused Why installed? reverse-edge dependency graph: implemented build_why_installed_graph in crates/core/src/graph.rs (shortest-first reverse BFS, Cycle/Shared/Optional/UnknownOrigin markers, explicit omitted-path/node counts, path_id parity with tree.rs), recorded Decision 09 for the offline-first deterministic layered SVG DAG layout + Web Worker equivalent, built packages/ui/src/graph/{layout.ts,layoutWorker.ts,WhyInstalledGraph.tsx} with zoom/fit/reset and synchronized keyboard-accessible path list, wired apps/desktop/src/graph-adapter.ts and Return to tree restoration into App.tsx.",
+  "changed": [
+    "crates/core/src/graph.rs",
+    "crates/core/src/lib.rs",
+    "context/DECISIONS.md",
+    "packages/ui/src/graph/layout.ts",
+    "packages/ui/src/graph/layoutWorker.ts",
+    "packages/ui/src/graph/WhyInstalledGraph.tsx",
+    "packages/ui/src/index.ts",
+    "apps/desktop/src/graph-adapter.ts",
+    "apps/desktop/src/App.tsx",
+    "apps/desktop/src/WhyInstalledGraph.test.tsx"
+  ],
+  "checks": [
+    "cargo test -p philon-radar-core --offline: PASS (8/8 unit + 2/2 offline_cases, including path_id parity across nested/shared/cyclic/disconnected packages and bounded omission notice)",
+    "NPM_CONFIG_USERCONFIG=/dev/null pnpm typecheck && pnpm lint:js && pnpm test:js && pnpm build:web: PASS (contracts 4/4, desktop 11/11 including WhyInstalledGraph; layoutWorker bundled cleanly)",
+    "Visual review via headless Chrome (.local-review/step-20/): inspected why-installed-1440x900-light.png and why-installed-1024x768-dark.png; caught horizontal clipping in side-by-side grid and switched to full-width vertical stack with responsive SVG max-width so all 3 nodes display cleanly at both viewports."
+  ],
+  "gaps": [
+    "Web Worker execution path runs in browser/Tauri builds; jsdom test environment uses the deterministic synchronous fallback layout.",
+    "cargo-clippy is not installed on this macOS host."
+  ],
+  "next": "Begin Step 21 (prompts/21-risk-inspector.md): Build the compact sortable Findings table, multi-facet filters, Risk Inspector, and deterministic non-AI English risk explanations.",
+  "blocker": ""
+}
