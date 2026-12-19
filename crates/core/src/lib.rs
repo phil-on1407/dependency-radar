@@ -13,7 +13,8 @@ pub use clock::{Clock, FixedClock, SystemClock};
 pub use consent::{
     authorize_outbound_keys, build_outbound_preview, validate_advisory_destination,
     ConsentDuration, ConsentError, ExcludedOutboundEntry, OutboundDecision, OutboundPreview,
-    ProjectConsentPolicy, APPROVED_ADVISORY_DESTINATIONS, OSV_API_DESTINATION,
+    ProjectConsentPolicy, APPROVED_ADVISORY_DESTINATIONS, CISA_KEV_DESTINATION,
+    EPSS_CSV_DESTINATION, FIRST_EPSS_DESTINATION, OSV_API_DESTINATION,
 };
 pub use fixtures::{
     reject_fixture_for_mode, DemoCaseId, DemoModeToken, FixtureCaseData, FixtureCaseReader,

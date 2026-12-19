@@ -7,8 +7,16 @@ use crate::advisory::LookupKey;
 use crate::model::{Occurrence, ResolvedVersion, SourceClassification};
 
 pub const OSV_API_DESTINATION: &str = "https://api.osv.dev";
+pub const CISA_KEV_DESTINATION: &str = "https://www.cisa.gov";
+pub const FIRST_EPSS_DESTINATION: &str = "https://api.first.org";
+pub const EPSS_CSV_DESTINATION: &str = "https://epss.empiricalsecurity.com";
 
-pub const APPROVED_ADVISORY_DESTINATIONS: &[&str] = &[OSV_API_DESTINATION];
+pub const APPROVED_ADVISORY_DESTINATIONS: &[&str] = &[
+    OSV_API_DESTINATION,
+    CISA_KEV_DESTINATION,
+    FIRST_EPSS_DESTINATION,
+    EPSS_CSV_DESTINATION,
+];
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]

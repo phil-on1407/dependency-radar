@@ -1,0 +1,20 @@
+{
+  "id": "16",
+  "status": "done",
+  "summary": "Added distinct opt-in CISA KEV and FIRST EPSS origins to the outbound consent allowlist and implemented bounded KEV JSON, EPSS JSON, EPSS CSV, and size-capped gzipped EPSS CSV parsers in crates/advisory/src/enrichment.rs. Modeled Present, AbsentInDatedCatalog, Stale, NotApplicableNoCve, and Unavailable separately (preserving legitimate 0.0 EPSS scores and 30-day forecast labels) with deterministic explainable finding ranking that never erases OSV hits.",
+  "changed": [
+    "crates/core/src/consent.rs",
+    "crates/core/src/lib.rs",
+    "crates/advisory/src/enrichment.rs",
+    "crates/advisory/src/lib.rs",
+    "crates/advisory/tests/enrichment.rs"
+  ],
+  "checks": [
+    "macOS 15.7.7 arm64: cargo test --offline -p philon-radar-advisory — PASS (7/7 tests including enrichment.rs: multi-alias CVE matching, legitimate 0.0 EPSS score vs Unavailable, no-CVE NotApplicableNoCve, malformed KEV feed rejection, stale KEV catalog ranking, gzipped EPSS CSV bounded decompression, and deterministic ranking explanations)."
+  ],
+  "gaps": [
+    "No live calls to cisa.gov or api.first.org occur in automated offline tests; feed ingestion runs only after explicit user destination approval."
+  ],
+  "next": "Begin step 17 (prompts/17-production-cli.md) to complete production CLI subcommands (scan with external consent file & offline dataset, projects, explain, sources), update docs/BUILD.md, and add subprocess + parity tests.",
+  "blocker": ""
+}
