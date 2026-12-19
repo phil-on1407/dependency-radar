@@ -18,13 +18,7 @@ fn target_has_incomplete_package(coverage: &CoverageSummary, ecosystem: &str, pa
     coverage.entries.iter().any(|entry| {
         entry.ecosystem.eq_ignore_ascii_case(ecosystem)
             && entry.package_name.eq_ignore_ascii_case(package)
-            && matches!(
-                entry.status,
-                LookupCoverageStatus::Failed
-                    | LookupCoverageStatus::Unresolved
-                    | LookupCoverageStatus::Unsupported
-                    | LookupCoverageStatus::Stale
-            )
+            && entry.status != LookupCoverageStatus::Checked
     })
 }
 
@@ -196,10 +190,9 @@ pub fn compare_scans(
             .map(|s| s.iter().cloned().collect())
             .unwrap_or_default();
 
-        let pkg_incomplete = !target_coverage.complete
-            && (t_routes.is_empty()
-                || target_has_incomplete_package(target_coverage, &ecosystem, &canonical_package)
-                || !unknown_routes.is_empty());
+        let pkg_incomplete = (!target_coverage.complete && t.is_none())
+            || target_has_incomplete_package(target_coverage, &ecosystem, &canonical_package)
+            || target_unknown_by_pkg.contains_key(&(ecosystem.clone(), canonical_package.clone()));
 
         let withdrawn_ts = target_advisories
             .get(advisory_id.as_str())
@@ -235,7 +228,28 @@ pub fn compare_scans(
                     Some(format!("Advisory marked withdrawn at {w_date}.")),
                     format!("Advisory {advisory_id} was withdrawn upstream on {w_date}."),
                 )
-            } else if !t_routes.is_empty() && !b_routes.is_empty() {
+            } else if t.is_none() && b.is_some_and(|prior| target.occurrences.iter().any(|occ| {
+                occ.ecosystem == ecosystem && occ.canonical_name == canonical_package
+                    && occ.version.exact_value().is_some_and(|v| prior.affected_versions.iter().any(|old| old == v))
+            })) {
+                (
+                    ComparisonOutcome::Unverified,
+                    None,
+                    vec![],
+                    vec![],
+                    None,
+                    "A previously affected version is still locked. The changed advisory match does not establish a lockfile fix.".into(),
+                )
+            } else if b.is_some() && t.is_some() && (b_routes.is_empty() || t_routes.is_empty()) {
+                (
+                    ComparisonOutcome::Remaining,
+                    None,
+                    vec![],
+                    vec![],
+                    None,
+                    "The package remains affected. Route details are incomplete.".into(),
+                )
+            } else if b.is_some() && t.is_some() {
                 let resolved: Vec<String> = b_routes
                     .iter()
                     .filter(|r| !t_set.contains(r.as_str()))
@@ -277,7 +291,7 @@ pub fn compare_scans(
                         ),
                     )
                 }
-            } else if !t_routes.is_empty() {
+            } else if t.is_some() {
                 let target_vers: BTreeSet<&str> = t
                     .map(|f| f.affected_versions.iter().map(String::as_str).collect())
                     .unwrap_or_default();
@@ -563,6 +577,38 @@ mod tests {
             review_status: ReviewStatus::Open,
             local_installation_state: LocalInstallationState::NotChecked,
         }
+    }
+
+    #[test]
+    fn affected_without_paths_is_still_open() {
+        let mut target = base_report(vec![mk_occ("a", ".", "pkg", "1.0.0", None)],
+            vec![mk_finding("ADV", "pkg", "1.0.0", "a", "pkg", EdgeKind::Runtime)]);
+        let base = target.clone();
+        target.findings[0].affected_paths.clear();
+        let cmp = compare_scans("a", &base, &cov(true), "b", &target, &cov(true), "A", "B");
+        assert_eq!(cmp.overall_outcome, ComparisonOutcome::Remaining);
+        assert!(cmp.groups[0].resolved_routes.is_empty());
+        let empty = base_report(vec![], vec![]);
+        let cmp = compare_scans("a", &empty, &cov(true), "b", &target, &cov(true), "A", "B");
+        assert_eq!(cmp.overall_outcome, ComparisonOutcome::Introduced);
+    }
+
+    #[test]
+    fn excluded_or_unchanged_package_cannot_be_claimed_as_fixed() {
+        let base = base_report(vec![mk_occ("a", ".", "pkg", "1.0.0", None)],
+            vec![mk_finding("ADV", "pkg", "1.0.0", "a", "pkg", EdgeKind::Runtime)]);
+        let target = base_report(vec![mk_occ("b", ".", "pkg", "2.0.0", None)], vec![]);
+        let mut coverage = cov(true);
+        coverage.entries.push(crate::model::QueryCoverageEntry {
+            query_key: "npm/pkg@2.0.0".into(), ecosystem:"npm".into(), package_name:"pkg".into(),
+            version: Some("2.0.0".into()), status: LookupCoverageStatus::Excluded,
+            reason: Some("Private source".into()), retryable:false, last_known_evidence:None,
+        });
+        let cmp = compare_scans("a", &base, &cov(true), "b", &target, &coverage, "A", "B");
+        assert_eq!(cmp.overall_outcome, ComparisonOutcome::Unverified);
+        let target = base_report(base.occurrences.clone(), vec![]);
+        let cmp = compare_scans("a", &base, &cov(true), "b", &target, &cov(true), "A", "B");
+        assert_eq!(cmp.overall_outcome, ComparisonOutcome::Unverified);
     }
 
     #[test]
