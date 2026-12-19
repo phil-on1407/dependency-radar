@@ -43,6 +43,10 @@ import {
 import { ProjectsHome } from "./views/ProjectsHome.js";
 import { OverviewView } from "./views/OverviewView.js";
 import { UpgradePlanView } from "./views/UpgradePlanView.js";
+import {
+  ReviewDecisionPanel,
+  type LocalReviewDecisionItem,
+} from "./views/ReviewDecisionPanel.js";
 import { buildTreeNodesFromScanEnvelope } from "./tree-adapter.js";
 import { buildWhyInstalledFromEnvelope } from "./graph-adapter.js";
 import {
@@ -112,6 +116,7 @@ export function App({ bridge = tauriBridge }: AppProps) {
   );
   const [whyMaxPaths, setWhyMaxPaths] = useState<number>(6);
   const [selectedFindingId, setSelectedFindingId] = useState<string | null>(null);
+  const [localDecisions, setLocalDecisions] = useState<LocalReviewDecisionItem[]>([]);
   const requestGenRef = useRef<number>(0);
 
   const hasOpenProject = sampleOpen || activeProjectKey !== null;
@@ -1070,20 +1075,53 @@ export function App({ bridge = tauriBridge }: AppProps) {
       }
 
       if (activeNav === "findings" && scanEnvelope) {
+        const activeRow =
+          findingRows.find((r) => r.id === selectedFindingId) ?? findingRows[0] ?? null;
         return (
-          <div style={{ maxWidth: "960px" }}>
-            <h1 className="demo-heading">Findings</h1>
-            <p className="demo-subtitle">
-              Sortable advisory matches and unverified lookups. Severity is kept separate from evidence of actual use.
-            </p>
+          <div style={{ maxWidth: "960px", display: "flex", flexDirection: "column", gap: "16px" }}>
+            <div>
+              <h1 className="demo-heading">Findings</h1>
+              <p className="demo-subtitle" style={{ marginBottom: 0 }}>
+                Sortable advisory matches and unverified lookups. Severity is kept separate from evidence of actual use.
+              </p>
+            </div>
             <FindingsTable
               rows={findingRows}
-              selectedId={selectedFindingId ?? findingRows[0]?.id ?? null}
+              selectedId={activeRow?.id ?? null}
               onSelect={(row) => {
                 setSelectedFindingId(row.id);
                 setInspectorOpen(true);
               }}
             />
+            {activeRow && (
+              <ReviewDecisionPanel
+                workspace={activeRow.workspace}
+                canonicalPackage={activeRow.packageName}
+                packageVersion={activeRow.version}
+                advisoryId={activeRow.advisoryId}
+                decisions={localDecisions}
+                onSave={(d) =>
+                  setLocalDecisions((prev) => [
+                    ...prev,
+                    { ...d, decisionId: `dec_${Date.now()}_${prev.length}`, revokedAt: null },
+                  ])
+                }
+                onRevoke={(id) =>
+                  setLocalDecisions((prev) =>
+                    prev.map((d) =>
+                      d.decisionId === id ? { ...d, revokedAt: new Date().toISOString() } : d,
+                    ),
+                  )
+                }
+                onRenew={(id, newExp) =>
+                  setLocalDecisions((prev) =>
+                    prev.map((d) =>
+                      d.decisionId === id ? { ...d, expiresAt: newExp, revokedAt: null } : d,
+                    ),
+                  )
+                }
+              />
+            )}
           </div>
         );
       }

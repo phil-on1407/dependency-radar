@@ -1,0 +1,27 @@
+{
+  "id": "24",
+  "status": "done",
+  "summary": "Added scoped local risk review decisions kept strictly separate from technical evidence status: implemented crates/core/src/decisions.rs (evaluate_decision with expiry/revocation/scope/version/alias-conflict checks, redact_audit_note, and non-mutation of technical EvidenceState), added SQLite migration 0003_review_decisions (review_decisions and review_decision_audit tables with CRUD, renewal, revocation, and reopen durability), added Tauri commands, built ReviewDecisionPanel.tsx integrated into Findings view, and added ReviewDecisions.test.tsx.",
+  "changed": [
+    "crates/core/src/decisions.rs",
+    "crates/core/src/lib.rs",
+    "crates/storage/src/migrations.rs",
+    "crates/storage/src/lib.rs",
+    "crates/storage/MIGRATIONS.md",
+    "crates/storage/tests/storage.rs",
+    "apps/desktop/src-tauri/src/lib.rs",
+    "apps/desktop/src/views/ReviewDecisionPanel.tsx",
+    "apps/desktop/src/App.tsx",
+    "apps/desktop/src/ReviewDecisions.test.tsx"
+  ],
+  "checks": [
+    "cargo test -p philon-radar-core -p philon-radar-storage -p philon-radar-desktop --offline: PASS (core 12/12 + 2/2, storage 4/4 incl. migration v3/redacted audit/renewal/revocation, desktop 4/4 + 1/1)",
+    "NPM_CONFIG_USERCONFIG=/dev/null pnpm typecheck && pnpm lint:js && pnpm test:js && pnpm build:web: PASS (contracts 4/4, desktop 15/15 incl. ReviewDecisions)"
+  ],
+  "gaps": [
+    "Comprehensive multi-viewport visual capture for Findings + ReviewDecisionPanel runs in Step 28 REVIEW.md pass.",
+    "cargo-clippy is not installed on this macOS host."
+  ],
+  "next": "Begin Step 25 (prompts/25-report-export.md): Implement default-redacted portable JSON and Markdown report export with hostile-label escaping and atomic write outside target root.",
+  "blocker": ""
+}

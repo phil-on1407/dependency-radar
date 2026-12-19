@@ -5,8 +5,8 @@ use std::sync::{Arc, Mutex};
 
 use philon_radar_core::{
     app_info, build_outbound_preview, build_upgrade_plan as core_build_upgrade_plan, AppInfo,
-    ComparisonReport, DemoCaseId, OutboundPreview, ProtocolEnvelope, ScanMode, ScanReport,
-    UpgradePlan, OSV_API_DESTINATION,
+    ComparisonReport, DecisionAuditEntry, DemoCaseId, OutboundPreview, ProtocolEnvelope,
+    ReviewDecision, ScanMode, ScanReport, UpgradePlan, OSV_API_DESTINATION,
 };
 use philon_radar_engine::{
     compare_persisted_snapshots, run_demo_compare, run_demo_scan, run_repository_scan,
@@ -510,13 +510,68 @@ mod commands {
         )
         .map_err(|e| e.to_string())
     }
+
+    #[tauri::command]
+    pub fn save_review_decision(
+        state: tauri::State<'_, DesktopState>,
+        decision: ReviewDecision,
+    ) -> Result<(), String> {
+        let mut store = state.open_storage()?;
+        store.save_review_decision(&decision).map_err(|e| e.to_string())
+    }
+
+    #[tauri::command]
+    pub fn renew_review_decision(
+        state: tauri::State<'_, DesktopState>,
+        decision_id: String,
+        new_expires_at: String,
+        actor: String,
+        now_iso: String,
+    ) -> Result<bool, String> {
+        let mut store = state.open_storage()?;
+        store
+            .renew_review_decision(&decision_id, &new_expires_at, &actor, &now_iso)
+            .map_err(|e| e.to_string())
+    }
+
+    #[tauri::command]
+    pub fn revoke_review_decision(
+        state: tauri::State<'_, DesktopState>,
+        decision_id: String,
+        actor: String,
+        now_iso: String,
+    ) -> Result<bool, String> {
+        let mut store = state.open_storage()?;
+        store
+            .revoke_review_decision(&decision_id, &actor, &now_iso)
+            .map_err(|e| e.to_string())
+    }
+
+    #[tauri::command]
+    pub fn list_review_decisions(
+        state: tauri::State<'_, DesktopState>,
+        project_key: String,
+    ) -> Result<Vec<ReviewDecision>, String> {
+        let store = state.open_storage()?;
+        store.list_review_decisions(&project_key).map_err(|e| e.to_string())
+    }
+
+    #[tauri::command]
+    pub fn list_decision_audit(
+        state: tauri::State<'_, DesktopState>,
+        decision_id: String,
+    ) -> Result<Vec<DecisionAuditEntry>, String> {
+        let store = state.open_storage()?;
+        store.list_decision_audit(&decision_id).map_err(|e| e.to_string())
+    }
 }
 
 pub use commands::{
     build_upgrade_plan, cancel_scan, compare_snapshots, demo_compare, demo_scan, discover_project,
-    get_app_info, get_project_filters, list_projects, load_project_snapshot, open_project,
-    preview_outbound_consent, relocate_project, remove_project, save_project_filters,
-    scan_project,
+    get_app_info, get_project_filters, list_decision_audit, list_projects, list_review_decisions,
+    load_project_snapshot, open_project, preview_outbound_consent, relocate_project,
+    remove_project, renew_review_decision, revoke_review_decision, save_project_filters,
+    save_review_decision, scan_project,
 };
 
 /// Builds and runs the Tauri 2 desktop application.
@@ -540,7 +595,12 @@ pub fn run() {
             commands::save_project_filters,
             commands::get_project_filters,
             commands::build_upgrade_plan,
-            commands::compare_snapshots
+            commands::compare_snapshots,
+            commands::save_review_decision,
+            commands::renew_review_decision,
+            commands::revoke_review_decision,
+            commands::list_review_decisions,
+            commands::list_decision_audit
         ])
         .run(tauri::generate_context!())
         .expect("error while running Dependency Radar desktop application");

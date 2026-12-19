@@ -2,7 +2,7 @@ use rusqlite::Connection;
 
 use crate::StorageError;
 
-pub const CURRENT_SCHEMA_VERSION: i64 = 2;
+pub const CURRENT_SCHEMA_VERSION: i64 = 3;
 
 const MIGRATION_0001_INITIAL: &str = r#"
 CREATE TABLE IF NOT EXISTS projects (
@@ -111,6 +111,16 @@ pub fn apply_migrations(conn: &mut Connection, now_iso: &str) -> Result<i64, Sto
         tx.commit()?;
     }
 
+    if current < 3 {
+        let tx = conn.transaction()?;
+        tx.execute_batch(MIGRATION_0003_REVIEW_DECISIONS)?;
+        tx.execute(
+            "INSERT INTO schema_migrations (version, name, applied_at) VALUES (3, '0003_review_decisions', ?1)",
+            [now_iso],
+        )?;
+        tx.commit()?;
+    }
+
     Ok(CURRENT_SCHEMA_VERSION)
 }
 
@@ -120,5 +130,32 @@ CREATE TABLE IF NOT EXISTS project_preferences (
     scan_mode TEXT NOT NULL DEFAULT 'local_only',
     filters_json TEXT NOT NULL DEFAULT '{}',
     updated_at TEXT NOT NULL
+);
+"#;
+
+const MIGRATION_0003_REVIEW_DECISIONS: &str = r#"
+CREATE TABLE IF NOT EXISTS review_decisions (
+    decision_id TEXT PRIMARY KEY,
+    project_key TEXT NOT NULL REFERENCES projects(project_key) ON DELETE CASCADE,
+    workspace TEXT NOT NULL,
+    ecosystem TEXT NOT NULL,
+    canonical_package TEXT NOT NULL,
+    package_version TEXT NOT NULL,
+    advisory_id TEXT NOT NULL,
+    status TEXT NOT NULL,
+    reason TEXT NOT NULL,
+    owner TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    expires_at TEXT,
+    revoked_at TEXT
+);
+
+CREATE TABLE IF NOT EXISTS review_decision_audit (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    decision_id TEXT NOT NULL REFERENCES review_decisions(decision_id) ON DELETE CASCADE,
+    action TEXT NOT NULL,
+    actor TEXT NOT NULL,
+    timestamp TEXT NOT NULL,
+    redacted_note TEXT NOT NULL
 );
 "#;

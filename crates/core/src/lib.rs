@@ -3,6 +3,7 @@ pub mod brand;
 pub mod clock;
 pub mod compare;
 pub mod consent;
+pub mod decisions;
 pub mod explain;
 pub mod fixtures;
 pub mod graph;
@@ -20,6 +21,10 @@ pub use consent::{
     ConsentDuration, ConsentError, ExcludedOutboundEntry, OutboundDecision, OutboundPreview,
     ProjectConsentPolicy, APPROVED_ADVISORY_DESTINATIONS, CISA_KEV_DESTINATION,
     EPSS_CSV_DESTINATION, FIRST_EPSS_DESTINATION, OSV_API_DESTINATION,
+};
+pub use decisions::{
+    effective_technical_state, evaluate_decision, redact_audit_note, DecisionAuditEntry,
+    EffectiveDecisionState, ReviewDecision, ReviewDecisionScope, ReviewDecisionStatus,
 };
 pub use explain::{build_risk_explanation, filter_safe_https_references, RiskExplanation};
 pub use fixtures::{

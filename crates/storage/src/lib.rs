@@ -6,7 +6,10 @@ use std::path::Path;
 use std::time::Duration;
 
 use chrono::Utc;
-use philon_radar_core::{EnvelopeStatus, ProtocolEnvelope, ScanReport};
+use philon_radar_core::{
+    redact_audit_note, DecisionAuditEntry, EnvelopeStatus, ProtocolEnvelope, ReviewDecision,
+    ReviewDecisionScope, ReviewDecisionStatus, ScanReport,
+};
 use rusqlite::{params, Connection, OptionalExtension};
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
@@ -565,5 +568,151 @@ impl Storage {
     /// Exposes a raw connection reference strictly for storage integrity/rollback tests.
     pub fn raw_connection(&self) -> &Connection {
         &self.conn
+    }
+
+    /// Saves a scoped local risk review decision with a redacted audit entry.
+    pub fn save_review_decision(&mut self, decision: &ReviewDecision) -> Result<(), StorageError> {
+        let now = Utc::now().to_rfc3339();
+        let status_str = serde_json::to_value(decision.status)?
+            .as_str()
+            .unwrap_or("accepted_risk")
+            .to_string();
+        let redacted = redact_audit_note(&decision.reason);
+        let tx = self.conn.transaction()?;
+        tx.execute(
+            "INSERT INTO review_decisions (
+                decision_id, project_key, workspace, ecosystem, canonical_package,
+                package_version, advisory_id, status, reason, owner, created_at, expires_at, revoked_at
+             ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13)
+             ON CONFLICT(decision_id) DO UPDATE SET
+                status = excluded.status,
+                reason = excluded.reason,
+                owner = excluded.owner,
+                expires_at = excluded.expires_at,
+                revoked_at = excluded.revoked_at",
+            params![
+                decision.decision_id,
+                decision.scope.project_key,
+                decision.scope.workspace,
+                decision.scope.ecosystem,
+                decision.scope.canonical_package,
+                decision.scope.package_version,
+                decision.scope.advisory_id,
+                status_str,
+                decision.reason,
+                decision.owner,
+                decision.created_at,
+                decision.expires_at,
+                decision.revoked_at
+            ],
+        )?;
+        tx.execute(
+            "INSERT INTO review_decision_audit (decision_id, action, actor, timestamp, redacted_note)
+             VALUES (?1, 'saved', ?2, ?3, ?4)",
+            params![decision.decision_id, decision.owner, now, redacted],
+        )?;
+        tx.commit()?;
+        Ok(())
+    }
+
+    pub fn renew_review_decision(
+        &mut self,
+        decision_id: &str,
+        new_expires_at: &str,
+        actor: &str,
+        now_iso: &str,
+    ) -> Result<bool, StorageError> {
+        let tx = self.conn.transaction()?;
+        let affected = tx.execute(
+            "UPDATE review_decisions SET expires_at = ?2, revoked_at = NULL WHERE decision_id = ?1",
+            params![decision_id, new_expires_at],
+        )?;
+        if affected > 0 {
+            tx.execute(
+                "INSERT INTO review_decision_audit (decision_id, action, actor, timestamp, redacted_note)
+                 VALUES (?1, 'renewed', ?2, ?3, ?4)",
+                params![decision_id, actor, now_iso, format!("Renewed until {new_expires_at}")],
+            )?;
+        }
+        tx.commit()?;
+        Ok(affected > 0)
+    }
+
+    pub fn revoke_review_decision(
+        &mut self,
+        decision_id: &str,
+        actor: &str,
+        now_iso: &str,
+    ) -> Result<bool, StorageError> {
+        let tx = self.conn.transaction()?;
+        let affected = tx.execute(
+            "UPDATE review_decisions SET revoked_at = ?2 WHERE decision_id = ?1",
+            params![decision_id, now_iso],
+        )?;
+        if affected > 0 {
+            tx.execute(
+                "INSERT INTO review_decision_audit (decision_id, action, actor, timestamp, redacted_note)
+                 VALUES (?1, 'revoked', ?2, ?3, 'Decision revoked locally.')",
+                params![decision_id, actor, now_iso],
+            )?;
+        }
+        tx.commit()?;
+        Ok(affected > 0)
+    }
+
+    pub fn list_review_decisions(&self, project_key: &str) -> Result<Vec<ReviewDecision>, StorageError> {
+        let mut stmt = self.conn.prepare(
+            "SELECT decision_id, project_key, workspace, ecosystem, canonical_package,
+                    package_version, advisory_id, status, reason, owner, created_at, expires_at, revoked_at
+             FROM review_decisions WHERE project_key = ?1 ORDER BY created_at DESC",
+        )?;
+        let rows = stmt.query_map([project_key], |r| {
+            let status_raw: String = r.get(7)?;
+            let status: ReviewDecisionStatus =
+                serde_json::from_str(&format!("\"{status_raw}\"")).unwrap_or(ReviewDecisionStatus::AcceptedRisk);
+            Ok(ReviewDecision {
+                decision_id: r.get(0)?,
+                scope: ReviewDecisionScope {
+                    project_key: r.get(1)?,
+                    workspace: r.get(2)?,
+                    ecosystem: r.get(3)?,
+                    canonical_package: r.get(4)?,
+                    package_version: r.get(5)?,
+                    advisory_id: r.get(6)?,
+                },
+                status,
+                reason: r.get(8)?,
+                owner: r.get(9)?,
+                created_at: r.get(10)?,
+                expires_at: r.get(11)?,
+                revoked_at: r.get(12)?,
+            })
+        })?;
+        let mut out = Vec::new();
+        for row in rows {
+            out.push(row?);
+        }
+        Ok(out)
+    }
+
+    pub fn list_decision_audit(&self, decision_id: &str) -> Result<Vec<DecisionAuditEntry>, StorageError> {
+        let mut stmt = self.conn.prepare(
+            "SELECT decision_id, action, actor, timestamp, redacted_note
+             FROM review_decision_audit WHERE decision_id = ?1 ORDER BY id ASC",
+        )?;
+        let rows = stmt.query_map([decision_id], |r| {
+            Ok(DecisionAuditEntry {
+                decision_id: r.get(0)?,
+                action: r.get(1)?,
+                actor: r.get(2)?,
+                timestamp: r.get(3)?,
+                redacted_note: r.get(4)?,
+            })
+        })?;
+        let mut out = Vec::new();
+        for row in rows {
+            out.push(row?);
+        }
+        Ok(out)
     }
 }

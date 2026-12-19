@@ -72,7 +72,7 @@ fn preserves_latest_good_snapshot_across_canceled_and_failed_writes() {
     let dir = tempdir().unwrap();
     let db_path = dir.path().join("radar.sqlite3");
     let mut store = Storage::open(&db_path).unwrap();
-    assert_eq!(store.schema_version().unwrap(), 2);
+    assert_eq!(store.schema_version().unwrap(), 3);
 
     store.upsert_project("proj_a", "Alpha", "/tmp/alpha").unwrap();
     store.upsert_project("proj_b", "Beta", "/tmp/beta").unwrap();
@@ -210,4 +210,51 @@ fn relocates_root_and_persists_preferences_with_cascade_delete() {
     assert!(store.delete_project("proj_x").unwrap());
     assert!(store.get_project_preferences("proj_x").unwrap().is_none());
     assert!(store.get_local_root("proj_x").unwrap().is_none());
+}
+
+#[test]
+fn persists_scoped_review_decisions_with_redacted_audit_and_renewal_revocation() {
+    use philon_radar_core::{ReviewDecision, ReviewDecisionScope, ReviewDecisionStatus};
+
+    let dir = tempdir().unwrap();
+    let db_path = dir.path().join("decisions.sqlite3");
+    let mut store = Storage::open(&db_path).unwrap();
+    store.upsert_project("proj_d", "DecProj", "/tmp/dec").unwrap();
+
+    let dec = ReviewDecision {
+        decision_id: "dec_01".to_string(),
+        scope: ReviewDecisionScope {
+            project_key: "proj_d".to_string(),
+            workspace: ".".to_string(),
+            ecosystem: "npm".to_string(),
+            canonical_package: "lodash".to_string(),
+            package_version: "4.17.20".to_string(),
+            advisory_id: "GHSA-35jh-r3h4-6jhm".to_string(),
+        },
+        status: ReviewDecisionStatus::AcceptedRisk,
+        reason: "Temporary accept; key sk-secret999 not for logs".to_string(),
+        owner: "phil".to_string(),
+        created_at: "2026-12-19T00:00:00Z".to_string(),
+        expires_at: Some("2026-12-25T00:00:00Z".to_string()),
+        revoked_at: None,
+    };
+    store.save_review_decision(&dec).unwrap();
+    assert!(store
+        .renew_review_decision("dec_01", "2027-01-15T00:00:00Z", "phil", "2026-12-20T00:00:00Z")
+        .unwrap());
+    assert!(store
+        .revoke_review_decision("dec_01", "phil", "2026-12-21T00:00:00Z")
+        .unwrap());
+
+    drop(store);
+    let reopened = Storage::open(&db_path).unwrap();
+    let loaded = reopened.list_review_decisions("proj_d").unwrap();
+    assert_eq!(loaded.len(), 1);
+    assert_eq!(loaded[0].expires_at.as_deref(), Some("2027-01-15T00:00:00Z"));
+    assert!(loaded[0].revoked_at.is_some());
+
+    let audit = reopened.list_decision_audit("dec_01").unwrap();
+    assert_eq!(audit.len(), 3);
+    assert!(!audit[0].redacted_note.contains("sk-secret999"));
+    assert!(audit[0].redacted_note.contains("[REDACTED]"));
 }
