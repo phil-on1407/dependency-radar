@@ -149,3 +149,22 @@ it("rechecks offline without an online action and expires the recommendation",as
   expect(await screen.findByText(/Check expired/)).toBeTruthy();
   expect(screen.queryByText("Recommended target")).toBeNull();
 });
+
+it("uses the selected checked release in an opt-in AI preview with no automatic send",async()=>{
+  vi.mocked(invoke).mockReset().mockImplementation(async command=>{
+    if(command==="review_upgrade")return response("allowed",true);
+    if(command==="list_ai_profiles")return [{profileId:"deepseek",displayName:"DeepSeek",enabled:true,modelId:"test-model",costNotice:"Test only"}];
+    if(command==="preview_ai_action")return {destinationUrl:"https://provider.invalid",modelId:"test-model",
+      redactedPayloadJson:'{"patchCandidates":["4.17.21"]}',evidenceFingerprint:"checked"};
+    throw new Error("Unexpected send");
+  });
+  render(<UpgradePlanView envelope={makeScanWithFinding()} onOpenCompare={vi.fn()}/>);
+  fireEvent.click(await screen.findByRole("button",{name:"Explain upgrade with AI"}));
+  fireEvent.change(await screen.findByLabelText("Assistant provider"),{target:{value:"deepseek"}});
+  expect(await screen.findByLabelText("AI action")).toHaveValue("suggest_upgrade");
+  expect(screen.getByText("Send request")).toBeDisabled();
+  fireEvent.click(screen.getByText("Preview payload"));
+  expect(await screen.findByText(/patchCandidates/)).toBeTruthy();
+  expect(invoke).toHaveBeenCalledWith("preview_ai_action",{selection:{action:"suggest_upgrade",version:"4.17.20",scanId:"scan",findingId:"f1",profileId:"deepseek"}});
+  expect(vi.mocked(invoke).mock.calls.every(([cmd])=>cmd!=="run_ai_action")).toBe(true);
+});

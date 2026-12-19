@@ -25,6 +25,7 @@ export interface GroundedAiDraft {
 }
 
 export interface AiAssistantPanelProps {
+  initialAction?: AiActionKey;
   currentFingerprint: string;
   previewDestination: string;
   previewPayloadJson: string;
@@ -44,13 +45,13 @@ const ACTION_OPTIONS: readonly { key: AiActionKey; label: string }[] = [
 ];
 
 export function AiAssistantPanel({
-  currentFingerprint,
+  initialAction="explain_risk", currentFingerprint,
   previewDestination,
   previewPayloadJson,
   onRunAction,
   onSelectAction, onCancel,
 }: AiAssistantPanelProps) {
-  const [selectedAction, setSelectedAction] = useState<AiActionKey>("explain_risk");
+  const [selectedAction, setSelectedAction] = useState<AiActionKey>(initialAction);
   const [previewVisible, setPreviewVisible] = useState(false);
   const [running, setRunning] = useState(false);
   const [draft, setDraft] = useState<GroundedAiDraft | null>(null);
@@ -73,7 +74,7 @@ export function AiAssistantPanel({
       const result = await onRunAction(selectedAction);
       if(current===generation.current)setDraft(result);
     } catch (err: unknown) {
-      if(current===generation.current)setErrorMsg(err instanceof Error ? err.message : "AI provider request failed.");
+      if(current===generation.current)setErrorMsg(err instanceof Error ? err.message : typeof err==="string" ? err : "AI provider request failed.");
     } finally {
       if(current===generation.current)setRunning(false);
     }
@@ -233,11 +234,13 @@ export function AiAssistantPanel({
 type Provider = {profileId:string;displayName:string;enabled:boolean;modelId:string;costNotice:string};
 type Preview = {destinationUrl:string;modelId:string;redactedPayloadJson:string;evidenceFingerprint:string};
 
-export function FindingAssistant({scanId,findingId,versions}:{scanId:string;findingId:string;versions:readonly string[]}){
+export function FindingAssistant({scanId,findingId,versions,initialAction="explain_risk"}:{
+  scanId:string;findingId:string;versions:readonly string[];initialAction?:AiActionKey;
+}){
   const [profiles,setProfiles]=useState<Provider[]>([]);
   const [profileId,setProfile]=useState("");
   const [version,setVersion]=useState(versions[0]??"");
-  const [action,setAction]=useState<AiActionKey>("explain_risk");
+  const [action,setAction]=useState<AiActionKey>(initialAction);
   const [preview,setPreview]=useState<Preview>();
   const [error,setError]=useState("");
   const job=useRef("");
@@ -264,19 +267,19 @@ export function FindingAssistant({scanId,findingId,versions}:{scanId:string;find
     }catch{setError("Provider settings unavailable.");}
   }
   return <section className="v2-panel">
-    {!profiles.length ? <Button onClick={()=>void load()}>Optional AI actions</Button> : <>
+    {!profiles.length ? <Button onClick={()=>void load()}>{initialAction==="suggest_upgrade"?"Explain upgrade with AI":"Optional AI actions"}</Button> : <>
       <select className="radar-select" aria-label="Assistant provider" value={profileId}
-        onChange={e=>{cancel();setAction("explain_risk");setProfile(e.target.value);setPreview(undefined);setError("");}}>
+        onChange={e=>{cancel();setAction(initialAction);setProfile(e.target.value);setPreview(undefined);setError("");}}>
         <option value="">Choose saved provider</option>
         {profiles.map(p=><option key={p.profileId} value={p.profileId}>{p.displayName} · {p.modelId}</option>)}
       </select>
       {versions.length>1 && <select aria-label="Evidence version" className="radar-select" value={version}
-        onChange={e=>{cancel();setAction("explain_risk");setVersion(e.target.value);setPreview(undefined);}}>
+        onChange={e=>{cancel();setAction(initialAction);setVersion(e.target.value);setPreview(undefined);}}>
         {versions.map(v=><option key={v}>{v}</option>)}
       </select>}
       {profileId && <>
         <p>{profiles.find(p=>p.profileId===profileId)?.costNotice} Cancel discards late results. Sent requests may still be billed.</p>
-        <AiAssistantPanel key={profileId+version} currentFingerprint={preview?.evidenceFingerprint??""}
+        <AiAssistantPanel initialAction={initialAction} key={profileId+version} currentFingerprint={preview?.evidenceFingerprint??""}
           previewDestination={preview?.destinationUrl??"Preparing preview…"}
           previewPayloadJson={preview?.redactedPayloadJson??""}
           onSelectAction={a=>{setAction(a);setPreview(undefined);}} onCancel={cancel}

@@ -195,9 +195,18 @@ pub async fn review_upgrade(
     job_id: String,
 ) -> Result<Review, String> {
     if approved.is_none() {
-        let state=state.inner().clone();
-        return tauri::async_runtime::spawn_blocking(move||evaluate(&state,&scan_id,&finding_id,None,&CancellationFlag::new()))
-            .await.map_err(|_|"Plan loading interrupted.")?;
+        let state = state.inner().clone();
+        return tauri::async_runtime::spawn_blocking(move || {
+            evaluate(
+                &state,
+                &scan_id,
+                &finding_id,
+                None,
+                &CancellationFlag::new(),
+            )
+        })
+        .await
+        .map_err(|_| "Plan loading interrupted.")?;
     }
     run_job(&state, job_id, move |state, cancel| {
         evaluate(state, &scan_id, &finding_id, approved, cancel)
@@ -249,5 +258,53 @@ mod tests {
         assert!(result.recommended.is_empty());
         result.apply(BTreeMap::new(), 10);
         assert!(result.recommended.is_empty());
+    }
+
+    #[test]
+    fn ai_sees_only_checked_package_evidence_without_paths_or_private_parent_names() {
+        let mut env: ProtocolEnvelope<ScanReport> = serde_json::from_str(include_str!(
+            "../../../../examples/protocol/full-scan.v1.json"
+        ))
+        .unwrap();
+        env.payload.scan.is_sample = false;
+        let mut sibling = env.payload.findings[0].clone();
+        sibling.advisory_id = "GHSA-2222-3333-4444".into();
+        sibling.aliases = vec!["CVE-2026-0002".into()];
+        let mut advisory = env.payload.advisories[0].clone();
+        advisory.id = sibling.advisory_id.clone();
+        env.payload.advisories.push(advisory);
+        env.payload.findings.push(sibling);
+        let select = crate::assistant::Selection {
+            profile_id: "deepseek".into(),
+            action: AiActionKind::SuggestUpgrade,
+            scan_id: env.scan_id.clone(),
+            finding_id: env.payload.findings[0].id.clone(),
+            version: "1.2.3".into(),
+        };
+        let input = select.evidence(&env.payload).unwrap();
+        let mut result = Review::pending(&env.scan_id, package_reviews(&env.payload).remove(0));
+        assert!(select.attach_review(&mut input.clone(), &result).is_err());
+        let clean = || {
+            [(
+                String::from("npm/sample-lib@1.2.4"),
+                LookupResult::Ok {
+                    advisory_ids: vec![],
+                },
+            )]
+            .into()
+        };
+        result.apply(clean(), 5);
+        let mut checked = input.clone();
+        select.attach_review(&mut checked, &result).unwrap();
+        assert_eq!(checked.patch_candidates, ["1.2.4"]);
+        assert!(checked.evidence_ids.contains(&"CVE-2026-0002".into()));
+        let payload = serde_json::to_string(&checked).unwrap();
+        assert!(!payload.contains("build-tool") && !payload.contains("package-lock.json"));
+        result.plan.releases[0].compatibility = Compatibility::Blocked;
+        result.apply(clean(), 6);
+        let mut blocked = input;
+        select.attach_review(&mut blocked, &result).unwrap();
+        assert!(blocked.patch_candidates.is_empty());
+        assert_ne!(blocked.fingerprint(), checked.fingerprint());
     }
 }

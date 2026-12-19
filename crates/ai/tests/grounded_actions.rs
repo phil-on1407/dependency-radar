@@ -120,3 +120,20 @@ fn validates_all_seven_actions_and_blocks_hallucinations_and_injection() {
     let priv_preview = preview_action(&profile, AiActionKind::ExplainRisk, &priv_ev);
     assert!(!priv_preview.redacted_payload_json.contains("@private-corp/internal"));
 }
+
+#[test]
+fn upgrade_draft_must_cite_evidence_and_cannot_hide_unapproved_versions_in_prose() {
+    let mut ev=sample_evidence();
+    let action=AiActionKind::SuggestUpgrade;
+    for raw in [
+        r#"{"summary":"Upgrade to 8.9.1.","evidenceIds":["GHSA-35jh-r3h4-6jhm"]}"#,
+        r#"{"summary":"Upgrade","conditions":["CVE-2030-12345"],"evidenceIds":["GHSA-35jh-r3h4-6jhm"]}"#,
+        r#"{"summary":"Upgrade","regressionChecks":["Install v9.9.9"],"evidenceIds":["GHSA-35jh-r3h4-6jhm"]}"#,
+        r#"{"summary":"Upgrade without evidence"}"#,
+    ] {
+        assert!(validate_grounded_response(action,&ev,raw).is_err(),"{raw}");
+    }
+    ev.patch_candidates.clear();
+    let reply=r#"{"summary":"Upgrade to 4.17.21","evidenceIds":["GHSA-35jh-r3h4-6jhm"]}"#;
+    assert!(validate_grounded_response(action,&ev,reply).is_err());
+}

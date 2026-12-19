@@ -66,7 +66,7 @@ impl AiActionKind {
         match self {
             Self::ExplainRisk => "Explain the documented security risk using only supplied advisory IDs and package evidence.",
             Self::AssessProjectImpact => "Assess potential project impact conservatively. State explicitly when code reachability is unknown.",
-            Self::SuggestUpgrade => "Suggest candidate upgrades strictly from supplied patchCandidates. Never invent fix versions.",
+            Self::SuggestUpgrade => "Explain the checked upgrade plan for the selected locked version and cite the relevant evidenceIds. Explain any parent constraints and test steps. Only patchCandidates may be proposed. When empty, explain why no target is recommended. Never invent a parent release or suggest an override.",
             Self::ReviewBreakingChanges => "Highlight potential breaking-change questions. If release notes are absent, state that clearly.",
             Self::CreateRegressionChecklist => "Create a concise regression verification checklist tailored to the supplied scope.",
             Self::DraftCodingPrompt => "Draft a safe local coding-assistant prompt referencing only approved public evidence.",
@@ -197,26 +197,24 @@ pub fn validate_grounded_response(
         .collect();
     allowed_versions.insert(sanitized_input.exact_version.clone());
 
-    let mut safe_changes = Vec::new();
-    for change in &parsed.suggested_changes {
-        for ver in extract_semver_like_tokens(change) {
-            if !allowed_versions.contains(&ver) {
-                return Err(AiError::GroundingViolation(format!(
-                    "suggested fix version '{ver}' is not present in deterministic patch candidates"
-                )));
+    if action == AiActionKind::SuggestUpgrade && parsed.evidence_ids.is_empty() {
+        return Err(AiError::GroundingViolation("Upgrade explanations must cite supplied evidence.".into()));
+    }
+    for text in std::iter::once(&parsed.summary)
+        .chain(&parsed.conditions).chain(&parsed.uncertainties)
+        .chain(&parsed.suggested_changes).chain(&parsed.regression_checks) {
+        for token in extract_cve_like_tokens(text) {
+            if !allowed_ids.contains(token.as_str()) {
+                return Err(AiError::GroundingViolation("Unapproved advisory in model output.".into()));
             }
         }
-        safe_changes.push(sanitize_model_text(change));
-    }
-
-    // Check summary for fabricated CVE IDs not in allowed_ids.
-    for token in extract_cve_like_tokens(&parsed.summary) {
-        if !allowed_ids.contains(token.as_str()) {
-            return Err(AiError::GroundingViolation(format!(
-                "summary invented advisory ID '{token}' outside supplied evidence"
-            )));
+        for ver in extract_semver_like_tokens(text) {
+            if !allowed_versions.contains(&ver) {
+                return Err(AiError::GroundingViolation("Unsupported version in model output.".into()));
+            }
         }
     }
+    let safe_changes=parsed.suggested_changes.iter().map(|s|sanitize_model_text(s)).collect();
 
     let mut missing_evidence_notes = Vec::new();
     if !sanitized_input.has_usage_evidence {

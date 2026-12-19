@@ -27,10 +27,55 @@ impl Selection {
             .get_scan(&self.scan_id)
             .map_err(|_| "Snapshot unavailable.")?
             .ok_or("Missing snapshot.")?;
-        Ok((profile, self.evidence(&stored.payload)?))
+        let mut input = self.evidence(&stored.payload)?;
+        let review = upgrades::review(state, &self.scan_id, &stored.payload, &self.finding_id)?;
+        self.attach_review(&mut input, &review)?;
+        if !stored.coverage.complete {
+            input
+                .known_unknowns
+                .push("Scan coverage is partial. Other dependencies remain unchecked.".into());
+        }
+        Ok((profile, input))
     }
 
-    fn evidence(&self, report: &ScanReport) -> Result<AiEvidenceInput, String> {
+    pub(super) fn attach_review(
+        &self,
+        input: &mut AiEvidenceInput,
+        review: &upgrades::Review,
+    ) -> Result<(), String> {
+        use philon_radar_core::CandidateRecheckStatus;
+        let row = review
+            .plan
+            .releases
+            .iter()
+            .find(|r| r.current == self.version && r.public)
+            .ok_or("No public release selected.")?;
+        let result = row.target.as_ref().and_then(|v| review.checks.get(v));
+        let status=match result{
+            Some(CandidateRecheckStatus::CleanVerified)=>"No advisory matches returned for the target.",
+            Some(CandidateRecheckStatus::HasOtherAdvisories{..})=>"The checked target is affected. Do not recommend it.",
+            _ if self.action==AiActionKind::SuggestUpgrade=>return Err("Use Review fixes to recheck this release before requesting an upgrade explanation.".into()),
+            _=>"No current target check. Do not propose any fixed version.",
+        };
+        input.advisory_summaries.push(format!("{} recorded advisory IDs for this release. {} Parent constraints: {:?}. Major change: {}.",
+            row.advisory_ids.len(),status,row.compatibility,row.major));
+        if let Some(time) = review.checked_at {
+            input
+                .advisory_summaries
+                .push(format!("Advisory recheck time (Unix seconds): {time}."));
+        }
+        if review.recommended.contains(&self.version) {
+            input.patch_candidates.extend(row.target.iter().cloned());
+        } else {
+            input.known_unknowns.push("No upgrade is recommended. Explain the blocker or missing evidence without naming an alternative version.".into());
+        }
+        input.known_unknowns.push(
+            "Registry availability, installation and test results have not been verified.".into(),
+        );
+        Ok(())
+    }
+
+    pub(super) fn evidence(&self, report: &ScanReport) -> Result<AiEvidenceInput, String> {
         let f = report
             .findings
             .iter()
@@ -51,13 +96,22 @@ impl Selection {
         {
             return Err("AI requires confirmed public package evidence.".into());
         }
-        let mut ids = vec![f.advisory_id.clone()];
-        ids.extend(
-            f.aliases
-                .iter()
-                .filter(|id| id.starts_with("CVE-"))
-                .cloned(),
-        );
+        let mut ids = std::collections::BTreeSet::new();
+        for related in report.findings.iter().filter(|item| {
+            item.ecosystem == f.ecosystem
+                && item.canonical_package == f.canonical_package
+                && item.evidence_state == EvidenceState::Affected
+                && item.affected_versions.contains(&self.version)
+        }) {
+            ids.insert(related.advisory_id.clone());
+            ids.extend(
+                related
+                    .aliases
+                    .iter()
+                    .filter(|id| id.starts_with("CVE-"))
+                    .cloned(),
+            );
+        }
         if !ids
             .iter()
             .all(|id| id.len() <= 128 && id.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-'))
@@ -67,6 +121,14 @@ impl Selection {
         let scope = f
             .affected_paths
             .iter()
+            .filter(|path| {
+                path.occurrence_ids.last().is_some_and(|id| {
+                    report
+                        .occurrences
+                        .iter()
+                        .any(|o| &o.id == id && o.version.exact_value() == Some(&self.version))
+                })
+            })
             .map(|p| format!("{:?}", p.effective_scope))
             .collect::<std::collections::BTreeSet<_>>()
             .into_iter()
@@ -77,15 +139,9 @@ impl Selection {
             ecosystem: f.ecosystem.clone(),
             public_package: f.canonical_package.clone(),
             exact_version: self.version.clone(),
-            evidence_ids: ids,
+            evidence_ids: ids.into_iter().collect(),
             advisory_summaries: vec![],
-            patch_candidates: f
-                .patch_candidates
-                .iter()
-                .map(|p| p.target_version.clone())
-                .collect::<std::collections::BTreeSet<_>>()
-                .into_iter()
-                .collect(),
+            patch_candidates: vec![],
             abstract_scope: scope,
             known_unknowns: vec!["Runtime reachability and deployment are unverified.".into()],
             approved_sources: vec![],

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import type { ProtocolEnvelope, ScanReport } from "@philon-radar/contracts";
 import { Button, filterSafeHttpsUrl } from "@philon-radar/ui";
+import { FindingAssistant } from "./AiAssistantPanel.js";
 import { severityDetail } from "./evidence.js";
 
 type Compatibility = "allowed" | "blocked" | "unknown";
@@ -127,7 +128,16 @@ export function UpgradePlanView({envelope,findingId,onOpenCompare}:UpgradePlanVi
         <p role="status">{busy?"Checking exact targets…":review.checkedAt?
           "Checked "+new Date(review.checkedAt*1000).toLocaleString()+" · Valid for 15 minutes":"No current verification"}</p>
       </section>}
-      {review.plan.releases.map(r=><ReleasePlan key={r.current} release={r} review={review}/>)}
+      {review.plan.releases.map(r=>{
+        const match=findings.find(f=>r.advisoryIds.includes(f.advisoryId) && f.affectedVersions.includes(r.current) && f.evidenceState==="affected");
+        const checked=r.target && review.checks[r.target];
+        return <div key={r.current}>
+          <ReleasePlan release={r} review={review}/>
+          {match && r.public && checked && checked.state!=="unavailable" &&
+            <FindingAssistant key={review.checkedAt} initialAction="suggest_upgrade"
+              scanId={scanId} findingId={match.id} versions={[r.current]}/>}
+        </div>;
+      })}
       <small>Read-only estimates. No parent release version is invented. A clear advisory check does not establish registry availability, runtime compatibility or a resolved finding.</small>
     </>}
   </div>;
