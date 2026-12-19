@@ -1,9 +1,10 @@
+import type { PreparationProgress } from "../bridge.js";
 import type { ProgressEvent, ProtocolEnvelope, ScanReport } from "@philon-radar/contracts";
 import { Button } from "@philon-radar/ui";
 import { invoke } from "@tauri-apps/api/core";
 import { useState } from "react";
 
-export function ScanProgress({event}:{event:ProgressEvent|null}) {
+export function ScanProgress({event}:{event:ProgressEvent|PreparationProgress|null}) {
   const total=event?.total;
   const count=event?.completed ?? 0;
   return <section className="scan-progress" role="status" aria-live="polite">

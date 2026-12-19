@@ -6,7 +6,13 @@ import type {
   ScanReport,
 } from "@philon-radar/contracts";
 
-export type ScanModeKey = "offline_index" | "local_only" | "authorized_online";
+export type ScanModeKey = "offline_index" | "authorized_online";
+export type ProjectSourceInput = {folder:string}|{github:string}|{saved:string};
+export type PreparedProject = {
+  id:string;key:string;name:string;github:boolean;files:string[];dependencies:number;
+  keys:string[];excluded:number;issues:string[];
+};
+export type PreparationProgress = {message:string;completed:number;total:number|null};
 
 export interface StoredScanSummaryDto {
   scanId: string;
@@ -39,11 +45,11 @@ export interface LoadedProjectSnapshot {
 
 export interface DesktopBridge {
   getAppInfo(): Promise<AppInfo>;
-  importGithub?(url:string,jobId:string,onProgress:(event:ProgressEvent)=>void):Promise<ProtocolEnvelope<ScanReport>>;
+  prepareProject?(source:ProjectSourceInput,jobId:string,progress:(event:PreparationProgress)=>void):Promise<PreparedProject>;
   refreshProject?(key: string, jobId: string, onProgress?: (event: ProgressEvent) => void, checkInstalled?: boolean, scheduledScan?:string): Promise<ProtocolEnvelope<ScanReport>>;
   listProjects?(): Promise<ProjectListItem[]>;
-  openProject?(
-    rootPath: string,
+  scanPrepared?(
+    preview: PreparedProject,
     mode: ScanModeKey,
     checkInstalled: boolean,
     jobId: string,
@@ -92,9 +98,9 @@ export const tauriBridge: DesktopBridge = {
     );
   },
 
-  async importGithub(url,jobId,onProgress) {
-    if(!isTauriRuntime())throw new Error("Open the desktop app to read public GitHub repositories.");
-    return invoke<ProtocolEnvelope<ScanReport>>("import_github",{url,jobId,onProgress:new Channel<ProgressEvent>(onProgress)});
+  async prepareProject(source,jobId,progress) {
+    if(!isTauriRuntime())throw new Error("Use the desktop app to add projects.");
+    return invoke<PreparedProject>("prepare_project",{source,jobId,onProgress:new Channel<PreparationProgress>(progress)});
   },
   async refreshProject(key, jobId, onProgress, checkInstalled = false, scheduledScan) {
     return invoke<ProtocolEnvelope<ScanReport>>("refresh_project", {
@@ -108,22 +114,11 @@ export const tauriBridge: DesktopBridge = {
     return [];
   },
 
-  async openProject(
-    rootPath: string,
-    mode: ScanModeKey,
-    checkInstalled: boolean,
-    jobId: string,
-    onProgress?: (event: ProgressEvent) => void,
-  ): Promise<ProtocolEnvelope<ScanReport>> {
-    if (isTauriRuntime()) {
-      return invoke<ProtocolEnvelope<ScanReport>>("open_project", {
-        rootPath,
-        mode,
-        checkInstalled,
-        jobId, onProgress: new Channel<ProgressEvent>(onProgress),
-      });
-    }
-    throw new Error("Opening a local repository requires the desktop application.");
+  async scanPrepared(preview,mode,checkInstalled,jobId,onProgress){
+    const selection={id:preview.id,mode,checkInstalled,approvedKeys:mode==="authorized_online"?preview.keys:[]};
+    return invoke<ProtocolEnvelope<ScanReport>>("scan_prepared",{
+      selection,jobId,onProgress:new Channel<ProgressEvent>(onProgress),
+    });
   },
 
   async loadProjectSnapshot(projectKey: string): Promise<LoadedProjectSnapshot> {

@@ -32,6 +32,7 @@ import {
 import {
   tauriBridge,
   type DesktopBridge,
+  type PreparedProject, type ProjectSourceInput, type PreparationProgress,
   type ProjectListItem,
   type ScanModeKey,
 } from "./bridge.js";
@@ -51,6 +52,7 @@ import { ProjectMonitor } from "./views/ProjectMonitor.js";
 import { SettingsView, type SavedProfile } from "./views/SettingsView.js";
 import { buildTreeNodesFromScanEnvelope } from "./tree-adapter.js";
 import { buildWhyInstalledFromEnvelope } from "./graph-adapter.js";
+import { ScanSetup } from "./views/ScanSetup.js";
 import { ScanProgress } from "./views/ScanProgress.js";
 import "./styles/demo.css";
 import "./styles/v2.css";
@@ -89,6 +91,8 @@ export function App({ bridge = tauriBridge }: AppProps) {
   });
 
   useEffect(()=>{localStorage.setItem("radar.theme",theme);},[theme]);
+  const [prepared,setPrepared]=useState<PreparedProject>();
+  const [preparing,setPreparing]=useState<PreparationProgress>();
   const [progress,setProgress] = useState<ProgressEvent | null>(null);
   const [savedView,setSavedView] = useState(false);
   const projectBranch=useProjectTree();
@@ -353,7 +357,37 @@ export function App({ bridge = tauriBridge }: AppProps) {
     }
   }
 
-  async function runScan(target: {path:string;mode?:ScanModeKey;installed?:boolean} | {url:string} | {key:string; name:string}, scheduledScan?:string) {
+  async function addProject(source:ProjectSourceInput){
+    if(scanning)return;
+    const generation=++requestGenRef.current;
+    const id=crypto.randomUUID();
+    setScanning(true);
+    setProgress(null);
+    setPreparing({message:"Preparing project…",completed:0,total:null});
+    setActiveJobId(id);
+    setProjectError(null);
+    try{
+      const preview=await bridge.prepareProject?.(source,id,event=>{
+        if(generation===requestGenRef.current)setPreparing(event);
+      });
+      if(generation!==requestGenRef.current)return;
+      if(!preview)throw new Error("Open the desktop app to add a project.");
+      setActiveProjectKey(null);
+      setActiveProjectName(null);
+      setScanEnvelope(null);
+      setCheckInstalled(false);
+      setPrepared(preview);
+      setActiveNav("overview");
+      setAnnouncement("Project ready. Choose a scan mode.");
+      void refreshProjects();
+    }catch(e){
+      if(generation===requestGenRef.current)setProjectError(e instanceof Error?e.message:String(e));
+    }finally{
+      if(generation===requestGenRef.current){setScanning(false);setPreparing(undefined);setActiveJobId(null);}
+    }
+  }
+
+  async function runScan(target:{key:string;name:string;setup?:{preview:PreparedProject;mode:ScanModeKey;installed:boolean}}, scheduledScan?:string) {
     if (scanning) return;
     const gen = ++requestGenRef.current;
     const jobId = crypto.randomUUID();
@@ -372,22 +406,18 @@ export function App({ bridge = tauriBridge }: AppProps) {
     setProjectError(null);
     setAnnouncement("Starting repository scan.");
     try {
-      const env = "url" in target
-        ? await bridge.importGithub?.(target.url,jobId,onProgress)
-        : "path" in target
-          ? await bridge.openProject?.(target.path,target.mode??scanMode,target.installed??checkInstalled,jobId,onProgress)
-          : await bridge.refreshProject?.(target.key,jobId,onProgress,checkInstalled,scheduledScan);
+      const env = target.setup
+        ? await bridge.scanPrepared?.(target.setup.preview,target.setup.mode,target.setup.installed,jobId,onProgress)
+        : await bridge.refreshProject?.(target.key,jobId,onProgress,checkInstalled,scheduledScan);
       if (gen !== requestGenRef.current) return;
       if (!env) throw new Error("Open the native desktop app to scan a local folder.");
       if (env.status === "canceled") return;
       if (env.status === "failed" || (scanId && env.scanId !== scanId)) throw new Error("Scan failed. Reopen the selected folder.");
-      assertRealScan(env,"key" in target ? target.key : undefined);
-      if("url" in target && !env.payload.scan.projectKey.startsWith("github_"))throw new Error("Unexpected GitHub import result.");
-      if("url" in target)setCheckInstalled(false);
-      if("path" in target && target.installed!==undefined)setCheckInstalled(target.installed);
+      assertRealScan(env,target.key);
+      if(target.setup)setCheckInstalled(target.setup.installed);
+      setPrepared(undefined);
       const scan = env.payload.scan;
-      const folder = "url" in target ? target.url.trim().replace(/^https:\/\/github\.com\//,"").replace(/(\.git)?\/?$/,"") : "path" in target ? target.path.split(/[\\/]/).filter(Boolean).at(-1) : target.name;
-      setActiveProjectName(folder || scan.projectName);
+      setActiveProjectName(target.name || scan.projectName);
       setActiveProjectKey(scan.projectKey);
       setScanMode(scan.mode === "offline_index" ? "offline_index" : "authorized_online");
       setActiveRootExists(true);
@@ -430,6 +460,7 @@ export function App({ bridge = tauriBridge }: AppProps) {
       if (loaded.projectKey !== projectKey) throw new Error("Saved project identity does not match.");
       if (loaded.snapshot) assertRealScan(loaded.snapshot, projectKey);
       setCheckInstalled(false);
+      setPrepared(undefined);
       setSavedView(true);
       setActiveProjectKey(loaded.projectKey);
       setWhyTargetOccId(null);
@@ -511,6 +542,7 @@ export function App({ bridge = tauriBridge }: AppProps) {
     }
     setScanning(false);
     setActiveJobId(null);
+    setPreparing(undefined);
     setAnnouncement("Scan canceled. Previous snapshot was preserved.");
     setProgress(null);
   };
@@ -569,7 +601,7 @@ export function App({ bridge = tauriBridge }: AppProps) {
 
   const toolbarPrimary = scanning ? (
     <Button variant="secondary" onClick={handleCancelScan}>Cancel scan</Button>
-  ) : hasOpenProject && activeNav !== "portfolio" ? (
+  ) : hasOpenProject && !prepared && activeNav !== "portfolio" ? (
     <Button variant="primary" onClick={rescan} disabled={!activeRootExists}>
       <RescanIcon size={17}/> {github ? "Refresh GitHub" : "Rescan"}
     </Button>
@@ -607,17 +639,23 @@ export function App({ bridge = tauriBridge }: AppProps) {
     </>
   );
 
-  const monitor = activeProjectKey && scanEnvelope && activeRootExists && !github && bridge===tauriBridge ?
+  const monitor = !prepared && activeProjectKey && scanEnvelope && activeRootExists && !github && bridge===tauriBridge ?
     <ProjectMonitor key={activeProjectKey+monitorEpoch} projectKey={activeProjectKey} scanId={scanEnvelope.scanId}
       online={scanMode==="authorized_online"} busy={scanning} settings={activeNav==="settings"}
       refresh={()=>void runScan({key:activeProjectKey,name:activeProjectName??""},scanEnvelope.scanId)}/> : undefined;
   const renderMainContent = () => {
     if (scanning && (activeNav === "overview" || activeNav === "portfolio")) return null;
 
+    if(prepared && !["portfolio","settings","credits"].includes(activeNav)) {
+      return <ScanSetup key={prepared.id} project={prepared}
+        onScan={(mode,installed)=>void runScan({key:prepared.key,name:prepared.name,setup:{preview:prepared,mode,installed}})}
+        onBack={()=>{setPrepared(undefined);setProjectError(null);setActiveNav("portfolio");}}/>;
+    }
+
     if (activeNav === "portfolio") {
-      return <Portfolio branch={projectBranch} onLocal={(path,mode,installed)=>void runScan({path,mode,installed})}
-        onGithub={url=>void runScan({url})} epss={epss} setEpss={setEpss} kev={kev} setKev={setKev} onOpen={key => void handleSelectRealProject(key)} onProjects={()=>{
+      return <Portfolio branch={projectBranch} onAdd={source=>void addProject(source)} epss={epss} setEpss={setEpss} kev={kev} setKev={setKev} onOpen={key => void handleSelectRealProject(key)} onProjects={()=>{
         ++requestGenRef.current;
+        setPrepared(undefined);
         setCheckInstalled(false);
         setScanMode("authorized_online");
         setActiveProjectKey(null);
@@ -672,15 +710,10 @@ export function App({ bridge = tauriBridge }: AppProps) {
       return (
         <ProjectsHome
           recentProjects={recentProjects}
-          scanMode={scanMode}
           scanning={scanning}
           error={projectError}
-          checkInstalled={checkInstalled}
-          onCheckInstalledChange={setCheckInstalled}
-          onScanModeChange={setScanMode}
-          onGithub={url=>void runScan({url})}
-          onOpenProject={(path) => void runScan({path})}
-          onRescan={project => void runScan({key:project.projectKey,name:project.displayName})}
+          onAdd={source=>void addProject(source)}
+          onRescan={project => project.scanMode==="local_only" ? void addProject({saved:project.projectKey}) : void runScan({key:project.projectKey,name:project.displayName})}
           onSelectProject={(key) => void handleSelectRealProject(key)}
           onRelocateProject={(key, newPath) => void handleRelocateProject(key, newPath)}
           onRemoveProject={(key) => void handleRemoveProject(key)}
@@ -861,7 +894,7 @@ export function App({ bridge = tauriBridge }: AppProps) {
   return (
     <AppShell
       brandName={info ? info.brand.displayName : "Dependency Radar"}
-      projectName={activeProjectName ?? undefined}
+      projectName={prepared?.name ?? activeProjectName ?? undefined}
       navItems={navItems}
       activeNavId={activeNav==="upgrade" ? "findings" : activeNav}
       compactRail={graphMode && hasOpenProject}
@@ -871,11 +904,11 @@ export function App({ bridge = tauriBridge }: AppProps) {
         if(id==="dependencies" && hasOpenProject)openGraph();
         else {setActiveNav(id as NavViewId);if(id==="findings")setInspectorOpen(window.innerWidth>=960);}
       }}
-      toolbarTitle={activeProjectName
+      toolbarTitle={prepared?.name ?? (activeProjectName
         ? [activeProjectName, lockfiles.length > 1 ? `${lockfiles.length} files` : lockfiles[0]].filter(Boolean).join(" / ")
-        : "Dependency Radar"}
+        : "Dependency Radar")}
       toolbarMeta={
-        activeProjectKey ? (
+        prepared ? <StatusBadge tone="unknown">Ready to scan</StatusBadge> : activeProjectKey ? (
           <StatusBadge tone={activeRootExists ? "unknown" : "warning"}>
             {activeRootExists
               ? github ? "GitHub" : scanMode === "offline_index" ? "Offline index" : "OSV online"
@@ -890,7 +923,7 @@ export function App({ bridge = tauriBridge }: AppProps) {
       inspectorContent={showInspector?inspectorContent:undefined}
       inspectorOpen={inspectorOpen && showInspector}
       onInspectorOpenChange={setInspectorOpen}
-      statusLeft={scanning ? "Scan in progress" : statusLeft}
+      statusLeft={preparing ? "Preparing project" : scanning ? "Scan in progress" : prepared ? "Select a scan mode" : statusLeft}
       statusRight={
         <span>
           {info ? <span data-testid="app-version">v{info.version}</span> : "Dependency Radar"}
@@ -903,9 +936,9 @@ export function App({ bridge = tauriBridge }: AppProps) {
         {announcement}
       </div>
       {infoError && <p role="alert">{infoError}</p>}
-      {(hasOpenProject || activeNav==="portfolio") && projectError && <p role="alert">{projectError}</p>}
+      {(hasOpenProject || !!prepared || activeNav==="portfolio") && projectError && <p role="alert">{projectError}</p>}
       {activeNav!=="settings" && monitor}
-      {scanning && <ScanProgress event={progress}/>}
+      {scanning && <ScanProgress event={preparing??progress}/>}
       {renderMainContent()}
     </AppShell>
   );

@@ -118,18 +118,27 @@ it("distinguishes unchecked, incomplete and fully checked projects in rows and t
   expect(screen.getByText(/0 distinct advisories/)).toBeTruthy();
 });
 
-it("defaults both desktop entry points to OSV and never reports a pending lookup as a finished CVE scan", async()=>{
-  const openProject=vi.fn().mockRejectedValue(new Error("Stopped before sending"));
+it("adds before mode selection, then sends only the scan selection to the prepared project",async()=>{
+  const preview={id:"id",key:"repo",name:"web",files:["package-lock.json"],github:false,keys:["npm/mini-util@1.2.3"],excluded:0,dependencies:1,issues:[]};
+  const prepareProject=vi.fn().mockResolvedValue(preview);
+  const scanPrepared=vi.fn().mockRejectedValue(new Error("Stopped before sending"));
   vi.mocked(invoke).mockReset().mockResolvedValue([]);
   render(<App bridge={{getAppInfo:async()=>({brand:DEFAULT_BRAND,version:"0.1.0",protocolMajor:1,
-    protocolSchemaVersion:"1.0.0",localOnlyDefault:true}),openProject}}/>);
-  expect(screen.queryByRole("option",{name:/local only/i})).toBeNull();
-  expect(screen.getByLabelText("Scan mode")).toHaveValue("authorized_online");
+    protocolSchemaVersion:"1.0.0",localOnlyDefault:true}),prepareProject,scanPrepared}}/>);
+  expect(screen.queryByLabelText("Scan mode")).toBeNull();
   fireEvent.click(screen.getByRole("button",{name:"Project"}));
   fireEvent.click(await screen.findByRole("button",{name:/Add project/}));
-  expect(screen.getByLabelText("Scan mode")).toHaveValue("authorized_online");
   fireEvent.change(screen.getByLabelText("Local repository path"),{target:{value:"/tmp/repo"}});
-  fireEvent.click(screen.getByRole("button",{name:"Check for vulnerabilities"}));
+  fireEvent.click(screen.getByRole("button",{name:"Add folder"}));
+  const mode=await screen.findByLabelText("Scan mode");
+  expect(prepareProject.mock.calls[0]?.[0]).toEqual({folder:"/tmp/repo"});
+  expect(scanPrepared).not.toHaveBeenCalled();
+  expect(screen.queryByRole("option",{name:/local only/i})).toBeNull();
+  expect(mode).toHaveValue("authorized_online");
+  expect(screen.getByText("npm/mini-util@1.2.3")).toBeTruthy();
+  fireEvent.change(mode,{target:{value:"offline_index"}});
+  expect(screen.queryByText("npm/mini-util@1.2.3")).toBeNull();
+  fireEvent.click(screen.getByRole("button",{name:"Scan"}));
   expect(await screen.findByText("Stopped before sending")).toBeTruthy();
-  expect(openProject.mock.calls[0]?.[1]).toBe("authorized_online");
+  expect(scanPrepared.mock.calls[0]?.[1]).toBe("offline_index");
 });

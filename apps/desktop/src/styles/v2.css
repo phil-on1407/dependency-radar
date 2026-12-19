@@ -323,3 +323,12 @@
 @container (min-width:680px) {
   .portfolio-row { grid-template-columns:minmax(220px,2fr) 1fr 1.4fr minmax(74px,auto); }
 }
+.project-actions { display:flex; gap:8px; flex-wrap:wrap; }
+.scan-setup { max-width:780px; margin:16px auto; display:grid; gap:14px; overflow-wrap:anywhere; }
+.scan-setup :is(h1,p,pre) { margin:0; }
+.scan-setup summary { cursor:pointer; color:var(--radar-primary); }
+.scan-setup select { display:block; margin-top:6px; width:100%; }
+.scan-setup pre,.scan-setup ul { max-height:180px; overflow:auto; font-size:13px; }
+.scan-setup pre { white-space:pre-wrap; padding:12px; border:1px solid var(--radar-border); border-radius:6px; background:var(--radar-surface); }
+.scan-setup small { color:var(--radar-subtle); }
+.scan-setup [role=alert] { color:var(--radar-warning); }

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { ProjectSource } from "./ProjectsHome.js";
 import { Button, ChevronRightIcon, ChevronDownIcon } from "@philon-radar/ui";
-import { tauriBridge, type ScanModeKey } from "../bridge.js";
+import { tauriBridge, type ProjectSourceInput, type ScanModeKey } from "../bridge.js";
 
 type Alert = { id:string; package:string; versions:string[]; paths:string[]; aliases:string[] };
 type Project = { files?:string[]; github?:boolean; key:string; name:string; status:string; ended:string; mode:ScanModeKey; missing:boolean; partial:boolean; stale:boolean; approved:boolean; candidates:string[]; checked:number; unchecked:number; kev:number|null; alerts:Alert[]; packages:string[] };
@@ -14,6 +14,7 @@ function verified(row:Project){
 function alertLabel(row:Project){
   const count=new Set(row.alerts.map(a=>a.id)).size;
   if(count)return count+(row.checked===0?" previous":"")+(count===1?" alert":" alerts");
+  if(row.status==="ready")return "Not scanned";
   if(!row.checked)return "Advisories not checked";
   return verified(row) ? "0 alerts" : "No matches in checked versions";
 }
@@ -39,16 +40,14 @@ export function useProjectTree(){
 
 type TreeBranch=ReturnType<typeof useProjectTree>;
 
-export function Portfolio({branch,onGithub,onLocal,onOpen, onProjects, kev, setKev,epss,setEpss}: {
+export function Portfolio({branch,onAdd,onOpen, onProjects, kev, setKev,epss,setEpss}: {
   branch:TreeBranch;
-  onGithub?:(url:string)=>void;onLocal?:(path:string,mode:ScanModeKey,installed:boolean)=>void;
+  onAdd?:(source:ProjectSourceInput)=>void;
   epss?:EpssCatalog|undefined; setEpss?:(value:EpssCatalog|undefined)=>void;
   kev:KevCatalog|undefined; setKev:(value:KevCatalog|undefined)=>void;
   onOpen:(key:string)=>void; onProjects:()=>void}) {
   const [rows, setRows] = useState<Project[]>([]);
   const [adding,setAdding]=useState(false);
-  const [mode,setMode]=useState<ScanModeKey>("authorized_online");
-  const [installed,setInstalled]=useState(false);
   const [query, setQuery] = useState("");
   const [notice, setNotice] = useState("Loading saved projects…");
   const [pending, setPending] = useState<string[]>([]);
@@ -92,7 +91,7 @@ export function Portfolio({branch,onGithub,onLocal,onOpen, onProjects, kev, setK
     incompleteProjects:visible.filter(r=>!verified(r) || failures[r.key]).length,
   };
   const noVerifiedTotal = summary.incompleteProjects>0 && !summary.advisories;
-  const eligible = visible.filter(r=>!r.missing && (r.mode!=="authorized_online" || r.approved)).slice(0,25);
+  const eligible = visible.filter(r=>r.status!=="ready" && !r.missing && (r.mode!=="authorized_online" || r.approved)).slice(0,25);
   async function refresh() {
     setPending(eligible.map(r=>r.key));
     const errors:Record<string,string> = {};
@@ -119,12 +118,10 @@ export function Portfolio({branch,onGithub,onLocal,onOpen, onProjects, kev, setK
   return <div className="portfolio">
     <div className="v2-between">
       <h1 className="demo-heading">Project</h1>
-      {onLocal && onGithub && <Button variant={adding?"secondary":"primary"} disabled={!!pending.length}
+      {onAdd && <Button variant={adding?"secondary":"primary"} disabled={!!pending.length}
         aria-expanded={adding} onClick={()=>setAdding(!adding)}>{adding?"Close form":"+ Add project"}</Button>}
     </div>
-    {adding && onLocal && onGithub && <ProjectSource expanded checkInstalled={installed}
-      onCheckInstalledChange={setInstalled} scanMode={mode} onScanModeChange={setMode} scanning={false}
-      onOpenProject={path=>onLocal(path,mode,installed)} onGithub={onGithub}/>}
+    {adding && onAdd && <ProjectSource expanded onAdd={onAdd} scanning={false}/>}
     <p className="demo-subtitle">Open a saved snapshot or expand a project to inspect its dependency files and findings.</p>
     <div className="portfolio-tools">
       <input type="search" className="radar-input" aria-label="Search projects" placeholder="Project, file, package or advisory" value={query} onChange={e=>setQuery(e.target.value)} />
@@ -152,9 +149,12 @@ export function Portfolio({branch,onGithub,onLocal,onOpen, onProjects, kev, setK
           <Folder/>
           <span><strong>{r.name}</strong><small>{files.length} {files.length===1?"file":"files"} · {new Date(r.ended).toLocaleDateString()}</small></span>
         </button>
-        <span>{pending.includes(r.key) ? "Queued" : failures[r.key] ? "Failed" : r.missing ? "Root missing" : r.partial ? "Partial" : r.status}{r.stale ? " · Stale" : ""}</span>
+        <span>{pending.includes(r.key) ? "Queued" : failures[r.key] ? "Failed" : r.missing ? "Root missing" : r.status==="ready" ? "Ready to scan" : r.partial ? "Partial" : r.status}{r.stale ? " · Stale" : ""}</span>
         <span>{alertLabel(r)}{r.alerts.length>0 && <> · KEV {kev ? new Set(r.alerts.flatMap(a=>[a.id,...a.aliases]).filter(id=>kev.ids.includes(id))).size + (kev.stale ? " (stale)" : "") : "unknown"}</>}<br/>{r.unchecked} unchecked</span>
-        <Button disabled={!!pending.length} variant="secondary" aria-label={`Open ${r.name}`} onClick={()=>onOpen(r.key)}>Open</Button>
+        <div className="project-actions">
+          {r.status!=="ready" && <Button disabled={!!pending.length} variant="secondary" aria-label={`Open ${r.name}`} onClick={()=>onOpen(r.key)}>Open</Button>}
+          {onAdd && !r.missing && <Button disabled={!!pending.length} variant="secondary" aria-label={`Set up scan for ${r.name}`} onClick={()=>onAdd({saved:r.key})}>Scan…</Button>}
+        </div>
       </div>
       {failures[r.key] && <p role="alert">{failures[r.key]}</p>}
       {open && <div className="project-contents">
@@ -164,7 +164,7 @@ export function Portfolio({branch,onGithub,onLocal,onOpen, onProjects, kev, setK
         {r.alerts.map((a,i)=><div key={i}><strong>{a.id} · {a.package} {a.versions.join(", ")}</strong>
           {a.paths.length ? a.paths.map((path,j)=><div key={j}>{path}</div>) : <div>Path unknown</div>}</div>)}
       </details>}
-      {r.mode==="authorized_online" && <details><summary>{r.approved ? "Manage OSV approval" : "Review public lookups"}</summary>
+      {r.status!=="ready" && r.mode==="authorized_online" && r.candidates.length>0 && <details><summary>{r.approved ? "Manage OSV approval" : "Review public lookups"}</summary>
         <p>Only these public keys and returned advisory IDs can be sent to https://api.osv.dev on refresh. New keys require review. Permission expires after 30 days.</p>
         <pre style={{whiteSpace:"pre-wrap",maxHeight:170,overflow:"auto"}}>{r.candidates.join("\n") || "No public keys."}</pre>
         <Button variant="secondary" disabled={!r.approved && !r.candidates.length} onClick={()=>void consent(r)}>{r.approved ? "Revoke permission" : "Approve for this project"}</Button>

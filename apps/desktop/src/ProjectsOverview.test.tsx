@@ -4,6 +4,10 @@ import { DEFAULT_BRAND, type AppInfo, type ProtocolEnvelope, type ScanReport } f
 import { App } from "./App.js";
 import type { DesktopBridge, LoadedProjectSnapshot, ProjectListItem } from "./bridge.js";
 
+const ready=(key:string,name="repo")=>async()=>({
+  id:"prepare-1",key,name,github:false,files:["package-lock.json"],keys:["npm/package@1.0.0"],dependencies:1,excluded:0,issues:[],
+});
+
 const mockInfo: AppInfo = {
   version: "0.1.0",
   protocolMajor: 1,
@@ -163,11 +167,12 @@ describe("Projects and Overview workflow (Step 18)", () => {
     };
     render(<App bridge={{
       getAppInfo: async () => mockInfo,
-      listProjects: async () => [], openProject: async () => snapshot,
+      listProjects: async () => [], prepareProject:ready("proj-pnpm","apps"),scanPrepared: async () => snapshot,
     }} />);
     fireEvent.click(await screen.findByRole("button", { name: "Open project" }));
     fireEvent.change(screen.getByLabelText("Local repository path"), { target: { value: "/tmp/apps" } });
-    fireEvent.click(screen.getByRole("button", { name: "Check for vulnerabilities" }));
+    fireEvent.click(screen.getByRole("button",{name:"Add folder"}));
+  fireEvent.click(await screen.findByRole("button",{name:"Scan"}));
     expect(await screen.findByText("apps / web/pnpm-lock.yaml")).toBeTruthy();
     expect(screen.getByText(/web\/pnpm-lock.yaml:15.*no matching importer/)).toBeTruthy();
     expect(screen.queryByText(/GHSA-35jh-r3h4-6jhm/)).toBeNull();
@@ -186,7 +191,7 @@ describe("Projects and Overview workflow (Step 18)", () => {
     const bridge: DesktopBridge = {
       getAppInfo: async () => mockInfo,
       listProjects: async () => [],
-      openProject: () => pendingScan,
+      prepareProject:ready("proj-slow"),scanPrepared: () => pendingScan,
       cancelScan: cancelMock,
     };
 
@@ -194,7 +199,8 @@ describe("Projects and Overview workflow (Step 18)", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Open project" }));
     const input = screen.getByLabelText("Local repository path");
     fireEvent.change(input, { target: { value: "/tmp/slow-repo" } });
-    fireEvent.click(screen.getByRole("button", { name: "Check for vulnerabilities" }));
+    fireEvent.click(screen.getByRole("button",{name:"Add folder"}));
+  fireEvent.click(await screen.findByRole("button",{name:"Scan"}));
 
     expect((await screen.findAllByRole("button", { name: "Cancel scan" })).length).toBeGreaterThan(0);
 
@@ -217,7 +223,7 @@ it("renders native file counts while scanning and keeps the selected project evi
   let finish!:(env: ProtocolEnvelope<ScanReport>)=>void;
   const promise=new Promise<ProtocolEnvelope<ScanReport>>(resolve=>{finish=resolve;});
   const bridge:DesktopBridge={getAppInfo:async()=>mockInfo,
-    openProject:async(_root,_mode,_check,_job,progress)=>{
+    prepareProject:ready("real"),scanPrepared:async(_root,_mode,_check,_job,progress)=>{
       progress?.({schemaVersion:"1.0.0",requestId:"req",scanId:"scan-real",sequence:2,stage:"parsing",completed:2,total:5,message:"Reading dependency files"});
       progress?.({schemaVersion:"1.0.0",requestId:"req",scanId:"scan-real",sequence:1,stage:"discovering",completed:0,message:"Outdated progress"});
       return promise;
@@ -227,7 +233,8 @@ it("renders native file counts while scanning and keeps the selected project evi
   expect(screen.queryByText(/Try sample/i)).toBeNull();
   fireEvent.click(screen.getByRole("button",{name:"Open project"}));
   fireEvent.change(screen.getByLabelText("Local repository path"),{target:{value:"/tmp/my-project"}});
-  fireEvent.click(screen.getByRole("button",{name:"Check for vulnerabilities"}));
+  fireEvent.click(screen.getByRole("button",{name:"Add folder"}));
+  fireEvent.click(await screen.findByRole("button",{name:"Scan"}));
   expect(await screen.findByText("Reading dependency files")).toBeTruthy();
   expect(screen.getByRole("progressbar")).toHaveAttribute("value","2");
   expect(screen.queryByText("Outdated progress")).toBeNull();
@@ -242,12 +249,13 @@ it("rejects a sample response or a snapshot from another project",async()=>{
   const snapshot=makeLocalOnlyZeroCoverageScan("other","wrong project");
   const bridge:DesktopBridge={
     getAppInfo:async()=>mockInfo,
-    openProject:async()=>({...snapshot,payload:{...snapshot.payload,scan:{...snapshot.payload.scan,isSample:true}}}),
+    prepareProject:ready("real"),scanPrepared:async()=>({...snapshot,payload:{...snapshot.payload,scan:{...snapshot.payload.scan,isSample:true}}}),
   };
   render(<App bridge={bridge}/>);
   fireEvent.click(screen.getByRole("button",{name:"Open project"}));
   fireEvent.change(screen.getByLabelText("Local repository path"),{target:{value:"/tmp/chosen"}});
-  fireEvent.click(screen.getByRole("button",{name:"Check for vulnerabilities"}));
+  fireEvent.click(screen.getByRole("button",{name:"Add folder"}));
+  fireEvent.click(await screen.findByRole("button",{name:"Scan"}));
   expect(await screen.findByText(/does not match the selected project/)).toBeTruthy();
   expect(screen.queryByText("wrong project")).toBeNull();
 });
@@ -260,7 +268,10 @@ it("distinguishes an online scan awaiting OSV approval from a checked result", a
   };
   const refreshProject=vi.fn().mockResolvedValue(snapshot);
   render(<App bridge={{getAppInfo:async()=>mockInfo,listProjects:async()=>[{
-    projectKey:"project",displayName:"project",rootExists:true,scanMode:"authorized_online",lastScan:null,updatedAt:"2026-12-19T00:00:00Z",
+    projectKey:"project",displayName:"project",rootExists:true,scanMode:"authorized_online",lastScan:{
+      projectKey:"project",scanId:"previous",complete:false,status:"incomplete",mode:"authorized_online",isLatestGood:true,
+      startedAt:"2026-12-19T00:00:00Z",endedAt:"2026-12-19T00:00:00Z",
+    },updatedAt:"2026-12-19T00:00:00Z",
   }],refreshProject}}/>);
   fireEvent.click(await screen.findByRole("button",{name:"Rescan"}));
   expect(await screen.findByText("OSV approval required")).toBeTruthy();
@@ -283,10 +294,11 @@ it("separates unmatched references from attempted keys and shows why a package w
       {queryKey:"npm/local@1.0.0",ecosystem:"npm",packageName:"local",version:"1.0.0",status:"excluded",reason:"Private registry excluded.",retryable:false},
     ]},issues:[{level:"error",code:"unresolved_reference",message:"No matching version.",retryable:false}],
   };
-  render(<App bridge={{getAppInfo:async()=>mockInfo,openProject:async()=>snapshot}}/>);
+  render(<App bridge={{getAppInfo:async()=>mockInfo,prepareProject:ready("real"),scanPrepared:async()=>snapshot}}/>);
   fireEvent.click(screen.getByRole("button",{name:"Open project"}));
   fireEvent.change(screen.getByLabelText("Local repository path"),{target:{value:"/tmp/repo"}});
-  fireEvent.click(screen.getByRole("button",{name:"Check for vulnerabilities"}));
+  fireEvent.click(screen.getByRole("button",{name:"Add folder"}));
+  fireEvent.click(await screen.findByRole("button",{name:"Scan"}));
   expect(await screen.findByText("1 of 1 lookup keys checked")).toBeInTheDocument();
   expect(screen.queryByText(/lookup\(s\) could not be checked/)).toBeNull();
   fireEvent.click(screen.getByRole("button",{name:"Excluded (1)"}));
@@ -297,13 +309,14 @@ it("checks installed metadata only on explicit opt-in and keeps it for the same 
   const snapshot=makeLocalOnlyZeroCoverageScan("real","repo");
   const openProject=vi.fn().mockResolvedValue(snapshot);
   const refreshProject=vi.fn().mockResolvedValue(snapshot);
-  render(<App bridge={{getAppInfo:async()=>mockInfo,openProject,refreshProject}}/>);
-  const opt=screen.getByRole("checkbox",{name:/Check installed npm/});
-  expect(opt).not.toBeChecked();
-  fireEvent.click(opt);
+  render(<App bridge={{getAppInfo:async()=>mockInfo,prepareProject:ready("real"),scanPrepared:openProject,refreshProject}}/>);
   fireEvent.click(screen.getByRole("button",{name:"Open project"}));
   fireEvent.change(screen.getByLabelText("Local repository path"),{target:{value:"/tmp/repo"}});
-  fireEvent.click(screen.getByRole("button",{name:"Check for vulnerabilities"}));
+  fireEvent.click(screen.getByRole("button",{name:"Add folder"}));
+  const opt=await screen.findByRole("checkbox",{name:/Check installed npm/});
+  expect(opt).not.toBeChecked();
+  fireEvent.click(opt);
+  fireEvent.click(screen.getByRole("button",{name:"Scan"}));
   fireEvent.click(await screen.findByRole("button",{name:"Rescan"}));
   expect(openProject.mock.calls[0]?.[2]).toBe(true);
   expect(refreshProject.mock.calls[0]?.[3]).toBe(true);
@@ -312,16 +325,34 @@ it("checks installed metadata only on explicit opt-in and keeps it for the same 
 
 it("imports only the explicit GitHub URL and never passes it to local discovery",async()=>{
   const base=makeLocalOnlyZeroCoverageScan("github_test","test");
-  const importGithub=vi.fn().mockResolvedValue({...base,payload:{...base.payload,scan:{...base.payload.scan,mode:"authorized_online"}}});
-  const openProject=vi.fn();
-  render(<App bridge={{getAppInfo:async()=>mockInfo,importGithub,openProject}}/>);
+  const prepareProject=vi.fn().mockResolvedValue({...await ready("github_test")(),github:true,name:"owner/repo"});
+  const scanPrepared=vi.fn().mockResolvedValue({...base,payload:{...base.payload,scan:{...base.payload.scan,mode:"authorized_online"}}});
+  render(<App bridge={{getAppInfo:async()=>mockInfo,prepareProject,scanPrepared}}/>);
   fireEvent.click(screen.getByRole("button",{name:"GitHub URL"}));
   const field=screen.getByLabelText("Public GitHub repository");
   fireEvent.change(field,{target:{value:"https://github.com/owner/repo.git"}});
-  expect(importGithub).not.toHaveBeenCalled();
-  fireEvent.click(screen.getByRole("button",{name:"Import from GitHub"}));
+  expect(prepareProject).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole("button",{name:"Add GitHub project"}));
+  const scan=await screen.findByRole("button",{name:"Scan"});
+  expect(prepareProject.mock.calls[0]?.[0]).toEqual({github:"https://github.com/owner/repo.git"});
+  expect(scanPrepared).not.toHaveBeenCalled();
+  expect(screen.queryByRole("checkbox",{name:/installed npm/})).toBeNull();
+  fireEvent.click(scan);
   await screen.findByRole("heading",{name:"Security overview"});
-  expect(importGithub.mock.calls[0]?.[0]).toBe("https://github.com/owner/repo.git");
-  expect(openProject).not.toHaveBeenCalled();
+  expect(scanPrepared.mock.calls[0]?.[1]).toBe("authorized_online");
   expect(screen.getAllByText(/owner\/repo/).length).toBeGreaterThan(0);
+});
+
+it("explains missing lock evidence before a project with no eligible versions can run",async()=>{
+  const preview={...await ready("real")(),keys:[],files:["package.json"],excluded:1,issues:["Missing lockfile."]};
+  const scanPrepared=vi.fn();
+  render(<App bridge={{getAppInfo:async()=>mockInfo,prepareProject:async()=>preview,scanPrepared}}/>);
+  fireEvent.click(screen.getByRole("button",{name:"Open project"}));
+  fireEvent.change(screen.getByLabelText("Local repository path"),{target:{value:"/tmp/no-lock"}});
+  fireEvent.click(screen.getByRole("button",{name:"Add folder"}));
+  expect(await screen.findByText(/No exact public versions/)).toBeTruthy();
+  expect(screen.getByRole("button",{name:"Scan"})).toBeDisabled();
+  expect(screen.getByText("Missing lockfile.")).toBeTruthy();
+  expect(scanPrepared).not.toHaveBeenCalled();
+  expect(screen.queryByText(/Scan finished|0 alerts|No matches in the checked packages/)).toBeNull();
 });

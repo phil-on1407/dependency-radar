@@ -1,18 +1,13 @@
 import { invoke } from "@tauri-apps/api/core";
 import { useState } from "react";
 import { AlertTriangleIcon, PackageIcon, Button, Callout, StatusBadge } from "@philon-radar/ui";
-import type { ProjectListItem, ScanModeKey } from "../bridge.js";
+import type { ProjectListItem, ProjectSourceInput } from "../bridge.js";
 
 export interface ProjectsHomeProps {
   recentProjects: readonly ProjectListItem[];
-  checkInstalled: boolean;
-  onCheckInstalledChange: (checked:boolean)=>void;
-  scanMode: ScanModeKey;
+  onAdd:(source:ProjectSourceInput)=>void;
   scanning: boolean;
   error: string | null;
-  onScanModeChange: (mode: ScanModeKey) => void;
-  onGithub:(url:string)=>void;
-  onOpenProject: (rootPath: string) => void;
   onRescan: (project:ProjectListItem) => void;
   onSelectProject: (projectKey: string) => void;
   onRelocateProject: (projectKey: string, newRootPath: string) => void;
@@ -20,14 +15,7 @@ export interface ProjectsHomeProps {
 }
 
 export function ProjectsHome({
-  checkInstalled,
-  onCheckInstalledChange,
-  recentProjects,
-  scanMode,
-  scanning,
-  error,
-  onScanModeChange,
-  onOpenProject,onGithub,
+  recentProjects,scanning,error,onAdd,
   onRescan,
   onSelectProject,
   onRelocateProject,
@@ -67,7 +55,7 @@ export function ProjectsHome({
         <Callout tone="critical" title="Could not complete project action" description={error} />
       )}
 
-      <ProjectSource {...{checkInstalled,onCheckInstalledChange,scanMode,scanning,onScanModeChange,onOpenProject,onGithub}}/>
+      <ProjectSource scanning={scanning} onAdd={onAdd}/>
 
       </div>
       {recentProjects.length > 0 && (
@@ -116,15 +104,15 @@ export function ProjectsHome({
                     </div>
                   </div>
                   <div style={{ display: "flex", gap: "6px", flexWrap: "wrap" }}>
-                    <Button
+                    {proj.lastScan && <Button
                       variant="secondary"
                       disabled={scanning}
                       onClick={() => onSelectProject(proj.projectKey)}
                     >
                       View saved
-                    </Button>
-                    {proj.rootExists && <Button variant="secondary" disabled={scanning} onClick={()=>onRescan(proj)}>
-                      {proj.projectKey.startsWith("github_") ? "Refresh GitHub" : "Rescan"}
+                    </Button>}
+                    {proj.rootExists && <Button variant="secondary" disabled={scanning} onClick={()=>proj.lastScan ? onRescan(proj) : onAdd({saved:proj.projectKey})}>
+                      {!proj.lastScan ? "Choose scan mode" : proj.projectKey.startsWith("github_") ? "Refresh GitHub" : "Rescan"}
                     </Button>}
                     {!proj.rootExists && (
                       <Button
@@ -185,8 +173,8 @@ export function ProjectsHome({
   );
 }
 
-export function ProjectSource({checkInstalled,onCheckInstalledChange,scanMode,scanning,onScanModeChange,onOpenProject,onGithub,expanded=false}:
-  Pick<ProjectsHomeProps,"checkInstalled"|"onCheckInstalledChange"|"scanMode"|"scanning"|"onScanModeChange"|"onOpenProject"|"onGithub"> & {expanded?:boolean}){
+export function ProjectSource({onAdd,scanning,expanded=false}:
+  Pick<ProjectsHomeProps,"scanning"|"onAdd"> & {expanded?:boolean}){
   const [github,setGithub]=useState(false);
   const [url,setUrl]=useState("");
   const [openDialogOpen, setOpenDialogOpen] = useState(expanded);
@@ -195,7 +183,7 @@ export function ProjectSource({checkInstalled,onCheckInstalledChange,scanMode,sc
     event.preventDefault();
     const trimmed = folderPath.trim();
     if (!trimmed) return;
-    onOpenProject(trimmed);
+    onAdd({folder:trimmed});
     setOpenDialogOpen(false);
     setFolderPath("");
   };
@@ -217,31 +205,16 @@ export function ProjectSource({checkInstalled,onCheckInstalledChange,scanMode,sc
           <button aria-pressed={!github} onClick={()=>setGithub(false)}>Local folder</button>
           <button aria-pressed={github} onClick={()=>setGithub(true)}>GitHub URL</button>
         </div>
-        {github ? <form className="github-source" onSubmit={e=>{e.preventDefault();if(url.trim())onGithub(url.trim());}}>
+        {github ? <form className="github-source" onSubmit={e=>{e.preventDefault();if(url.trim())onAdd({github:url.trim()});}}>
           <label htmlFor="github-url">Public GitHub repository</label>
           <div className="portfolio-tools">
             <input type="url" className="radar-input" id="github-url" value={url} autoFocus required
               placeholder="https://github.com/owner/repository" onChange={e=>setUrl(e.target.value)}/>
-            <Button type="submit" variant="primary" disabled={scanning||!url.trim()}>Import from GitHub</Button>
+            <Button type="submit" variant="primary" disabled={scanning||!url.trim()}>Add GitHub project</Button>
           </div>
           <small>Reads the default branch from api.github.com without a token. Only supported dependency files are downloaded. OSV lookups require separate approval.</small>
         </form> : <>
         <div style={{ display: "flex", alignItems: "flex-end", gap: "12px", flexWrap: "wrap" }}>
-          <div className="demo-picker-group" style={{ minWidth: "210px" }}>
-            <label htmlFor="welcome-scan-mode" className="demo-picker-label">
-              Scan mode
-            </label>
-            <select
-              disabled={scanning}
-              id="welcome-scan-mode"
-              className="radar-select"
-              value={scanMode}
-              onChange={(e) => onScanModeChange(e.target.value as ScanModeKey)}
-            >
-              <option value="authorized_online">Check vulnerabilities with OSV</option>
-              <option value="offline_index">Offline OSV index</option>
-            </select>
-          </div>
           {/Mac/.test(navigator.platform) && <Button variant="secondary" disabled={scanning} onClick={async()=>{
             try{
               const path=await invoke<string|null>("choose_folder");
@@ -253,14 +226,7 @@ export function ProjectSource({checkInstalled,onCheckInstalledChange,scanMode,sc
           </Button>}
         </div>
 
-        <label>
-          <input type="checkbox" checked={checkInstalled} disabled={scanning}
-            onChange={e=>onCheckInstalledChange(e.target.checked)}/>
-          {" "}Check installed npm versions locally (package.json metadata only)
-        </label>
-        <small>{scanMode==="authorized_online"
-          ? "Scan the project root containing the lockfile. Review public versions before OSV lookup. No AI key is required."
-          : "Import an OSV index in Settings first."}</small>
+        <small>Select the root containing the lockfile. Choose how to check vulnerabilities after adding the folder.</small>
         {openDialogOpen && (
           <form onSubmit={submitOpen} style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
             <label htmlFor="open-project-path" className="sr-only">
@@ -277,7 +243,7 @@ export function ProjectSource({checkInstalled,onCheckInstalledChange,scanMode,sc
               autoFocus
             />
             <Button type="submit" variant="primary" disabled={scanning || !folderPath.trim()}>
-              Check for vulnerabilities
+              Add folder
             </Button>
             <Button
               type="button"

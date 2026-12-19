@@ -9,6 +9,10 @@ import {
 import { App } from "./App.js";
 import { invoke } from "@tauri-apps/api/core";
 import type { DesktopBridge } from "./bridge.js";
+const ready=(key:string)=>async()=>({
+  id:"prepare-1",key,name:"repo",github:false,files:["package-lock.json"],keys:["npm/package@1.0.0"],dependencies:1,excluded:0,issues:[],
+});
+
 type DemoCaseId = "A" | "B" | "C" | "D";
 vi.mock("@tauri-apps/api/core",()=>({invoke:vi.fn()}));
 
@@ -369,7 +373,7 @@ function makeCompareEnvelope(
 }
 
 // Synthetic responses stay in the test harness. The application only calls
-// open_project, refresh_project and the selected project's stored history.
+// prepare_project, scan_prepared, refresh_project and the selected project's stored history.
 function testScan(id:DemoCaseId):ProtocolEnvelope<ScanReport>{
   const e=makeScanEnvelope(id);
   return {...e,coverage:{...e.coverage,sources:[]},payload:{...e.payload,scan:{...e.payload.scan,
@@ -380,13 +384,14 @@ function testScan(id:DemoCaseId):ProtocolEnvelope<ScanReport>{
 async function openTestProject(refreshProject?: DesktopBridge["refreshProject"]){
   const bridge:DesktopBridge={
     getAppInfo:async()=>({brand:DEFAULT_BRAND,version:"0.1.0",protocolMajor:1,protocolSchemaVersion:"1.0.0",localOnlyDefault:true}),
-    openProject:async()=>testScan("B"),
+    prepareProject:ready("test-project"),scanPrepared:async()=>testScan("B"),
     ...(refreshProject ? {refreshProject} : {}),
   };
   render(<App bridge={bridge}/>);
   fireEvent.click(screen.getByRole("button",{name:"Open project"}));
   fireEvent.change(screen.getByLabelText("Local repository path"),{target:{value:"/test/shop-demo"}});
-  fireEvent.click(screen.getByRole("button",{name:"Check for vulnerabilities"}));
+  fireEvent.click(screen.getByRole("button",{name:"Add folder"}));
+  fireEvent.click(await screen.findByRole("button",{name:"Scan"}));
   await screen.findByRole("heading",{name:"Security overview"});
 }
 
@@ -450,11 +455,12 @@ it("uses the same CVSS band in overview, the findings filter and the inspector",
   })) }};
   render(<App bridge={{
     getAppInfo:async()=>({brand:DEFAULT_BRAND,version:"0.1.0",protocolMajor:1,protocolSchemaVersion:"1.0.0",localOnlyDefault:true}),
-    openProject:async()=>scored,
+    prepareProject:ready("test-project"),scanPrepared:async()=>scored,
   }}/>);
   fireEvent.click(screen.getByRole("button",{name:"Open project"}));
   fireEvent.change(screen.getByLabelText("Local repository path"),{target:{value:"/test/scan"}});
-  fireEvent.click(screen.getByRole("button",{name:"Check for vulnerabilities"}));
+  fireEvent.click(screen.getByRole("button",{name:"Add folder"}));
+  fireEvent.click(await screen.findByRole("button",{name:"Scan"}));
   expect(await screen.findByRole("button",{name:/High, 1 known findings/})).toBeEnabled();
   fireEvent.click(screen.getByRole("button",{name:"Findings"}));
   fireEvent.change(screen.getByLabelText("Filter by severity"),{target:{value:"high"}});
@@ -471,11 +477,12 @@ it("keeps the selected advisory when several findings share one package version"
   const scan={...base,payload:{...base.payload,findings:[first,second]}};
   render(<App bridge={{
     getAppInfo:async()=>({brand:DEFAULT_BRAND,version:"0.1.0",protocolMajor:1,protocolSchemaVersion:"1.0.0",localOnlyDefault:true}),
-    openProject:async()=>scan,
+    prepareProject:ready("test-project"),scanPrepared:async()=>scan,
   }}/>);
   fireEvent.click(screen.getByRole("button",{name:"Open project"}));
   fireEvent.change(screen.getByLabelText("Local repository path"),{target:{value:"/test/scan"}});
-  fireEvent.click(screen.getByRole("button",{name:"Check for vulnerabilities"}));
+  fireEvent.click(screen.getByRole("button",{name:"Add folder"}));
+  fireEvent.click(await screen.findByRole("button",{name:"Scan"}));
   fireEvent.click(await screen.findByText("CVE-2026-0002"));
   expect(screen.getByRole("complementary")).toHaveTextContent("CVE-2026-0002");
   const select=screen.getByLabelText("Advisory for this version");
@@ -496,11 +503,12 @@ it("filters on the actual workspace and a session KEV catalog imported in Portfo
     : cmd==="epss_catalog" ? {date:"2025-01-01",scores:{"CVE-2021-23337":0},stale:true} : []);
   render(<App bridge={{
     getAppInfo:async()=>({brand:DEFAULT_BRAND,version:"0.1.0",protocolMajor:1,protocolSchemaVersion:"1.0.0",localOnlyDefault:true}),
-    openProject:async()=>project,
+    prepareProject:ready("test-project"),scanPrepared:async()=>project,
   }}/>);
   fireEvent.click(screen.getByRole("button",{name:"Open project"}));
   fireEvent.change(screen.getByLabelText("Local repository path"),{target:{value:"/test/scan"}});
-  fireEvent.click(screen.getByRole("button",{name:"Check for vulnerabilities"}));
+  fireEvent.click(screen.getByRole("button",{name:"Add folder"}));
+  fireEvent.click(await screen.findByRole("button",{name:"Scan"}));
   await screen.findByRole("heading",{name:"Security overview"});
   fireEvent.click(screen.getByRole("button",{name:"Findings"}));
   expect(screen.getByRole("option",{name:"apps/worker"})).toBeTruthy();
@@ -524,11 +532,12 @@ it("keeps a zero-score advisory visible even without graph paths", async()=>{
     findings:scan.payload.findings.map(f=>({...f,affectedPaths:[],severity:{state:"known" as const,scheme:"CVSS_V3",score:0}}))}};
   render(<App bridge={{
     getAppInfo:async()=>({brand:DEFAULT_BRAND,version:"0.1.0",protocolMajor:1,protocolSchemaVersion:"1.0.0",localOnlyDefault:true}),
-    openProject:async()=>flat,
+    prepareProject:ready("test-project"),scanPrepared:async()=>flat,
   }}/>);
   fireEvent.click(screen.getByRole("button",{name:"Open project"}));
   fireEvent.change(screen.getByLabelText("Local repository path"),{target:{value:"/test/scan"}});
-  fireEvent.click(screen.getByRole("button",{name:"Check for vulnerabilities"}));
+  fireEvent.click(screen.getByRole("button",{name:"Add folder"}));
+  fireEvent.click(await screen.findByRole("button",{name:"Scan"}));
   await screen.findByRole("heading",{name:"Security overview"});
   expect(screen.queryByText(/No matches in the checked packages|No remaining affected paths/)).toBeNull();
   expect(screen.getByRole("button",{name:/None, 1 known findings/})).toBeEnabled();
