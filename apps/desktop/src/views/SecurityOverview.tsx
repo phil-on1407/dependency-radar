@@ -64,16 +64,17 @@ export function SecurityOverview({envelope,onPick,onSeeAll,onDependencies}:Props
     if(!workspaces.size) for(const id of f.affectedOccurrenceIds)workspaces.add(occurrences.get(id)?.workspace??".");
     if(!workspaces.size)workspaces.add(".");
     return {f,level:severity(f),workspaces,fix:fixFor(payload,f),scope:[...new Set(paths.map(p=>p.effectiveScope==="dev"?"Dev / CI":p.effectiveScope))].join(", ")||"Unknown"};
-  }).sort((a,b)=>levels.indexOf(a.level)-levels.indexOf(b.level)||b.f.affectedPaths.length-a.f.affectedPaths.length);
+  }).sort((a,b)=>levels.indexOf(a.level)-levels.indexOf(b.level)|| (b.f.severity.state==="known"?b.f.severity.score??-1:-1)-(a.f.severity.state==="known"?a.f.severity.score??-1:-1)||b.f.affectedPaths.length-a.f.affectedPaths.length);
   const names=[...new Set([...payload.occurrences.filter(o=>!o.relativeLocator).map(o=>o.workspace),...details.flatMap(d=>[...d.workspaces])])];
   const visible=details.filter(d=>!filter || (d.level===filter.level && (!filter.workspace||d.workspaces.has(filter.workspace))));
-  const bands=levels.filter(level=>level!=="Unknown"||details.some(d=>d.level==="Unknown"));
+  const bands=levels.filter(level=>(level!=="Unknown"&&level!=="None")||details.some(d=>d.level==="Unknown"));
   const counts=bands.map(level=>details.filter(d=>d.level===level).length);
   let cursor=0;
-  const stops=counts.map((count,i)=>{
+  const stops=bands.map((band,i)=>{
+    const count=counts[i]??0;
     const start=cursor;
     cursor+=count/Math.max(1,open.length)*100;
-    return `var(--severity-${i}) ${start}% ${cursor}%`;
+    return `var(--severity-${levels.indexOf(band)}) ${start}% ${cursor}%`;
   });
   const unchecked=coverage.unresolvedCount+coverage.failedCount+coverage.notRequestedCount+coverage.excludedCount+coverage.unsupportedCount;
   const number=(n:number)=>checked?n:n? n+"+" : "—";
@@ -91,7 +92,7 @@ export function SecurityOverview({envelope,onPick,onSeeAll,onDependencies}:Props
         <div>
           <div className="v2-donut" style={{background:open.length ? `conic-gradient(${stops.join(",")})`:"var(--radar-border)"}}><strong>{number(open.length)}</strong></div>
           <div className="severity-key">{bands.map((level,i)=><button key={level} aria-pressed={filter?.level===level} disabled={!counts[i]} onClick={()=>setFilter(filter?.level===level?undefined:{level})}>
-            <i style={{background:`var(--severity-${i})`}}/>{level}<b>{number(counts[i]??0)}</b>
+            <i style={{background:`var(--severity-${levels.indexOf(level)})`}}/>{level}<b>{number(counts[i]??0)}</b>
           </button>)}</div>
         </div>
       </section>
@@ -101,10 +102,10 @@ export function SecurityOverview({envelope,onPick,onSeeAll,onDependencies}:Props
       <div className="v2-table-wrap"><table className="v2-table heatmap">
         <thead><tr><th>Workspace</th>{bands.map(l=><th key={l}>{l}</th>)}</tr></thead>
         <tbody>{names.map(name=><tr key={name}><td>{name==="."?payload.scan.projectName:name}</td>
-          {bands.map((level,i)=>{
+          {bands.map(level=>{
             const count=details.filter(d=>d.level===level&&d.workspaces.has(name)).length;
             return <td key={level}><button aria-label={`${name}, ${level}, ${count} known findings`} disabled={!count} aria-pressed={filter?.workspace===name && filter.level===level}
-              style={{background:count?`color-mix(in srgb,var(--severity-${i}) ${Math.min(54,24+count*6)}%,transparent)`:undefined}}
+              style={{background:count?`color-mix(in srgb,var(--severity-${levels.indexOf(level)}) ${Math.min(54,24+count*6)}%,transparent)`:undefined}}
               onClick={()=>setFilter(filter?.level===level && filter.workspace===name?undefined:{workspace:name,level})}>{number(count)}</button></td>;
           })}</tr>)}</tbody>
       </table></div>

@@ -5,6 +5,7 @@
   --severity-2:#b48810;
   --severity-3:#5272d9;
   --severity-4:#7b8fac;
+  --severity-5:var(--radar-success);
   --canvas-dot:#d8e0ed;
   --connector:#8394ae;
 }

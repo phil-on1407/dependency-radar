@@ -11,6 +11,7 @@ export interface FindingTableRow {
   workspace: string;
   impact: "affected" | "unverified" | "clean_verified" | "not_requested" | "unknown";
   severityLabel: string;
+  severityScore?: number | undefined;
   severityRank: number; // higher = more severe; -1 when unavailable
   pathCount: number;
   fixedVersion: string | null;
@@ -55,7 +56,7 @@ export function FindingsTable({
     const out = rows.filter((r) => {
       if (workspaceFilter !== "all" && r.workspace !== workspaceFilter) return false;
       if (envFilter !== "all" && r.scope !== envFilter && r.scope !== "Mixed") return false;
-      if (sevFilter !== "all" && r.severityLabel.toLowerCase() !== sevFilter) return false;
+      if (sevFilter !== "all" && (r.severityLabel === "Unavailable" ? "unknown" : r.severityLabel.toLowerCase()) !== sevFilter) return false;
       if (fixFilter === "fix_available" && !r.fixedVersion) return false;
       if (fixFilter === "no_fix" && r.fixedVersion) return false;
       if (kevOnly && !r.kevListed) return false;
@@ -146,7 +147,8 @@ export function FindingsTable({
           <option value="high">High</option>
           <option value="medium">Medium</option>
           <option value="low">Low</option>
-          <option value="unavailable">Unavailable</option>
+          <option value="none">None</option>
+          <option value="unknown">Unknown</option>
         </select>
         <select
           aria-label="Filter by fix status"
@@ -273,7 +275,7 @@ export function FindingsTable({
                       )}
                     </td>
                     <td style={{ padding: "9px 10px", whiteSpace: "nowrap" }}>
-                      <span>{row.severityLabel}</span>
+                      <span>{row.severityLabel}{row.severityScore !== undefined && ` · ${row.severityScore.toFixed(1)}`}</span>
                       {row.kevListed && (
                         <span style={{ marginLeft: "6px" }}>
                           <StatusBadge tone="critical">KEV</StatusBadge>

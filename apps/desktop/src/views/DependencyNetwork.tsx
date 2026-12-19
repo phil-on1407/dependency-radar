@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type Ref } from "react";
 import type { ProtocolEnvelope, ScanReport } from "@philon-radar/contracts";
 import { AlertTriangleIcon, CheckCircleIcon, PackageIcon, SearchInput, type DependencyTreeNode as Row } from "@philon-radar/ui";
-import { fixFor, levels, severity } from "./evidence.js";
+import { fixFor, levels, severity, severityDetail } from "./evidence.js";
 
 type Scan = ProtocolEnvelope<ScanReport>;
 type Props = {
@@ -175,7 +175,7 @@ export function NetworkInspector({scan,node,nodes,onUpgrade,onSettings,children}
     <h2>{node.canonicalName}{node.version!=="unresolved" && "@"+node.version}</h2>
     <div className="net-state"><strong data-state={status}>{status}</strong>{id && <b>{id}</b>}</div>
     <dl>
-      {finding && <><dt>Severity</dt><dd>{severity(finding)}</dd></>}
+      {finding && <><dt>Severity</dt><dd>{severityDetail(finding)}</dd></>}
       {node.alias && <><dt>Alias</dt><dd>{node.alias}</dd></>}
       <dt>Parent</dt><dd>{parent?.canonicalName??"No recorded parent"}</dd>
       <dt>Scope</dt><dd>{node.scope}</dd>

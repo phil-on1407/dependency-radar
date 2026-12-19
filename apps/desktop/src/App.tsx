@@ -36,6 +36,7 @@ import {
   type ScanModeKey,
 } from "./bridge.js";
 import { ProjectsHome } from "./views/ProjectsHome.js";
+import { severity, severityDetail } from "./views/evidence.js";
 import { OverviewView } from "./views/OverviewView.js";
 import { UpgradePlanView } from "./views/UpgradePlanView.js";
 import {
@@ -216,14 +217,9 @@ export function App({ bridge = tauriBridge }: AppProps) {
     const advById = new Map(scanEnvelope.payload.advisories.map((a) => [a.id, a]));
     return scanEnvelope.payload.findings.map((f) => {
       const adv = advById.get(f.advisoryId);
-      const sevLabel =
-        f.severity.state === "known"
-          ? (f.severity.label ?? `${f.severity.scheme} ${f.severity.score ?? ""}`.trim())
-          : "Unavailable";
-      const sevRank =
-        f.severity.state === "known"
-          ? (f.severity.score ?? (sevLabel.toLowerCase() === "critical" ? 9 : sevLabel.toLowerCase() === "high" ? 7 : 5))
-          : -1;
+      const sevLabel = severity(f);
+      const score = f.severity.state === "known" ? f.severity.score : undefined;
+      const sevRank = score ?? { Critical:9, High:7, Medium:4, Low:0.1, None:0, Unknown:-1 }[sevLabel];
       const parents = Array.from(
         new Set([...f.affectedPaths, ...f.unknownPaths].map((p) => p.directParent)),
       );
@@ -254,6 +250,7 @@ export function App({ bridge = tauriBridge }: AppProps) {
         workspace: ".",
         impact: f.evidenceState,
         severityLabel: sevLabel,
+        severityScore: score,
         severityRank: sevRank,
         pathCount: f.affectedPaths.length + f.unknownPaths.length,
         fixedVersion,
@@ -282,7 +279,7 @@ export function App({ bridge = tauriBridge }: AppProps) {
       primaryId: row.advisoryId,
       isNonCve: !hasCve,
       status: row.impact,
-      severityLabel: row.severityLabel,
+      severityLabel: f ? severityDetail(f) : row.severityLabel,
       selectedPath: firstPath ? firstPath.steps.join(" → ") : row.packageName,
       installedVersionLabel:
         f?.localInstallationState === "drift_detected"

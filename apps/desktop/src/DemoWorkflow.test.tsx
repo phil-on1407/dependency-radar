@@ -442,3 +442,22 @@ it("filters the workspace heatmap by an unknown score and opens both evidence pa
   fireEvent.keyDown(window,{key:"k",metaKey:true});
   expect(screen.getByLabelText("Search dependencies")).toHaveFocus();
 });
+
+it("uses the same CVSS band in overview, the findings filter and the inspector", async () => {
+  const scan = testScan("B");
+  const scored = { ...scan, payload: { ...scan.payload, findings: scan.payload.findings.map(f => ({
+    ...f, severity: { state:"known" as const, scheme:"CVSS_V3", score:7.5, label:"CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:H" },
+  })) }};
+  render(<App bridge={{
+    getAppInfo:async()=>({brand:DEFAULT_BRAND,version:"0.1.0",protocolMajor:1,protocolSchemaVersion:"1.0.0",localOnlyDefault:true}),
+    openProject:async()=>scored,
+  }}/>);
+  fireEvent.click(screen.getByRole("button",{name:"Open project"}));
+  fireEvent.change(screen.getByLabelText("Local repository path"),{target:{value:"/test/scan"}});
+  fireEvent.click(screen.getByRole("button",{name:"Scan locally"}));
+  expect(await screen.findByRole("button",{name:/High, 1 known findings/})).toBeEnabled();
+  fireEvent.click(screen.getByRole("button",{name:"Findings"}));
+  fireEvent.change(screen.getByLabelText("Filter by severity"),{target:{value:"high"}});
+  expect(screen.getByRole("table")).toHaveTextContent("lodash@4.17.20");
+  expect(screen.getByRole("complementary")).toHaveTextContent("High · CVSS 3.1 · 7.5");
+});
