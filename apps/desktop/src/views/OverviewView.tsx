@@ -42,14 +42,16 @@ export function OverviewView({
   setGapFilter,
 }: OverviewViewProps) {
   const { coverage, payload } = envelope;
+  const affected = payload.findings.some(f=>f.evidenceState==="affected");
   const affectedRouteCount = payload.counts.affectedRoutes;
   const gaps = useRef<HTMLElement>(null);
   const {pending, total, unresolved} = lookupCounts(coverage);
   const gapItems = gapFilter === "all" ? [] : coverage.entries.filter(e =>
     gapFilter === "excluded" ? e.status === "excluded" : ["unresolved","failed","stale","unsupported"].includes(e.status));
   const gapIssues = gapFilter === "unresolved" ? envelope.issues.filter(i=>i.level==="error") : [];
+  const unresolvedTotal = coverage.unresolvedCount + coverage.failedCount + coverage.staleCount + coverage.unsupportedCount;
   const openGaps = () => {
-    setGapFilter(coverage.unresolvedCount + coverage.failedCount > 0 ? "unresolved" : "excluded");
+    setGapFilter(unresolvedTotal > 0 ? "unresolved" : "excluded");
     gaps.current?.scrollIntoView?.({block:"nearest"});
   };
   const zeroChecked = coverage.checkedCount === 0;
@@ -95,7 +97,7 @@ export function OverviewView({
         <InventoryOverview report={payload} onInspect={onInspectPackage} onView={onViewDependencies}/>
       ) : <SecurityOverview key={envelope.scanId} envelope={envelope} onPick={onPick} onSeeAll={onSeeAll} onDependencies={onViewDependencies} onGaps={openGaps} />}
       {/* Never present zero findings with 0% coverage as a clean scan. */}
-      {zeroChecked && affectedRouteCount === 0 ? (
+      {zeroChecked && !affected ? (
         <Callout
           tone="warning"
           icon={<AlertTriangleIcon size={16} />}
@@ -127,11 +129,11 @@ export function OverviewView({
             )
           }
         />
-      ) : affectedRouteCount > 0 ? (
+      ) : affected || affectedRouteCount > 0 ? (
         <Callout
           tone="critical"
-          title={`${affectedRouteCount} affected path(s) require review`}
-          description="Inspect the remaining parent path in Findings or Dependencies."
+          title={affectedRouteCount ? `${affectedRouteCount} affected path(s) require review` : "Affected packages found without route details"}
+          description={affectedRouteCount ? "Inspect the remaining parent path in Findings or Dependencies." : "Review the affected versions in Findings."}
           action={
             <Button variant="primary" onClick={onReviewFindings}>
               Review findings
@@ -179,7 +181,7 @@ export function OverviewView({
         </div>
         <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
           <Button variant="secondary" aria-expanded={gapFilter==="unresolved"} onClick={()=>setGapFilter(gapFilter==="unresolved"?"all":"unresolved")}>
-            Unresolved ({coverage.unresolvedCount + coverage.failedCount})
+            Unresolved ({unresolvedTotal})
           </Button>
           <Button variant="secondary" aria-expanded={gapFilter==="excluded"} onClick={()=>setGapFilter(gapFilter==="excluded"?"all":"excluded")}>
             Excluded ({coverage.excludedCount})

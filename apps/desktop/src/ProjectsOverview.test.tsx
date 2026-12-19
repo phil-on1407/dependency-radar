@@ -307,4 +307,5 @@ it("checks installed metadata only on explicit opt-in and keeps it for the same 
   fireEvent.click(await screen.findByRole("button",{name:"Rescan"}));
   expect(openProject.mock.calls[0]?.[2]).toBe(true);
   expect(refreshProject.mock.calls[0]?.[3]).toBe(true);
+  await screen.findByRole("heading",{name:"Security overview"});
 });

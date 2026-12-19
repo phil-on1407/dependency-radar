@@ -585,7 +585,9 @@ export function App({ bridge = tauriBridge }: AppProps) {
       </span>
       <span>
         {affectedRouteCount === 0
-          ? "No remaining affected paths in this lockfile"
+          ? scanEnvelope.payload.findings.some(f=>f.evidenceState==="affected")
+            ? "Affected packages · route details unavailable"
+            : "No remaining affected paths in this lockfile"
           : `${affectedRouteCount} affected path(s) in scope`}
       </span>
     </>

@@ -73,7 +73,7 @@ export function SecurityOverview({envelope,onPick,onSeeAll,onDependencies,onGaps
   }).sort((a,b)=>levels.indexOf(a.level)-levels.indexOf(b.level)|| (b.f.severity.state==="known"?b.f.severity.score??-1:-1)-(a.f.severity.state==="known"?a.f.severity.score??-1:-1)||b.f.affectedPaths.length-a.f.affectedPaths.length);
   const names=[...new Set([...payload.occurrences.filter(o=>!o.relativeLocator).map(o=>o.workspace),...details.flatMap(d=>[...d.workspaces])])];
   const visible=details.filter(d=>!filter || (d.level===filter.level && (!filter.workspace||d.workspaces.has(filter.workspace))));
-  const bands=levels.filter(level=>(level!=="Unknown"&&level!=="None")||details.some(d=>d.level==="Unknown"));
+  const bands=levels.filter(level=>(level!=="Unknown"&&level!=="None")||details.some(d=>d.level===level));
   const counts=bands.map(level=>details.filter(d=>d.level===level).length);
   let cursor=0;
   const stops=bands.map((band,i)=>{
@@ -82,7 +82,7 @@ export function SecurityOverview({envelope,onPick,onSeeAll,onDependencies,onGaps
     cursor+=count/Math.max(1,open.length)*100;
     return `var(--severity-${levels.indexOf(band)}) ${start}% ${cursor}%`;
   });
-  const unchecked=coverage.unresolvedCount+coverage.failedCount+coverage.notRequestedCount+coverage.excludedCount+coverage.unsupportedCount;
+  const unchecked=coverage.unresolvedCount+coverage.failedCount+coverage.notRequestedCount+coverage.excludedCount+coverage.unsupportedCount+coverage.staleCount;
   const number=(n:number)=>checked?n:n? n+"+" : "—";
   return <>
     <div className="v2-panel metrics">
