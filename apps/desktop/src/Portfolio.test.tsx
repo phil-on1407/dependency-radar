@@ -1,7 +1,14 @@
+import { App } from "./App.js";
+import { DEFAULT_BRAND } from "@philon-radar/contracts";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { expect, it, vi } from "vitest";
 import { invoke } from "@tauri-apps/api/core";
-import { Portfolio } from "./views/Portfolio.js";
+import { Portfolio, useProjectTree } from "./views/Portfolio.js";
+
+function ProjectList({onOpen=vi.fn()}:{onOpen?:(key:string)=>void}){
+  const branch=useProjectTree();
+  return <Portfolio branch={branch} kev={undefined} setKev={vi.fn()} onOpen={onOpen} onProjects={vi.fn()}/>;
+}
 
 vi.mock("@tauri-apps/api/core",()=>({invoke:vi.fn()}));
 it("counts shared advisories once and scopes search and refresh to eligible projects",async()=>{
@@ -12,7 +19,7 @@ it("counts shared advisories once and scopes search and refresh to eligible proj
   }));
   vi.mocked(invoke).mockResolvedValue(rows);
   const open=vi.fn();
-  render(<Portfolio kev={undefined} setKev={vi.fn()} onOpen={open} onProjects={vi.fn()}/>);
+  render(<ProjectList onOpen={open}/>);
   expect(await screen.findByText(/1 distinct advisory · 3 affected projects/)).toBeTruthy();
   fireEvent.click(screen.getByText("Refresh eligible (2)"));
   await waitFor(()=>expect(vi.mocked(invoke).mock.calls.filter(([n])=>n==="refresh_project")).toHaveLength(2));
@@ -28,7 +35,7 @@ it("cancels a pending job and never starts its queued sibling", async()=>{
   let release!:()=>void;
   const wait=new Promise<void>(resolve=>{release=resolve;});
   vi.mocked(invoke).mockResolvedValueOnce(rows).mockReturnValueOnce(wait);
-  render(<Portfolio kev={undefined} setKev={vi.fn()} onOpen={vi.fn()} onProjects={vi.fn()}/>);
+  render(<ProjectList/>);
   fireEvent.click(await screen.findByText("Refresh eligible (2)"));
   fireEvent.click(await screen.findByText("Cancel refresh (2)"));
   release();
@@ -41,7 +48,7 @@ it("groups folders and GitHub projects with real nested dependency paths",async(
     key:name,name,github:!!i,files:["web/package-lock.json","web/package.json","Cargo.lock"],
     mode:"local_only",packages:[],alerts:[],unchecked:1,ended:"2026-12-18T00:00:00Z",
   })));
-  render(<Portfolio kev={undefined} setKev={vi.fn()} onOpen={vi.fn()} onProjects={vi.fn()}/>);
+  render(<ProjectList/>);
   expect(await screen.findByText("Local folders")).toBeTruthy();
   expect(screen.getByText("GitHub repositories")).toBeTruthy();
   fireEvent.click(screen.getByRole("button",{name:"Expand local"}));
@@ -49,4 +56,30 @@ it("groups folders and GitHub projects with real nested dependency paths",async(
   expect(screen.getByText("package-lock.json")).toBeTruthy();
   fireEvent.change(screen.getByRole("searchbox"),{target:{value:"github"}});
   expect(screen.queryByText("local")).toBeNull();
+});
+
+it("restores projects, source groups and nested folders after leaving Project",async()=>{
+  const rows=["local","remote"].map((key,i)=>({
+    key,name:key,github:!!i,files:["web/ui/src/package.json"],mode:"local_only",
+    packages:[],alerts:[],unchecked:1,ended:"2026-12-18T00:00:00Z",
+  }));
+  vi.mocked(invoke).mockReset().mockImplementation(async cmd=>cmd==="portfolio"?rows:[]);
+  render(<App bridge={{getAppInfo:async()=>({brand:DEFAULT_BRAND,version:"0.1.0",protocolMajor:1,
+    protocolSchemaVersion:"1.0.0",localOnlyDefault:true})}}/>);
+  const go=(name:string)=>fireEvent.click(screen.getByRole("button",{name}));
+  go("Project");
+  fireEvent.click(await screen.findByRole("button",{name:"Expand local"}));
+  fireEvent.click(screen.getByText("src"));
+  fireEvent.click(screen.getByText("GitHub repositories"));
+  expect(screen.getByText("src").closest("details")).toHaveAttribute("open");
+  expect(screen.getByText("GitHub repositories").closest("details")).not.toHaveAttribute("open");
+  go("Overview");
+  go("Project");
+  expect(await screen.findByText("local")).toBeTruthy();
+  expect(screen.getByRole("button",{name:"Collapse local"})).toHaveAttribute("aria-expanded","true");
+  expect(screen.getByText("src").closest("details")).toHaveAttribute("open");
+  expect(screen.getByText("GitHub repositories").closest("details")).not.toHaveAttribute("open");
+  go("Collapse local");
+  go("Expand local");
+  expect(screen.getByText("src").closest("details")).toHaveAttribute("open");
 });

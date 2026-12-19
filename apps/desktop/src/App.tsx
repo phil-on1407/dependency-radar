@@ -42,7 +42,7 @@ import { UpgradePlanView } from "./views/UpgradePlanView.js";
 import { FindingAssistant } from "./views/AiAssistantPanel.js";
 import { SavedReview } from "./views/ReviewDecisionPanel.js";
 import { HistoryCompare } from "./views/HistoryCompare.js";
-import { Portfolio, type EpssCatalog, type KevCatalog } from "./views/Portfolio.js";
+import { Portfolio, useProjectTree, type EpssCatalog, type KevCatalog } from "./views/Portfolio.js";
 import { DependencyNetwork, NetworkInspector } from "./views/DependencyNetwork.js";
 import { Usage } from "./views/Usage.js";
 import { ReportsView } from "./views/ReportsView.js";
@@ -91,6 +91,7 @@ export function App({ bridge = tauriBridge }: AppProps) {
   useEffect(()=>{localStorage.setItem("radar.theme",theme);},[theme]);
   const [progress,setProgress] = useState<ProgressEvent | null>(null);
   const [savedView,setSavedView] = useState(false);
+  const projectBranch=useProjectTree();
   const [recentProjects, setRecentProjects] = useState<ProjectListItem[]>([]);
   const [activeProjectKey, setActiveProjectKey] = useState<string | null>(null);
   const [activeProjectName, setActiveProjectName] = useState<string | null>(null);
@@ -614,7 +615,7 @@ export function App({ bridge = tauriBridge }: AppProps) {
     if (scanning && (activeNav === "overview" || activeNav === "portfolio")) return null;
 
     if (activeNav === "portfolio") {
-      return <Portfolio onLocal={(path,mode,installed)=>void runScan({path,mode,installed})}
+      return <Portfolio branch={projectBranch} onLocal={(path,mode,installed)=>void runScan({path,mode,installed})}
         onGithub={url=>void runScan({url})} epss={epss} setEpss={setEpss} kev={kev} setKev={setKev} onOpen={key => void handleSelectRealProject(key)} onProjects={()=>{
         ++requestGenRef.current;
         setCheckInstalled(false);

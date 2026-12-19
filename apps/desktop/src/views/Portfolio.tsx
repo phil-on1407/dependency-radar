@@ -9,7 +9,27 @@ type Project = { files?:string[]; github?:boolean; key:string; name:string; stat
 
 export type EpssCatalog = {date:string;scores:Record<string,number>;stale:boolean};
 export type KevCatalog = {date:string; ids:string[]; stale:boolean};
-export function Portfolio({onGithub,onLocal,onOpen, onProjects, kev, setKev,epss,setEpss}: {
+// Keep only expansion choices in the app session. Each visit reloads the actual rows.
+export function useProjectTree(){
+  const [changed,setChanged]=useState<Set<string>>(()=>new Set());
+  function branch(id:string,defaultOpen=false){
+    const open=changed.has(id)!==defaultOpen;
+    function toggle(){
+      setChanged(current=>{
+        const next=new Set(current);
+        if(next.has(id))next.delete(id);else next.add(id);
+        return next;
+      });
+    }
+    return {open,toggle};
+  }
+  return branch;
+}
+
+type TreeBranch=ReturnType<typeof useProjectTree>;
+
+export function Portfolio({branch,onGithub,onLocal,onOpen, onProjects, kev, setKev,epss,setEpss}: {
+  branch:TreeBranch;
   onGithub?:(url:string)=>void;onLocal?:(path:string,mode:ScanModeKey,installed:boolean)=>void;
   epss?:EpssCatalog|undefined; setEpss?:(value:EpssCatalog|undefined)=>void;
   kev:KevCatalog|undefined; setKev:(value:KevCatalog|undefined)=>void;
@@ -18,7 +38,6 @@ export function Portfolio({onGithub,onLocal,onOpen, onProjects, kev, setKev,epss
   const [adding,setAdding]=useState(false);
   const [mode,setMode]=useState<ScanModeKey>("local_only");
   const [installed,setInstalled]=useState(false);
-  const [expanded,setExpanded]=useState<Set<string>>(new Set());
   const [query, setQuery] = useState("");
   const [notice, setNotice] = useState("Loading saved projects…");
   const [pending, setPending] = useState<string[]>([]);
@@ -106,20 +125,17 @@ export function Portfolio({onGithub,onLocal,onOpen, onProjects, kev, setKev,epss
     {[false,true].map(remote=>{
       const group=visible.filter(r=>!!r.github===remote);
       if(!group.length)return null;
-      return <details key={String(remote)} className="source-group" open>
-        <summary><span>{remote?"GitHub repositories":"Local folders"}</span> <small>{group.length}</small></summary>
+      const source=branch("source:"+remote,true);
+      return <details key={String(remote)} className="source-group" open={source.open}>
+        <summary onClick={e=>{e.preventDefault();source.toggle();}}><span>{remote?"GitHub repositories":"Local folders"}</span> <small>{group.length}</small></summary>
         <ul className="project-tree">
         {group.map(r=>{
-          const open=expanded.has(r.key);
+          const {open,toggle}=branch(r.key);
           const files=r.files??[];
           return <li key={r.key}>
       <div className="portfolio-row">
         <button type="button" className="project-branch" aria-expanded={open} aria-label={(open?"Collapse ":"Expand ")+r.name}
-          onClick={()=>setExpanded(current=>{
-            const next=new Set(current);
-            if(open)next.delete(r.key);else next.add(r.key);
-            return next;
-          })}>
+          onClick={toggle}>
           {open?<ChevronDownIcon size={16}/>:<ChevronRightIcon size={16}/>}
           <Folder/>
           <span><strong>{r.name}</strong><small>{files.length} files · {new Date(r.ended).toLocaleDateString()}</small></span>
@@ -131,7 +147,7 @@ export function Portfolio({onGithub,onLocal,onOpen, onProjects, kev, setKev,epss
       {failures[r.key] && <p role="alert">{failures[r.key]}</p>}
       {open && <div className="project-contents">
         {remote && <small>https://github.com/{r.name} · Default branch</small>}
-        {files.length ? <FileBranches paths={files}/> : <small>No input files recorded.</small>}
+        {files.length ? <FileBranches paths={files} prefix={r.key} branch={branch}/> : <small>No input files recorded.</small>}
       {r.alerts.length>0 && <details><summary>Versions and parent chains</summary>
         {r.alerts.map((a,i)=><div key={i}><strong>{a.id} · {a.package} {a.versions.join(", ")}</strong>
           {a.paths.length ? a.paths.map((path,j)=><div key={j}>{path}</div>) : <div>Path unknown</div>}</div>)}
@@ -164,7 +180,7 @@ function Folder(){
   </svg>;
 }
 
-function FileBranches({paths,depth=0}:{paths:string[];depth?:number}){
+function FileBranches({paths,prefix,branch,depth=0}:{paths:string[];prefix:string;branch:TreeBranch;depth?:number}){
   const folders=new Map<string,string[]>();
   const files:string[]=[];
   for(const path of paths){
@@ -175,10 +191,14 @@ function FileBranches({paths,depth=0}:{paths:string[];depth?:number}){
     folders.get(name)?.push(path.slice(split+1));
   }
   return <ul className="file-branches">
-    {[...folders].map(([name,children])=><li key={name}><details open={depth<2}>
-      <summary><Folder/> <span>{name}</span></summary>
-      <FileBranches paths={children} depth={depth+1}/>
-    </details></li>)}
+    {[...folders].map(([name,children])=>{
+      const path=prefix+"/"+name;
+      const {open,toggle}=branch(path,depth<2);
+      return <li key={name}><details open={open}>
+        <summary onClick={e=>{e.preventDefault();toggle();}}><Folder/> <span>{name}</span></summary>
+        <FileBranches paths={children} prefix={path} branch={branch} depth={depth+1}/>
+      </details></li>;
+    })}
     {files.map(file=><li key={file}><span className="radar-mono">{file}</span></li>)}
   </ul>;
 }
