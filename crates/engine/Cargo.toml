@@ -12,6 +12,7 @@ philon-radar-core.workspace = true
 philon-radar-parsers.workspace = true
 philon-radar-local.workspace = true
 philon-radar-storage.workspace = true
+philon-radar-advisory.workspace = true
 chrono.workspace = true
 sha2.workspace = true
 hex.workspace = true

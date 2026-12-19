@@ -1,5 +1,6 @@
 pub mod discovery;
 pub mod drift;
+pub mod watcher;
 
 pub use discovery::{
     discover_repository, read_bounded_file, CancellationFlag, DiscoveredEntryStatus,
@@ -7,3 +8,4 @@ pub use discovery::{
     RecognizedFormat,
 };
 pub use drift::{observe_installed_npm, DriftSummary};
+pub use watcher::{FileFingerprint, LockfileWatcher, WatchEventBatch};

@@ -12,7 +12,7 @@ use philon_radar_core::{
 };
 use philon_radar_engine::{
     compare_persisted_snapshots, run_demo_compare, run_demo_scan, run_repository_scan,
-    RepositoryScanOptions,
+    MonitorSettings, RepositoryScanOptions,
 };
 use philon_radar_local::{discover_repository, CancellationFlag, DiscoveryLimits, DiscoveryPreview};
 use philon_radar_storage::{Storage, StoredProjectPreferences, StoredScanSummary};
@@ -601,14 +601,42 @@ mod commands {
         )
         .map_err(|e| e.to_string())
     }
+
+    #[tauri::command]
+    pub fn get_monitor_settings(
+        state: tauri::State<'_, DesktopState>,
+        project_key: String,
+    ) -> Result<MonitorSettings, String> {
+        let store = state.open_storage()?;
+        let key = format!("monitor:{project_key}");
+        match store.get_setting(&key).map_err(|e| e.to_string())? {
+            Some(raw) => serde_json::from_str(&raw).map_err(|e| e.to_string()),
+            None => Ok(MonitorSettings {
+                project_key,
+                ..MonitorSettings::default()
+            }),
+        }
+    }
+
+    #[tauri::command]
+    pub fn update_monitor_settings(
+        state: tauri::State<'_, DesktopState>,
+        settings: MonitorSettings,
+    ) -> Result<(), String> {
+        let mut store = state.open_storage()?;
+        let key = format!("monitor:{}", settings.project_key);
+        let json = serde_json::to_string(&settings).map_err(|e| e.to_string())?;
+        store.set_setting(&key, &json).map_err(|e| e.to_string())
+    }
 }
 
 pub use commands::{
     build_upgrade_plan, cancel_scan, compare_snapshots, demo_compare, demo_scan, discover_project,
-    get_app_info, get_project_filters, list_decision_audit, list_projects, list_review_decisions,
-    load_project_snapshot, open_project, preview_outbound_consent, preview_report_export,
-    relocate_project, remove_project, renew_review_decision, revoke_review_decision,
-    save_project_filters, save_review_decision, scan_project, write_report_export,
+    get_app_info, get_monitor_settings, get_project_filters, list_decision_audit, list_projects,
+    list_review_decisions, load_project_snapshot, open_project, preview_outbound_consent,
+    preview_report_export, relocate_project, remove_project, renew_review_decision,
+    revoke_review_decision, save_project_filters, save_review_decision, scan_project,
+    update_monitor_settings, write_report_export,
 };
 
 /// Builds and runs the Tauri 2 desktop application.
@@ -639,7 +667,9 @@ pub fn run() {
             commands::list_review_decisions,
             commands::list_decision_audit,
             commands::preview_report_export,
-            commands::write_report_export
+            commands::write_report_export,
+            commands::get_monitor_settings,
+            commands::update_monitor_settings
         ])
         .run(tauri::generate_context!())
         .expect("error while running Dependency Radar desktop application");

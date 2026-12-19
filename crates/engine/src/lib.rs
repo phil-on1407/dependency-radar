@@ -1,9 +1,14 @@
 pub mod dataset;
+pub mod monitor;
 pub mod scan;
 
 pub use dataset::{
     explain_package_paths, load_external_consent_file, ExplainReport, ExplainedOccurrence,
     OfflineDatasetLookup,
+};
+pub use monitor::{
+    MonitorCheckOutcome, MonitorNotification, MonitorScheduler, MonitorSettings,
+    DAILY_REFRESH_INTERVAL_SECS,
 };
 pub use scan::{compare_persisted_snapshots, project_key_for_root, run_repository_scan, RepositoryScanOptions};
 

@@ -1,0 +1,24 @@
+{
+  "id": "26",
+  "status": "done",
+  "summary": "Implemented opt-in lockfile watching and clock-scheduled advisory refresh: added crates/local/src/watcher.rs (LockfileWatcher with read-only SHA-256 fingerprint/atomic-replacement detection, save-storm debouncing, cancellation, and clean stop), re-wired philon-radar-advisory into crates/engine (eliminating the unused workspace dependency warning), added crates/engine/src/monitor.rs (MonitorScheduler using injected Clock for daily refresh, overnight sleep/wake checks, local-only zero egress, revocation halts, unseen-identity pauses, notification dedup, per-project mute, privacy-preserving summary, and in-app fallback), and added Tauri get_monitor_settings/update_monitor_settings commands.",
+  "changed": [
+    "crates/local/Cargo.toml",
+    "crates/local/src/watcher.rs",
+    "crates/local/src/lib.rs",
+    "crates/engine/Cargo.toml",
+    "crates/engine/src/monitor.rs",
+    "crates/engine/src/lib.rs",
+    "apps/desktop/src-tauri/src/lib.rs",
+    "Cargo.lock"
+  ],
+  "checks": [
+    "cargo test --workspace --offline: PASS with zero warnings across all 8 Rust crates, including watcher debounce/atomic-replace/stop test and MonitorScheduler local-only/revocation/sleep-wake/unseen-pause/in-app-fallback test."
+  ],
+  "gaps": [
+    "Native OS notification toast delivery (macOS UserNotifications / Windows Toast / Linux libnotify) requires desktop runtime verification; in_app_fallback is covered by unit tests.",
+    "cargo-clippy is not installed on this macOS host."
+  ],
+  "next": "Begin Step 27 (prompts/27-credits.md): Finish Settings, Privacy controls, centralized creator metadata (Phil On, https://philon.net, https://ko-fi.com/philon1988), validated external URL opener, About & Credits view, and README.md.",
+  "blocker": ""
+}

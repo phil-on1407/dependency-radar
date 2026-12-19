@@ -2418,6 +2418,7 @@ version = "0.1.0"
 dependencies = [
  "chrono",
  "hex",
+ "philon-radar-advisory",
  "philon-radar-core",
  "philon-radar-local",
  "philon-radar-parsers",
@@ -2432,9 +2433,11 @@ dependencies = [
 name = "philon-radar-local"
 version = "0.1.0"
 dependencies = [
+ "hex",
  "philon-radar-core",
  "serde",
  "serde_json",
+ "sha2 0.10.9",
  "thiserror 2.0.21",
 ]
 
