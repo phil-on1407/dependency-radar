@@ -1,11 +1,17 @@
 //! Optional, user-initiated, user-key AI boundary for Dependency Radar.
 //! All deterministic scanning, evidence matching, and comparison run without this crate.
 
+pub mod actions;
 pub mod providers;
 pub mod redaction;
 pub mod registry;
 pub mod secrets;
 pub mod types;
+
+pub use actions::{
+    dispatch_completion, execute_grounded_action, preview_action, validate_grounded_response,
+    AiActionKind, GroundedAiResponse,
+};
 
 pub use providers::{
     anthropic::AnthropicMessagesAdapter, compatible::ChatCompletionsAdapter,

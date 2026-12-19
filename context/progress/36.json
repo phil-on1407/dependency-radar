@@ -1,0 +1,24 @@
+{
+  "id": "36",
+  "status": "done",
+  "summary": "Completed Step 36 seven grounded AI actions and desktop panel: implemented crates/ai/src/actions.rs covering ExplainRisk, AssessProjectImpact, SuggestUpgrade, ReviewBreakingChanges, CreateRegressionChecklist, DraftCodingPrompt, and DraftIssue with strict grounding validation (rejecting invented CVEs/GHSAs, fabricated fix versions, out-of-set/non-HTTPS sources, hostile prompt-injection text, and automatically disclosing missing usage/release-note evidence); wired read-only preview_ai_action and run_ai_action Tauri commands in apps/desktop/src-tauri/src/lib.rs; created AiAssistantPanel.tsx with preview-before-send, cancel, retry, copy draft, stale-evidence warning, and clear controls plus AiAssistant.test.tsx.",
+  "changed": [
+    "crates/ai/src/lib.rs",
+    "crates/ai/src/actions.rs",
+    "crates/ai/tests/grounded_actions.rs",
+    "apps/desktop/src-tauri/src/lib.rs",
+    "apps/desktop/src/views/AiAssistantPanel.tsx",
+    "apps/desktop/src/AiAssistant.test.tsx",
+    "context/progress/36.json"
+  ],
+  "checks": [
+    "cargo test -p philon-radar-ai -p philon-radar-desktop --offline -> PASS (ZERO warnings; boundary 2/2, native 2/2, compatible 2/2, gemini_local 2/2, grounded_actions 1/1, desktop unit 4/4, demo_parity 1/1)",
+    "NPM_CONFIG_USERCONFIG=/dev/null pnpm typecheck && pnpm lint:js && pnpm test:js && pnpm build:web -> PASS (contracts 4/4, desktop 21/21 across 13 files, build:web 482ms)"
+  ],
+  "gaps": [
+    "AiAssistantPanel is tested in isolation (AiAssistant.test.tsx); live RiskInspector drawer mounting and Settings/AI screenshot capture will be included in Milestone 10 parity review.",
+    "Real paid AI provider probes remain unverified in CI."
+  ],
+  "next": "Begin Milestone 07 / Step 37 (prompts/37-editor-bridge.md): Build VS Code and Cursor TypeScript extension transport with bundled CLI resolution and no PATH lookup.",
+  "blocker": ""
+}
