@@ -1,3 +1,4 @@
+import { invoke } from "@tauri-apps/api/core";
 import { useState } from "react";
 import { AlertTriangleIcon, PackageIcon, Button, Callout, StatusBadge } from "@philon-radar/ui";
 import type { ProjectListItem, ScanModeKey } from "../bridge.js";
@@ -10,6 +11,7 @@ export interface ProjectsHomeProps {
   scanning: boolean;
   error: string | null;
   onScanModeChange: (mode: ScanModeKey) => void;
+  onGithub:(url:string)=>void;
   onOpenProject: (rootPath: string) => void;
   onRescan: (project:ProjectListItem) => void;
   onSelectProject: (projectKey: string) => void;
@@ -25,25 +27,14 @@ export function ProjectsHome({
   scanning,
   error,
   onScanModeChange,
-  onOpenProject,
+  onOpenProject,onGithub,
   onRescan,
   onSelectProject,
   onRelocateProject,
   onRemoveProject,
 }: ProjectsHomeProps) {
-  const [openDialogOpen, setOpenDialogOpen] = useState(false);
-  const [folderPath, setFolderPath] = useState("");
   const [relocatingKey, setRelocatingKey] = useState<string | null>(null);
   const [relocatePath, setRelocatePath] = useState("");
-
-  const submitOpen = (event: React.FormEvent) => {
-    event.preventDefault();
-    const trimmed = folderPath.trim();
-    if (!trimmed) return;
-    onOpenProject(trimmed);
-    setOpenDialogOpen(false);
-    setFolderPath("");
-  };
 
   const submitRelocate = (event: React.FormEvent, projectKey: string) => {
     event.preventDefault();
@@ -76,79 +67,7 @@ export function ProjectsHome({
         <Callout tone="critical" title="Could not complete project action" description={error} />
       )}
 
-      <section
-        aria-label="Open project"
-        style={{
-          padding: "20px",
-          border: "1px solid var(--radar-border)",
-          borderRadius: "var(--radar-radius-panel)",
-          background: "var(--radar-surface-subtle)",
-          display: "flex",
-          flexDirection: "column",
-          gap: "14px",
-        }}
-      >
-        <div style={{ display: "flex", alignItems: "flex-end", gap: "12px", flexWrap: "wrap" }}>
-          <div className="demo-picker-group" style={{ minWidth: "210px" }}>
-            <label htmlFor="welcome-scan-mode" className="demo-picker-label">
-              Scan mode
-            </label>
-            <select
-              disabled={scanning}
-              id="welcome-scan-mode"
-              className="radar-select"
-              value={scanMode}
-              onChange={(e) => onScanModeChange(e.target.value as ScanModeKey)}
-            >
-              <option value="local_only">Local only (zero outbound requests)</option>
-              <option value="offline_index">Offline OSV index</option>
-              <option value="authorized_online">Authorized online (reviewed public tuples)</option>
-            </select>
-          </div>
-          <Button variant="primary" disabled={scanning} onClick={() => setOpenDialogOpen((v) => !v)}>
-            Open project
-          </Button>
-        </div>
-
-        <label>
-          <input type="checkbox" checked={checkInstalled} disabled={scanning}
-            onChange={e=>onCheckInstalledChange(e.target.checked)}/>
-          {" "}Check installed npm versions locally (package.json metadata only)
-        </label>
-        <small>{scanMode==="authorized_online"
-          ? "The first scan reads local files. Review public package versions to enable OSV lookup. No AI key is needed."
-          : scanMode==="offline_index" ? "Import an OSV index in Settings first." : "Local inventory only. No advisory requests or AI calls."}</small>
-        {openDialogOpen && (
-          <form onSubmit={submitOpen} style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
-            <label htmlFor="open-project-path" className="sr-only">
-              Local repository path
-            </label>
-            <input
-              id="open-project-path"
-              type="text"
-              className="radar-input"
-              placeholder="/path/to/local/repository"
-              value={folderPath}
-              onChange={(e) => setFolderPath(e.target.value)}
-              style={{ flex: "1 1 280px" }}
-              autoFocus
-            />
-            <Button type="submit" variant="primary" disabled={scanning || !folderPath.trim()}>
-              {scanMode==="local_only" ? "Scan locally" : "Start scan"}
-            </Button>
-            <Button
-              type="button"
-              variant="ghost"
-              onClick={() => {
-                setOpenDialogOpen(false);
-                setFolderPath("");
-              }}
-            >
-              Cancel
-            </Button>
-          </form>
-        )}
-      </section>
+      <ProjectSource {...{checkInstalled,onCheckInstalledChange,scanMode,scanning,onScanModeChange,onOpenProject,onGithub}}/>
 
       </div>
       {recentProjects.length > 0 && (
@@ -187,7 +106,7 @@ export function ProjectsHome({
                         </StatusBadge>
                       )}
                       <StatusBadge tone="unknown">
-                        {proj.scanMode === "offline_index" ? "Offline index" : proj.scanMode === "authorized_online" ? "Authorized online" : "Local only"}
+                        {proj.projectKey.startsWith("github_") ? "GitHub" : proj.scanMode === "offline_index" ? "Offline index" : proj.scanMode === "authorized_online" ? "Authorized online" : "Local only"}
                       </StatusBadge>
                     </div>
                     <div style={{ fontSize: "12px", color: "var(--radar-subtle)", marginTop: "2px" }}>
@@ -205,7 +124,7 @@ export function ProjectsHome({
                       View saved
                     </Button>
                     {proj.rootExists && <Button variant="secondary" disabled={scanning} onClick={()=>onRescan(proj)}>
-                      Rescan
+                      {proj.projectKey.startsWith("github_") ? "Refresh GitHub" : "Rescan"}
                     </Button>}
                     {!proj.rootExists && (
                       <Button
@@ -263,5 +182,117 @@ export function ProjectsHome({
         </section>
       )}
     </div>
+  );
+}
+
+export function ProjectSource({checkInstalled,onCheckInstalledChange,scanMode,scanning,onScanModeChange,onOpenProject,onGithub,expanded=false}:
+  Pick<ProjectsHomeProps,"checkInstalled"|"onCheckInstalledChange"|"scanMode"|"scanning"|"onScanModeChange"|"onOpenProject"|"onGithub"> & {expanded?:boolean}){
+  const [github,setGithub]=useState(false);
+  const [url,setUrl]=useState("");
+  const [openDialogOpen, setOpenDialogOpen] = useState(expanded);
+  const [folderPath, setFolderPath] = useState("");
+  const submitOpen = (event: React.FormEvent) => {
+    event.preventDefault();
+    const trimmed = folderPath.trim();
+    if (!trimmed) return;
+    onOpenProject(trimmed);
+    setOpenDialogOpen(false);
+    setFolderPath("");
+  };
+
+  return (
+      <section
+        aria-label="Open project"
+        style={{
+          padding: "20px",
+          border: "1px solid var(--radar-border)",
+          borderRadius: "var(--radar-radius-panel)",
+          background: "var(--radar-surface-subtle)",
+          display: "flex",
+          flexDirection: "column",
+          gap: "14px",
+        }}
+      >
+        <div className="v2-tabs source-tabs" role="group" aria-label="Project source">
+          <button aria-pressed={!github} onClick={()=>setGithub(false)}>Local folder</button>
+          <button aria-pressed={github} onClick={()=>setGithub(true)}>GitHub URL</button>
+        </div>
+        {github ? <form className="github-source" onSubmit={e=>{e.preventDefault();if(url.trim())onGithub(url.trim());}}>
+          <label htmlFor="github-url">Public GitHub repository</label>
+          <div className="portfolio-tools">
+            <input type="url" className="radar-input" id="github-url" value={url} autoFocus required
+              placeholder="https://github.com/owner/repository" onChange={e=>setUrl(e.target.value)}/>
+            <Button type="submit" variant="primary" disabled={scanning||!url.trim()}>Import from GitHub</Button>
+          </div>
+          <small>Reads the default branch from api.github.com without a token. Only supported dependency files are downloaded. OSV lookups require separate approval.</small>
+        </form> : <>
+        <div style={{ display: "flex", alignItems: "flex-end", gap: "12px", flexWrap: "wrap" }}>
+          <div className="demo-picker-group" style={{ minWidth: "210px" }}>
+            <label htmlFor="welcome-scan-mode" className="demo-picker-label">
+              Scan mode
+            </label>
+            <select
+              disabled={scanning}
+              id="welcome-scan-mode"
+              className="radar-select"
+              value={scanMode}
+              onChange={(e) => onScanModeChange(e.target.value as ScanModeKey)}
+            >
+              <option value="local_only">Local only (zero outbound requests)</option>
+              <option value="offline_index">Offline OSV index</option>
+              <option value="authorized_online">Authorized online (reviewed public tuples)</option>
+            </select>
+          </div>
+          {/Mac/.test(navigator.platform) && <Button variant="secondary" disabled={scanning} onClick={async()=>{
+            try{
+              const path=await invoke<string|null>("choose_folder");
+              if(path){setFolderPath(path);setOpenDialogOpen(true);}
+            }catch{setOpenDialogOpen(true);}
+          }}>Browse…</Button>}
+          {!openDialogOpen && <Button variant="primary" disabled={scanning} onClick={() => setOpenDialogOpen(true)}>
+            Open project
+          </Button>}
+        </div>
+
+        <label>
+          <input type="checkbox" checked={checkInstalled} disabled={scanning}
+            onChange={e=>onCheckInstalledChange(e.target.checked)}/>
+          {" "}Check installed npm versions locally (package.json metadata only)
+        </label>
+        <small>{scanMode==="authorized_online"
+          ? "The first scan reads local files. Review public package versions to enable OSV lookup. No AI key is needed."
+          : scanMode==="offline_index" ? "Import an OSV index in Settings first." : "Local inventory only. No advisory requests or AI calls."}</small>
+        {openDialogOpen && (
+          <form onSubmit={submitOpen} style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
+            <label htmlFor="open-project-path" className="sr-only">
+              Local repository path
+            </label>
+            <input
+              id="open-project-path"
+              type="text"
+              className="radar-input"
+              placeholder="/path/to/local/repository"
+              value={folderPath}
+              onChange={(e) => setFolderPath(e.target.value)}
+              style={{ flex: "1 1 280px" }}
+              autoFocus
+            />
+            <Button type="submit" variant="primary" disabled={scanning || !folderPath.trim()}>
+              {scanMode==="local_only" ? "Scan locally" : "Start scan"}
+            </Button>
+            <Button
+              type="button"
+              variant="ghost"
+              onClick={() => {
+                setOpenDialogOpen(false);
+                setFolderPath("");
+              }}
+            >
+              Cancel
+            </Button>
+          </form>
+        )}
+        </>}
+      </section>
   );
 }

@@ -572,6 +572,23 @@ mod commands {
     }
 
     #[tauri::command]
+    pub fn choose_folder()->Result<Option<String>,String>{
+        #[cfg(target_os="macos")]
+        {
+            use objc2_app_kit::{NSOpenPanel,NSModalResponseOK};
+            let main=objc2::MainThreadMarker::new().ok_or("Open the folder chooser from the app window.")?;
+            let panel=NSOpenPanel::openPanel(main);
+            panel.setCanChooseDirectories(true);
+            panel.setCanChooseFiles(false);
+            panel.setAllowsMultipleSelection(false);
+            if panel.runModal()!=NSModalResponseOK {return Ok(None);}
+            Ok(panel.URL().and_then(|url|url.path()).map(|p|p.to_string()))
+        }
+        #[cfg(not(target_os="macos"))]
+        Err("Paste the full path to your local folder.".into())
+    }
+
+    #[tauri::command]
     pub async fn open_project(
         state: tauri::State<'_, DesktopState>,
         root_path: String,
@@ -983,7 +1000,7 @@ pub fn run() {
             commands::scan_project,
             commands::preview_outbound_consent,
             commands::list_projects,
-            commands::open_project,
+            commands::choose_folder,commands::open_project,
             commands::load_project_snapshot,
             commands::relocate_project,
             commands::remove_project,

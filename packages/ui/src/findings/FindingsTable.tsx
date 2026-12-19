@@ -181,7 +181,7 @@ export function FindingsTable({
             checked={hasKev && kevOnly}
             onChange={(e) => setKevOnly(e.target.checked)}
           />
-          KEV only{!hasKev && " (load catalog in Portfolio)"}
+          KEV only{!hasKev && " (load catalog in Project)"}
         </label>
       </div>
 

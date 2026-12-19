@@ -35,3 +35,18 @@ it("cancels a pending job and never starts its queued sibling", async()=>{
   await waitFor(()=>expect(invoke).toHaveBeenCalledWith("cancel_scan",expect.anything()));
   expect(vi.mocked(invoke).mock.calls.filter(([n])=>n==="refresh_project")).toHaveLength(1);
 });
+
+it("groups folders and GitHub projects with real nested dependency paths",async()=>{
+  vi.mocked(invoke).mockReset().mockResolvedValue(["local","github"].map((name,i)=>({
+    key:name,name,github:!!i,files:["web/package-lock.json","web/package.json","Cargo.lock"],
+    mode:"local_only",packages:[],alerts:[],unchecked:1,ended:"2026-12-18T00:00:00Z",
+  })));
+  render(<Portfolio kev={undefined} setKev={vi.fn()} onOpen={vi.fn()} onProjects={vi.fn()}/>);
+  expect(await screen.findByText("Local folders")).toBeTruthy();
+  expect(screen.getByText("GitHub repositories")).toBeTruthy();
+  fireEvent.click(screen.getByRole("button",{name:"Expand local"}));
+  expect(screen.getByText("web")).toBeTruthy();
+  expect(screen.getByText("package-lock.json")).toBeTruthy();
+  fireEvent.change(screen.getByRole("searchbox"),{target:{value:"github"}});
+  expect(screen.queryByText("local")).toBeNull();
+});

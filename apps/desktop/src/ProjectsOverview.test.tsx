@@ -309,3 +309,19 @@ it("checks installed metadata only on explicit opt-in and keeps it for the same 
   expect(refreshProject.mock.calls[0]?.[3]).toBe(true);
   await screen.findByRole("heading",{name:"Security overview"});
 });
+
+it("imports only the explicit GitHub URL and never passes it to local discovery",async()=>{
+  const base=makeLocalOnlyZeroCoverageScan("github_test","test");
+  const importGithub=vi.fn().mockResolvedValue({...base,payload:{...base.payload,scan:{...base.payload.scan,mode:"authorized_online"}}});
+  const openProject=vi.fn();
+  render(<App bridge={{getAppInfo:async()=>mockInfo,importGithub,openProject}}/>);
+  fireEvent.click(screen.getByRole("button",{name:"GitHub URL"}));
+  const field=screen.getByLabelText("Public GitHub repository");
+  fireEvent.change(field,{target:{value:"https://github.com/owner/repo.git"}});
+  expect(importGithub).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole("button",{name:"Import from GitHub"}));
+  await screen.findByRole("heading",{name:"Security overview"});
+  expect(importGithub.mock.calls[0]?.[0]).toBe("https://github.com/owner/repo.git");
+  expect(openProject).not.toHaveBeenCalled();
+  expect(screen.getAllByText(/owner\/repo/).length).toBeGreaterThan(0);
+});

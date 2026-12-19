@@ -1,18 +1,24 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
-import { Button } from "@philon-radar/ui";
+import { ProjectSource } from "./ProjectsHome.js";
+import { Button, ChevronRightIcon, ChevronDownIcon } from "@philon-radar/ui";
 import { tauriBridge, type ScanModeKey } from "../bridge.js";
 
 type Alert = { id:string; package:string; versions:string[]; paths:string[]; aliases:string[] };
-type Project = { key:string; name:string; status:string; ended:string; mode:ScanModeKey; missing:boolean; partial:boolean; stale:boolean; approved:boolean; candidates:string[]; unchecked:number; kev:number|null; alerts:Alert[]; packages:string[] };
+type Project = { files?:string[]; github?:boolean; key:string; name:string; status:string; ended:string; mode:ScanModeKey; missing:boolean; partial:boolean; stale:boolean; approved:boolean; candidates:string[]; unchecked:number; kev:number|null; alerts:Alert[]; packages:string[] };
 
 export type EpssCatalog = {date:string;scores:Record<string,number>;stale:boolean};
 export type KevCatalog = {date:string; ids:string[]; stale:boolean};
-export function Portfolio({onOpen, onProjects, kev, setKev,epss,setEpss}: {
+export function Portfolio({onGithub,onLocal,onOpen, onProjects, kev, setKev,epss,setEpss}: {
+  onGithub?:(url:string)=>void;onLocal?:(path:string,mode:ScanModeKey,installed:boolean)=>void;
   epss?:EpssCatalog|undefined; setEpss?:(value:EpssCatalog|undefined)=>void;
   kev:KevCatalog|undefined; setKev:(value:KevCatalog|undefined)=>void;
   onOpen:(key:string)=>void; onProjects:()=>void}) {
   const [rows, setRows] = useState<Project[]>([]);
+  const [adding,setAdding]=useState(false);
+  const [mode,setMode]=useState<ScanModeKey>("local_only");
+  const [installed,setInstalled]=useState(false);
+  const [expanded,setExpanded]=useState<Set<string>>(new Set());
   const [query, setQuery] = useState("");
   const [notice, setNotice] = useState("Loading saved projects…");
   const [pending, setPending] = useState<string[]>([]);
@@ -46,7 +52,7 @@ export function Portfolio({onOpen, onProjects, kev, setKev,epss,setEpss}: {
   useEffect(() => { void load(); return () => { if (job.current) void invoke("cancel_scan", {jobId: job.current}); job.current = ""; }; }, [load]);
 
   const q = query.trim().toLowerCase();
-  const visible = rows.filter(r => [r.name, ...r.packages, ...r.alerts.flatMap(a=>[a.id,...a.aliases])].some(v=>v.toLowerCase().includes(q)));
+  const visible = rows.filter(r => [r.name, ...(r.files??[]), ...r.packages, ...r.alerts.flatMap(a=>[a.id,...a.aliases])].some(v=>v.toLowerCase().includes(q)));
   const alerts = visible.flatMap(r=>r.alerts);
   const summary = {
     projects:visible.length, affectedProjects:visible.filter(r=>r.alerts.length).length,
@@ -80,31 +86,52 @@ export function Portfolio({onOpen, onProjects, kev, setKev,epss,setEpss}: {
     } catch(e) { setNotice(String(e)); }
   }
   return <div className="portfolio">
-    <h1 className="demo-heading">Portfolio</h1>
-    <p className="demo-subtitle">Latest local snapshots. Partial and inventory-only scans retain previous alerts for review.</p>
+    <div className="v2-between">
+      <h1 className="demo-heading">Project</h1>
+      {onLocal && onGithub && <Button variant={adding?"secondary":"primary"} disabled={!!pending.length}
+        aria-expanded={adding} onClick={()=>setAdding(!adding)}>{adding?"Close form":"+ Add project"}</Button>}
+    </div>
+    {adding && onLocal && onGithub && <ProjectSource expanded checkInstalled={installed}
+      onCheckInstalledChange={setInstalled} scanMode={mode} onScanModeChange={setMode} scanning={false}
+      onOpenProject={path=>onLocal(path,mode,installed)} onGithub={onGithub}/>}
+    <p className="demo-subtitle">Open a saved snapshot or expand a project to inspect its dependency files and findings.</p>
     <div className="portfolio-tools">
-      <input type="search" className="radar-input" aria-label="Search portfolio" placeholder="Project, package or advisory" value={query} onChange={e=>setQuery(e.target.value)} />
+      <input type="search" className="radar-input" aria-label="Search projects" placeholder="Project, file, package or advisory" value={query} onChange={e=>setQuery(e.target.value)} />
       {pending.length ? <Button variant="secondary" onClick={cancel}>Cancel refresh ({pending.length})</Button> :
         <Button variant="primary" disabled={!eligible.length} onClick={()=>void refresh()}>Refresh eligible ({eligible.length})</Button>}
       <Button variant="secondary" onClick={onProjects}>Manage projects</Button>
       <Button variant="ghost" disabled={!visible.length} onClick={()=>void navigator.clipboard.writeText(JSON.stringify(summary)).then(()=>setNotice("Copied totals without names or paths."),()=>setNotice("Clipboard unavailable."))}>Copy totals</Button>
     </div>
     <p role="status">{notice || (visible.length ? `${summary.advisories} distinct ${summary.advisories === 1 ? "advisory" : "advisories"} · ${summary.affectedProjects} affected projects · ${summary.paths} advisory paths · ${summary.unchecked} unchecked` : "No matching projects.")}</p>
-    <details><summary>Local KEV catalog{kev ? ` · ${kev.date}${kev.stale ? " · Stale" : ""}` : " · Not loaded"}</summary>
-      <label>Session only <input type="file" accept=".json" onChange={e=>{const file=e.target.files?.[0]; if(file) void catalog(file);}} /></label>
-    </details>
-    {setEpss && <details><summary>Local EPSS forecast{epss ? " · "+epss.date+(epss.stale?" · Stale":"") : " · Not loaded"}</summary>
-      <label>FIRST EPSS JSON <input type="file" accept=".json" onChange={e=>{const file=e.target.files?.[0];if(file)void forecast(file);}}/></label>
-      <p>Session only. Findings shows the highest reported 30-day probability across matching CVE aliases.</p>
-    </details>}
-    {visible.map(r=><article key={r.key}>
+    {[false,true].map(remote=>{
+      const group=visible.filter(r=>!!r.github===remote);
+      if(!group.length)return null;
+      return <details key={String(remote)} className="source-group" open>
+        <summary><span>{remote?"GitHub repositories":"Local folders"}</span> <small>{group.length}</small></summary>
+        <ul className="project-tree">
+        {group.map(r=>{
+          const open=expanded.has(r.key);
+          const files=r.files??[];
+          return <li key={r.key}>
       <div className="portfolio-row">
-        <div><strong>{r.name}</strong><br/><small>{r.mode.replaceAll("_"," ")} · {new Date(r.ended).toLocaleString()}</small></div>
+        <button type="button" className="project-branch" aria-expanded={open} aria-label={(open?"Collapse ":"Expand ")+r.name}
+          onClick={()=>setExpanded(current=>{
+            const next=new Set(current);
+            if(open)next.delete(r.key);else next.add(r.key);
+            return next;
+          })}>
+          {open?<ChevronDownIcon size={16}/>:<ChevronRightIcon size={16}/>}
+          <Folder/>
+          <span><strong>{r.name}</strong><small>{files.length} files · {new Date(r.ended).toLocaleDateString()}</small></span>
+        </button>
         <span>{pending.includes(r.key) ? "Queued" : failures[r.key] ? "Failed" : r.missing ? "Root missing" : r.partial ? "Partial" : r.status}{r.stale ? " · Stale" : ""}</span>
         <span>{new Set(r.alerts.map(a=>a.id)).size} {new Set(r.alerts.map(a=>a.id)).size === 1 ? "alert" : "alerts"} · KEV {kev ? new Set(r.alerts.flatMap(a=>[a.id,...a.aliases]).filter(id=>kev.ids.includes(id))).size + (kev.stale ? " (stale)" : "") : "unknown"}<br/>{r.unchecked} unchecked</span>
-        <Button variant="secondary" aria-label={`Open ${r.name}`} onClick={()=>onOpen(r.key)}>Open</Button>
+        <Button disabled={!!pending.length} variant="secondary" aria-label={`Open ${r.name}`} onClick={()=>onOpen(r.key)}>Open</Button>
       </div>
       {failures[r.key] && <p role="alert">{failures[r.key]}</p>}
+      {open && <div className="project-contents">
+        {remote && <small>https://github.com/{r.name} · Default branch</small>}
+        {files.length ? <FileBranches paths={files}/> : <small>No input files recorded.</small>}
       {r.alerts.length>0 && <details><summary>Versions and parent chains</summary>
         {r.alerts.map((a,i)=><div key={i}><strong>{a.id} · {a.package} {a.versions.join(", ")}</strong>
           {a.paths.length ? a.paths.map((path,j)=><div key={j}>{path}</div>) : <div>Path unknown</div>}</div>)}
@@ -114,6 +141,44 @@ export function Portfolio({onOpen, onProjects, kev, setKev,epss,setEpss}: {
         <pre style={{whiteSpace:"pre-wrap",maxHeight:170,overflow:"auto"}}>{r.candidates.join("\n") || "No public keys."}</pre>
         <Button variant="secondary" disabled={!r.approved && !r.candidates.length} onClick={()=>void consent(r)}>{r.approved ? "Revoke permission" : "Approve for this project"}</Button>
       </details>}
-    </article>)}
+      </div>}
+    </li>})}
+        </ul>
+      </details>;
+    })}
+    <div className="project-catalogs">
+    <details><summary>Local KEV catalog{kev ? ` · ${kev.date}${kev.stale ? " · Stale" : ""}` : " · Not loaded"}</summary>
+      <label>Session only <input type="file" accept=".json" onChange={e=>{const file=e.target.files?.[0]; if(file) void catalog(file);}} /></label>
+    </details>
+    {setEpss && <details><summary>Local EPSS forecast{epss ? " · "+epss.date+(epss.stale?" · Stale":"") : " · Not loaded"}</summary>
+      <label>FIRST EPSS JSON <input type="file" accept=".json" onChange={e=>{const file=e.target.files?.[0];if(file)void forecast(file);}}/></label>
+      <p>Session only. Findings shows the highest reported 30-day probability across matching CVE aliases.</p>
+    </details>}
+    </div>
   </div>;
+}
+
+function Folder(){
+  return <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true">
+    <path strokeLinejoin="round" d="M2 6a2 2 0 0 1 2-2h6l3 3h7a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2Z"/><path d="M2 10h20"/>
+  </svg>;
+}
+
+function FileBranches({paths,depth=0}:{paths:string[];depth?:number}){
+  const folders=new Map<string,string[]>();
+  const files:string[]=[];
+  for(const path of paths){
+    const split=path.indexOf("/");
+    if(split<0 || depth>=12){files.push(path);continue;}
+    const name=path.slice(0,split);
+    if(!folders.has(name))folders.set(name,[]);
+    folders.get(name)?.push(path.slice(split+1));
+  }
+  return <ul className="file-branches">
+    {[...folders].map(([name,children])=><li key={name}><details open={depth<2}>
+      <summary><Folder/> <span>{name}</span></summary>
+      <FileBranches paths={children} depth={depth+1}/>
+    </details></li>)}
+    {files.map(file=><li key={file}><span className="radar-mono">{file}</span></li>)}
+  </ul>;
 }

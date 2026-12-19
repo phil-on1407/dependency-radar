@@ -505,7 +505,7 @@ it("filters on the actual workspace and a session KEV catalog imported in Portfo
   fireEvent.click(screen.getByRole("button",{name:"Findings"}));
   expect(screen.getByRole("option",{name:"apps/worker"})).toBeTruthy();
   expect(screen.getByLabelText(/KEV only/)).toBeDisabled();
-  fireEvent.click(screen.getByRole("button",{name:"Portfolio"}));
+  fireEvent.click(screen.getByRole("button",{name:"Project"}));
   fireEvent.change(screen.getByLabelText(/Session only/),{target:{files:[{size:2,text:async()=>"{}"}]}});
   await screen.findByText(/Local KEV catalog · 2026-12-18/);
   fireEvent.change(screen.getByLabelText(/FIRST EPSS JSON/),{target:{files:[{size:2,text:async()=>"{}"}]}});

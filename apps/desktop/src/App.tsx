@@ -115,6 +115,7 @@ export function App({ bridge = tauriBridge }: AppProps) {
   const [selectedFindingId, setSelectedFindingId] = useState<string | null>(null);
   const requestGenRef = useRef<number>(0);
 
+  const github=activeProjectKey?.startsWith("github_")??false;
   const hasOpenProject = activeProjectKey !== null;
   const [activeNav, setActiveNav] = useState<NavViewId>(() => {
     const view = parseInitialDevFlag("view");
@@ -336,7 +337,7 @@ export function App({ bridge = tauriBridge }: AppProps) {
         badge: navBadge,
       },
       { id: "compare", label: "Compare", icon: <CompareIcon size={16} /> },
-      { id: "portfolio", label: "Portfolio", icon: <PackageIcon size={16} /> },
+      { id: "portfolio", label: "Project", icon: <PackageIcon size={16} /> },
       { id: "reports", label: "Reports", icon: <ReportsIcon size={16} /> },
       { id: "settings", label: "Settings", icon: <SettingsIcon size={16} />, footer: true },
       { id: "credits", label: "About & Credits", icon: <InfoIcon size={16} />, footer: true },
@@ -351,7 +352,7 @@ export function App({ bridge = tauriBridge }: AppProps) {
     }
   }
 
-  async function runScan(target: {path:string} | {key:string; name:string}, scheduledScan?:string) {
+  async function runScan(target: {path:string;mode?:ScanModeKey;installed?:boolean} | {url:string} | {key:string; name:string}, scheduledScan?:string) {
     if (scanning) return;
     const gen = ++requestGenRef.current;
     const jobId = crypto.randomUUID();
@@ -370,17 +371,21 @@ export function App({ bridge = tauriBridge }: AppProps) {
     setProjectError(null);
     setAnnouncement("Starting repository scan.");
     try {
-      const opening = "path" in target;
-      const env = opening
-        ? await bridge.openProject?.(target.path, scanMode, checkInstalled, jobId, onProgress)
-        : await bridge.refreshProject?.(target.key, jobId, onProgress, checkInstalled,scheduledScan);
+      const env = "url" in target
+        ? await bridge.importGithub?.(target.url,jobId,onProgress)
+        : "path" in target
+          ? await bridge.openProject?.(target.path,target.mode??scanMode,target.installed??checkInstalled,jobId,onProgress)
+          : await bridge.refreshProject?.(target.key,jobId,onProgress,checkInstalled,scheduledScan);
       if (gen !== requestGenRef.current) return;
       if (!env) throw new Error("Open the native desktop app to scan a local folder.");
       if (env.status === "canceled") return;
       if (env.status === "failed" || (scanId && env.scanId !== scanId)) throw new Error("Scan failed. Reopen the selected folder.");
-      assertRealScan(env, opening ? undefined : target.key);
+      assertRealScan(env,"key" in target ? target.key : undefined);
+      if("url" in target && !env.payload.scan.projectKey.startsWith("github_"))throw new Error("Unexpected GitHub import result.");
+      if("url" in target)setCheckInstalled(false);
+      if("path" in target && target.installed!==undefined)setCheckInstalled(target.installed);
       const scan = env.payload.scan;
-      const folder = opening ? target.path.split(/[\\/]/).filter(Boolean).at(-1) : target.name;
+      const folder = "url" in target ? target.url.trim().replace(/^https:\/\/github\.com\//,"").replace(/(\.git)?\/?$/,"") : "path" in target ? target.path.split(/[\\/]/).filter(Boolean).at(-1) : target.name;
       setActiveProjectName(folder || scan.projectName);
       setActiveProjectKey(scan.projectKey);
       setScanMode(scan.mode === "authorized_online" || scan.mode === "offline_index" ? scan.mode : "local_only");
@@ -530,7 +535,7 @@ export function App({ bridge = tauriBridge }: AppProps) {
       return <NetworkInspector scan={scanEnvelope} node={selectedNode} nodes={liveTreeSlice.nodes}
         selectedFindingId={selectedFindingId} onFinding={setSelectedFindingId}
         onUpgrade={id=>{setSelectedFindingId(id);setActiveNav("upgrade");}} onSettings={()=>setActiveNav("settings")}>
-        {activeProjectKey && occ?.ecosystem==="npm" && occ.relativeLocator &&
+        {activeProjectKey && !github && occ?.ecosystem==="npm" && occ.relativeLocator &&
           <Usage key={selectedNode.pathId} projectKey={activeProjectKey} name={selectedNode.alias??selectedNode.canonicalName}/>}
       </NetworkInspector>;
     }
@@ -548,7 +553,7 @@ export function App({ bridge = tauriBridge }: AppProps) {
           {occurrence?.relativeLocator && <><dt>Locator</dt><dd>{occurrence.relativeLocator}</dd></>}
           <dt>Advisories</dt><dd>{node.advisoryIds.join(", ") || "No verified advisory evidence"}</dd>
         </dl>
-        {activeProjectKey && occurrence?.ecosystem === "npm" && occurrence.relativeLocator &&
+        {activeProjectKey && !github && occurrence?.ecosystem === "npm" && occurrence.relativeLocator &&
           <Usage key={`${scanEnvelope?.scanId}:${node.pathId}`} projectKey={activeProjectKey} name={node.alias ?? node.canonicalName} />}
         </>
       );
@@ -565,7 +570,7 @@ export function App({ bridge = tauriBridge }: AppProps) {
     <Button variant="secondary" onClick={handleCancelScan}>Cancel scan</Button>
   ) : hasOpenProject && activeNav !== "portfolio" ? (
     <Button variant="primary" onClick={rescan} disabled={!activeRootExists}>
-      <RescanIcon size={17}/> Rescan
+      <RescanIcon size={17}/> {github ? "Refresh GitHub" : "Rescan"}
     </Button>
   ) : undefined;
 
@@ -601,7 +606,7 @@ export function App({ bridge = tauriBridge }: AppProps) {
     </>
   );
 
-  const monitor = activeProjectKey && scanEnvelope && activeRootExists && bridge===tauriBridge ?
+  const monitor = activeProjectKey && scanEnvelope && activeRootExists && !github && bridge===tauriBridge ?
     <ProjectMonitor key={activeProjectKey+monitorEpoch} projectKey={activeProjectKey} scanId={scanEnvelope.scanId}
       online={scanMode==="authorized_online"} busy={scanning} settings={activeNav==="settings"}
       refresh={()=>void runScan({key:activeProjectKey,name:activeProjectName??""},scanEnvelope.scanId)}/> : undefined;
@@ -609,7 +614,8 @@ export function App({ bridge = tauriBridge }: AppProps) {
     if (scanning && (activeNav === "overview" || activeNav === "portfolio")) return null;
 
     if (activeNav === "portfolio") {
-      return <Portfolio epss={epss} setEpss={setEpss} kev={kev} setKev={setKev} onOpen={key => void handleSelectRealProject(key)} onProjects={()=>{
+      return <Portfolio onLocal={(path,mode,installed)=>void runScan({path,mode,installed})}
+        onGithub={url=>void runScan({url})} epss={epss} setEpss={setEpss} kev={kev} setKev={setKev} onOpen={key => void handleSelectRealProject(key)} onProjects={()=>{
         ++requestGenRef.current;
         setCheckInstalled(false);
         setScanMode("local_only");
@@ -628,7 +634,7 @@ export function App({ bridge = tauriBridge }: AppProps) {
 
     if (activeNav === "settings") {
       return (
-        <SettingsView monitoring={monitor} readProfiles={bridge===tauriBridge?readProfiles:undefined}
+        <SettingsView monitoring={github ? "GitHub imports refresh only when you request it." : monitor} readProfiles={bridge===tauriBridge?readProfiles:undefined}
           theme={theme}
           onThemeChange={setTheme}
           activeProjectName={activeProjectName}
@@ -671,6 +677,7 @@ export function App({ bridge = tauriBridge }: AppProps) {
           checkInstalled={checkInstalled}
           onCheckInstalledChange={setCheckInstalled}
           onScanModeChange={setScanMode}
+          onGithub={url=>void runScan({url})}
           onOpenProject={(path) => void runScan({path})}
           onRescan={project => void runScan({key:project.projectKey,name:project.displayName})}
           onSelectProject={(key) => void handleSelectRealProject(key)}
@@ -870,7 +877,7 @@ export function App({ bridge = tauriBridge }: AppProps) {
         activeProjectKey ? (
           <StatusBadge tone={activeRootExists ? "unknown" : "warning"}>
             {activeRootExists
-              ? scanMode === "offline_index" ? "Offline index" : scanMode === "authorized_online"
+              ? github ? "GitHub" : scanMode === "offline_index" ? "Offline index" : scanMode === "authorized_online"
                 ? "Authorized online"
                 : "Local only"
               : "Root missing"}
@@ -897,7 +904,7 @@ export function App({ bridge = tauriBridge }: AppProps) {
         {announcement}
       </div>
       {infoError && <p role="alert">{infoError}</p>}
-      {hasOpenProject && projectError && <p role="alert">{projectError}</p>}
+      {(hasOpenProject || activeNav==="portfolio") && projectError && <p role="alert">{projectError}</p>}
       {activeNav!=="settings" && monitor}
       {scanning && <ScanProgress event={progress}/>}
       {renderMainContent()}

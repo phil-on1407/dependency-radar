@@ -295,3 +295,31 @@
 }
 .coverage-gaps { max-height:260px; overflow:auto; overflow-wrap:anywhere; }
 .coverage-gaps p { padding:6px 0; margin:0; border-top:1px solid var(--radar-border); }
+
+/* The source chooser is shared by the welcome screen and the project tree. */
+.source-tabs { align-self:flex-start; max-width:100%; flex-wrap:wrap; }
+.github-source { display:grid; gap:10px; min-width:0; }
+.github-source small,.portfolio small { color:var(--radar-subtle); }
+.portfolio .source-group { border:1px solid var(--radar-border); border-radius:10px; overflow:hidden; background:var(--radar-surface-subtle); margin:16px 0; }
+.source-group>summary { padding:12px 16px; font-weight:600; }
+.source-group>summary span { margin-left:6px; color:var(--radar-text); }
+.source-group>summary small { margin-left:6px; font-variant-numeric:tabular-nums; }
+.project-tree,.file-branches { margin:0; list-style:none; padding:0; }
+.project-tree>li { border-top:1px solid var(--radar-border); padding:10px 16px; background:var(--radar-surface); font-size:13px; }
+.project-branch { display:flex; align-items:center; gap:8px; padding:0; text-align:left; cursor:pointer; color:inherit; font:inherit; background:none; border:none; }
+.project-branch svg,.file-branches svg { flex-shrink:0; color:var(--radar-primary); vertical-align:middle; }
+.project-branch small { display:block; margin-top:4px; }
+.project-branch strong { font-size:14px; }
+.project-branch:hover strong { color:var(--radar-primary); }
+.project-contents { margin:6px 0 5px 15px; padding-left:15px; border-left:1px solid var(--radar-border); }
+.file-branches { padding-left:12px; margin:6px 0; border-left:1px solid var(--radar-border); }
+.file-branches li { position:relative; line-height:26px; padding-left:8px; }
+.file-branches li::before { position:absolute; content:""; left:-12px; top:13px; width:14px; border-top:1px solid var(--radar-border); }
+.file-branches .radar-mono { font-size:12px; }
+.portfolio .file-branches details { margin:0; }
+.project-catalogs { display:flex; gap:8px 24px; flex-wrap:wrap; font-size:13px; }
+.project-catalogs details { max-width:100%; }
+.project-catalogs input { max-width:100%; }
+@container (min-width:680px) {
+  .portfolio-row { grid-template-columns:minmax(220px,2fr) 1fr 1.4fr minmax(74px,auto); }
+}
