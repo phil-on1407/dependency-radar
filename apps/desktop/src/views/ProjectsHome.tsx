@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { AlertTriangleIcon, Button, Callout, StatusBadge } from "@philon-radar/ui";
+import { AlertTriangleIcon, PackageIcon, Button, Callout, StatusBadge } from "@philon-radar/ui";
 import type { ProjectListItem, ScanModeKey } from "../bridge.js";
 
 export interface ProjectsHomeProps {
@@ -9,11 +9,10 @@ export interface ProjectsHomeProps {
   error: string | null;
   onScanModeChange: (mode: ScanModeKey) => void;
   onOpenProject: (rootPath: string) => void;
-  onOpenSample: () => void;
+  onRescan: (project:ProjectListItem) => void;
   onSelectProject: (projectKey: string) => void;
   onRelocateProject: (projectKey: string, newRootPath: string) => void;
   onRemoveProject: (projectKey: string) => void;
-  onCancelScan: () => void;
 }
 
 export function ProjectsHome({
@@ -23,11 +22,10 @@ export function ProjectsHome({
   error,
   onScanModeChange,
   onOpenProject,
-  onOpenSample,
+  onRescan,
   onSelectProject,
   onRelocateProject,
   onRemoveProject,
-  onCancelScan,
 }: ProjectsHomeProps) {
   const [openDialogOpen, setOpenDialogOpen] = useState(false);
   const [folderPath, setFolderPath] = useState("");
@@ -53,31 +51,25 @@ export function ProjectsHome({
   };
 
   return (
-    <div style={{ maxWidth: "740px", display: "flex", flexDirection: "column", gap: "20px" }}>
-      <div>
-        <h1 className="demo-heading">Dependency Radar</h1>
-        <p className="demo-subtitle" style={{ marginBottom: 0 }}>
-          Follow a transitive finding to the direct parent you control, review the evidence, and
-          verify the next snapshot locally. No account or AI key required.
-        </p>
+    <div className="projects-start">
+      <div className="start-card">
+      <div className="start-heading">
+        <div className="start-mark" aria-hidden="true">
+          <svg viewBox="0 0 350 246" fill="none">
+            {[36,64,96,130].map(r=><circle key={r} cx="175" cy="123" r={r} stroke="currentColor" opacity={1-r/168}/>)}
+            <path d="M175 123L292 65A130 130 0 0 0 215 0Z" fill="url(#sweep)"/>
+            <defs><linearGradient id="sweep" x1="1" x2="0" y1="1" y2="0"><stop stopColor="currentColor" stopOpacity=".42"/><stop offset="1" stopColor="currentColor" stopOpacity="0"/></linearGradient></defs>
+            <path d="M175 123L292 65M175 123L96 69M175 123L123 161M175 123L253 178" stroke="currentColor" opacity=".7"/>
+            {[[96,69],[123,161],[253,178],[232,95]].map(([x,y])=><g key={x}><circle cx={x} cy={y} r="10" fill="var(--radar-surface-subtle)" stroke="currentColor"/><circle cx={x} cy={y} r="4" fill="currentColor"/></g>)}
+          </svg>
+          <PackageIcon size={36}/>
+        </div>
+        <h1>Scan a project</h1>
+        <p>Explore your dependency graph, trace affected packages and review fixes. Start locally without an account or API key.</p>
       </div>
 
       {error && (
         <Callout tone="critical" title="Could not complete project action" description={error} />
-      )}
-
-      {scanning && (
-        <Callout
-          tone="warning"
-          icon={<AlertTriangleIcon size={16} />}
-          title="Scan in progress"
-          description="You can keep browsing navigation tabs or cancel this scan at any time."
-          action={
-            <Button variant="secondary" onClick={onCancelScan}>
-              Cancel scan
-            </Button>
-          }
-        />
       )}
 
       <section
@@ -98,23 +90,25 @@ export function ProjectsHome({
               Scan mode
             </label>
             <select
+              disabled={scanning}
               id="welcome-scan-mode"
               className="radar-select"
               value={scanMode}
               onChange={(e) => onScanModeChange(e.target.value as ScanModeKey)}
             >
               <option value="local_only">Local only (zero outbound requests)</option>
+              <option value="offline_index">Offline OSV index</option>
               <option value="authorized_online">Authorized online (reviewed public tuples)</option>
             </select>
           </div>
-          <Button variant="primary" onClick={() => setOpenDialogOpen((v) => !v)}>
+          <Button variant="primary" disabled={scanning} onClick={() => setOpenDialogOpen((v) => !v)}>
             Open project
-          </Button>
-          <Button variant="secondary" onClick={onOpenSample}>
-            Try sample
           </Button>
         </div>
 
+        <small>{scanMode==="authorized_online"
+          ? "The first scan reads local files. Review public package versions to enable OSV lookup. No AI key is needed."
+          : scanMode==="offline_index" ? "Import an OSV index in Settings first." : "Local inventory only. No advisory requests or AI calls."}</small>
         {openDialogOpen && (
           <form onSubmit={submitOpen} style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
             <label htmlFor="open-project-path" className="sr-only">
@@ -130,8 +124,8 @@ export function ProjectsHome({
               style={{ flex: "1 1 280px" }}
               autoFocus
             />
-            <Button type="submit" variant="primary" disabled={!folderPath.trim()}>
-              Scan locally
+            <Button type="submit" variant="primary" disabled={scanning || !folderPath.trim()}>
+              {scanMode==="local_only" ? "Scan locally" : "Start scan"}
             </Button>
             <Button
               type="button"
@@ -147,6 +141,7 @@ export function ProjectsHome({
         )}
       </section>
 
+      </div>
       {recentProjects.length > 0 && (
         <section aria-label="Recent projects">
           <h2 style={{ margin: "0 0 10px", fontSize: "15px", fontWeight: 600 }}>
@@ -183,22 +178,26 @@ export function ProjectsHome({
                         </StatusBadge>
                       )}
                       <StatusBadge tone="unknown">
-                        {proj.scanMode === "authorized_online" ? "Authorized online" : "Local only"}
+                        {proj.scanMode === "offline_index" ? "Offline index" : proj.scanMode === "authorized_online" ? "Authorized online" : "Local only"}
                       </StatusBadge>
                     </div>
                     <div style={{ fontSize: "12px", color: "var(--radar-subtle)", marginTop: "2px" }}>
                       {proj.lastScan
-                        ? `Last scan: ${proj.lastScan.status} · ${proj.lastScan.endedAt}`
+                        ? `Last scan: ${proj.lastScan.status} · ${new Date(proj.lastScan.endedAt).toLocaleString()}`
                         : "No saved scan yet"}
                     </div>
                   </div>
                   <div style={{ display: "flex", gap: "6px", flexWrap: "wrap" }}>
                     <Button
                       variant="secondary"
+                      disabled={scanning}
                       onClick={() => onSelectProject(proj.projectKey)}
                     >
-                      Open
+                      View saved
                     </Button>
+                    {proj.rootExists && <Button variant="secondary" disabled={scanning} onClick={()=>onRescan(proj)}>
+                      Rescan
+                    </Button>}
                     {!proj.rootExists && (
                       <Button
                         variant="secondary"
@@ -212,7 +211,7 @@ export function ProjectsHome({
                     )}
                     <Button
                       variant="ghost"
-                      onClick={() => onRemoveProject(proj.projectKey)}
+                      disabled={scanning} onClick={() => onRemoveProject(proj.projectKey)}
                     >
                       Remove
                     </Button>

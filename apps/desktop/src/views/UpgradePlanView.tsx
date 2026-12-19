@@ -27,6 +27,7 @@ export function buildPlanPreviewFromEnvelope(envelope: ProtocolEnvelope<ScanRepo
     const adv = advById.get(f.advisoryId);
     const fixedVersion =
       adv?.affected
+        .filter(a => a.ecosystem === f.ecosystem && a.packageName === f.canonicalPackage)
         .flatMap((a) => a.ranges)
         .flatMap((r) => r.events)
         .map((e) => e.fixed)
@@ -102,7 +103,7 @@ export function UpgradePlanView({ envelope, onOpenCompare }: UpgradePlanViewProp
   return (
     <div style={{ maxWidth: "900px", display: "flex", flexDirection: "column", gap: "16px" }}>
       <div>
-        <h1 className="demo-heading">Upgrade plan</h1>
+        <h1 className="demo-heading">Review fixes</h1>
         <p className="demo-subtitle" style={{ marginBottom: 0 }}>
           Read-only estimated remediation grouped by direct parent. No project files or dependencies are modified, and no parent release version is invented.
         </p>

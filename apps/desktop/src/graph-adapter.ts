@@ -82,7 +82,8 @@ export function buildWhyInstalledFromEnvelope(
     const parents = incoming.get(current) ?? [];
     const isRoot = parents.length === 0;
 
-    if (isRoot || st.hasCycle || st.chain.length >= 16) {
+    const stop = isRoot || st.hasCycle || st.chain.length >= 16;
+    if (stop || occById.get(current)?.relativeLocator === "") {
       const forwardIds = [...st.chain].reverse();
       const forwardEdges: Array<(typeof report.edges)[number] | null> = [
         null,
@@ -126,7 +127,7 @@ export function buildWhyInstalledFromEnvelope(
           unknownOrigin,
         });
       }
-      continue;
+      if (stop) continue;
     }
 
     for (const edge of parents) {
@@ -178,7 +179,7 @@ export function buildWhyInstalledFromEnvelope(
       label: `${occ.originalName}@${ver}`,
       rank: rankById.get(oid) ?? 0,
       isTarget: occ.id === selectedOccurrenceId,
-      isRoot: deg === 0 && !occ.relativeLocator,
+      isRoot: !occ.relativeLocator,
       isDirectParent: nearestParents.has(occ.canonicalName),
       isShared: deg > 1,
       isOptional: occ.isOptional,

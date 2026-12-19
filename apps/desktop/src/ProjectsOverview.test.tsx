@@ -65,7 +65,7 @@ function makeLocalOnlyZeroCoverageScan(projectKey: string, name: string): Protoc
 }
 
 describe("Projects and Overview workflow (Step 18)", () => {
-  it("renders quiet first launch with Open project, Try sample, and zero findings at 0% coverage never looks clean", async () => {
+  it("renders quiet first launch with Open project, no sample, and zero findings at 0% coverage never looks clean", async () => {
     const recent: ProjectListItem[] = [
       {
         projectKey: "proj-alpha",
@@ -99,8 +99,6 @@ describe("Projects and Overview workflow (Step 18)", () => {
 
     const bridge: DesktopBridge = {
       getAppInfo: async () => mockInfo,
-      demoScan: vi.fn(),
-      demoCompare: vi.fn(),
       listProjects: async () => recent,
       loadProjectSnapshot: loadSnapshotMock,
       relocateProject: relocateMock,
@@ -112,8 +110,8 @@ describe("Projects and Overview workflow (Step 18)", () => {
 
     // First launch shows Open project, Try sample, and vanished root badge.
     expect(await screen.findByRole("button", { name: "Open project" })).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Try sample" })).toBeTruthy();
-    expect(screen.getByText("Root missing")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Try sample" })).toBeNull();
+    expect(await screen.findByText("Root missing")).toBeTruthy();
 
     // Relocate root workflow.
     fireEvent.click(screen.getByRole("button", { name: "Relocate root" }));
@@ -123,12 +121,59 @@ describe("Projects and Overview workflow (Step 18)", () => {
     await waitFor(() => expect(relocateMock).toHaveBeenCalledWith("proj-alpha", "/moved/alpha-web"));
 
     // Open saved project with 0 findings and 0% coverage -> MUST show warning, never clean banner.
-    fireEvent.click(screen.getByRole("button", { name: "Open" }));
+    fireEvent.click(screen.getByRole("button", { name: "View saved" }));
     expect(await screen.findByText("Advisory data has not been checked")).toBeTruthy();
     expect(screen.getByText(/0 of 3 lookup key\(s\) were checked/i)).toBeTruthy();
     expect(screen.queryByText(/No matches in the checked packages/i)).toBeNull();
     expect(screen.getByRole("button", { name: "Unresolved (1)" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Excluded (2)" })).toBeTruthy();
+  });
+
+  it("shows the actual pnpm lockfile and the location of an unresolved link", async () => {
+    const base = makeLocalOnlyZeroCoverageScan("proj-pnpm", "apps");
+    const snapshot: ProtocolEnvelope<ScanReport> = {
+      ...base,
+      payload: {
+        ...base.payload,
+        scan: { ...base.payload.scan, lockfileHashes: { "web/pnpm-lock.yaml": "sha256:test" } },
+        occurrences: [
+          {
+            id: "app", relativeLocator: "", workspace: "apps/a", ecosystem: "npm",
+            originalName: "apps/a", canonicalName: "apps/a", sourceClassification: "local_path",
+            version: { kind: "unresolved", reason: "Importer" }, isDev: false, isOptional: false,
+          },
+          {
+            id: "pkg", relativeLocator: "web/pnpm-lock.yaml#@demo/widget@2.0.0(host@1.0.0)",
+            workspace: "web", ecosystem: "npm", originalName: "@demo/widget", canonicalName: "@demo/widget",
+            sourceClassification: "public_registry", version: { kind: "exact", value: "2.0.0" },
+            isDev: false, isOptional: false,
+          },
+        ],
+        edges: [{
+          parentId: "app", target: { kind: "occurrence", id: "pkg" }, requestedName: "widget",
+          requestedRange: "npm:@demo/widget@^2", kind: "runtime", confidence: "exact",
+          sourceLocation: { file: "web/pnpm-lock.yaml", line: 11 },
+        }],
+      },
+      issues: [{
+        code: "pnpm_missing_workspace", level: "error", retryable: false,
+        message: "Workspace link has no matching importer in this pnpm lockfile.",
+        location: { file: "web/pnpm-lock.yaml", line: 15 },
+      }],
+    };
+    render(<App bridge={{
+      getAppInfo: async () => mockInfo,
+      listProjects: async () => [], openProject: async () => snapshot,
+    }} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Open project" }));
+    fireEvent.change(screen.getByLabelText("Local repository path"), { target: { value: "/tmp/apps" } });
+    fireEvent.click(screen.getByRole("button", { name: "Scan locally" }));
+    expect(await screen.findByText("apps / web/pnpm-lock.yaml")).toBeTruthy();
+    expect(screen.getByText(/web\/pnpm-lock.yaml:15.*no matching importer/)).toBeTruthy();
+    expect(screen.queryByText(/GHSA-35jh-r3h4-6jhm/)).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "View coverage" }));
+    fireEvent.click(screen.getByRole("treeitem", { name: /^widget.*@demo\/widget/ }));
+    expect(screen.getByText("web/pnpm-lock.yaml#@demo/widget@2.0.0(host@1.0.0)")).toBeTruthy();
   });
 
   it("supports canceling a running scan and switching away without stale overwrite", async () => {
@@ -140,8 +185,6 @@ describe("Projects and Overview workflow (Step 18)", () => {
 
     const bridge: DesktopBridge = {
       getAppInfo: async () => mockInfo,
-      demoScan: vi.fn(),
-      demoCompare: vi.fn(),
       listProjects: async () => [],
       openProject: () => pendingScan,
       cancelScan: cancelMock,
@@ -168,4 +211,60 @@ describe("Projects and Overview workflow (Step 18)", () => {
     expect(screen.getByRole("heading", { name: "Settings & Privacy" })).toBeTruthy();
     expect(screen.queryByText("slow-repo")).toBeNull();
   });
+});
+
+it("renders native file counts while scanning and keeps the selected project evidence visible",async()=>{
+  let finish!:(env: ProtocolEnvelope<ScanReport>)=>void;
+  const promise=new Promise<ProtocolEnvelope<ScanReport>>(resolve=>{finish=resolve;});
+  const bridge:DesktopBridge={getAppInfo:async()=>mockInfo,
+    openProject:async(_root,_mode,_check,_job,progress)=>{
+      progress?.({schemaVersion:"1.0.0",requestId:"req",scanId:"scan-real",sequence:2,stage:"parsing",completed:2,total:5,message:"Reading dependency files"});
+      progress?.({schemaVersion:"1.0.0",requestId:"req",scanId:"scan-real",sequence:1,stage:"discovering",completed:0,message:"Outdated progress"});
+      return promise;
+    },
+  };
+  render(<App bridge={bridge}/>);
+  expect(screen.queryByText(/Try sample/i)).toBeNull();
+  fireEvent.click(screen.getByRole("button",{name:"Open project"}));
+  fireEvent.change(screen.getByLabelText("Local repository path"),{target:{value:"/tmp/my-project"}});
+  fireEvent.click(screen.getByRole("button",{name:"Scan locally"}));
+  expect(await screen.findByText("Reading dependency files")).toBeTruthy();
+  expect(screen.getByRole("progressbar")).toHaveAttribute("value","2");
+  expect(screen.queryByText("Outdated progress")).toBeNull();
+  const base=makeLocalOnlyZeroCoverageScan("real","my-project");
+  finish({...base,scanId:"scan-real",payload:{...base.payload,scan:{...base.payload.scan,lockfileHashes:{"server/Gemfile.lock":"sha256:test"}}}});
+  expect(await screen.findByText("server/Gemfile.lock")).toBeTruthy();
+  expect(screen.queryByRole("progressbar")).toBeNull();
+  expect(screen.getByText(/Partial inventory/)).toBeTruthy();
+});
+
+it("rejects a sample response or a snapshot from another project",async()=>{
+  const snapshot=makeLocalOnlyZeroCoverageScan("other","wrong project");
+  const bridge:DesktopBridge={
+    getAppInfo:async()=>mockInfo,
+    openProject:async()=>({...snapshot,payload:{...snapshot.payload,scan:{...snapshot.payload.scan,isSample:true}}}),
+  };
+  render(<App bridge={bridge}/>);
+  fireEvent.click(screen.getByRole("button",{name:"Open project"}));
+  fireEvent.change(screen.getByLabelText("Local repository path"),{target:{value:"/tmp/chosen"}});
+  fireEvent.click(screen.getByRole("button",{name:"Scan locally"}));
+  expect(await screen.findByText(/does not match the selected project/)).toBeTruthy();
+  expect(screen.queryByText("wrong project")).toBeNull();
+});
+
+it("distinguishes an online scan awaiting OSV approval from a checked result", async () => {
+  const base=makeLocalOnlyZeroCoverageScan("project","project");
+  const snapshot:ProtocolEnvelope<ScanReport>={
+    ...base, payload:{...base.payload,scan:{...base.payload.scan,mode:"authorized_online"}},
+    coverage:{...base.coverage,entries:[{queryKey:"npm/actual@1.1.1",ecosystem:"npm",packageName:"actual",version:"1.1.1",status:"unresolved",retryable:false}]}
+  };
+  const refreshProject=vi.fn().mockResolvedValue(snapshot);
+  render(<App bridge={{getAppInfo:async()=>mockInfo,listProjects:async()=>[{
+    projectKey:"project",displayName:"project",rootExists:true,scanMode:"authorized_online",lastScan:null,updatedAt:"2026-12-19T00:00:00Z",
+  }],refreshProject}}/>);
+  fireEvent.click(await screen.findByRole("button",{name:"Rescan"}));
+  expect(await screen.findByText("OSV approval required")).toBeTruthy();
+  expect(screen.getByRole("button",{name:"Review public lookups"})).toBeEnabled();
+  expect(screen.queryByText("No matches in the checked packages")).toBeNull();
+  expect(refreshProject).toHaveBeenCalledTimes(1);
 });

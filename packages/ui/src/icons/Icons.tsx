@@ -24,10 +24,9 @@ function Svg({ size = 16, children, ...props }: IconProps) {
 export function RadarLogo({ size = 20, ...props }: IconProps) {
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" fill="none" aria-hidden="true" {...props}>
-      <circle cx="12" cy="12" r="9.5" stroke="var(--radar-primary)" strokeWidth="2" />
-      <circle cx="12" cy="12" r="5" stroke="var(--radar-primary)" strokeWidth="1.5" opacity="0.65" />
-      <line x1="12" y1="12" x2="18.2" y2="6.6" stroke="var(--radar-primary)" strokeWidth="2" strokeLinecap="round" />
-      <circle cx="12" cy="12" r="1.8" fill="var(--radar-primary)" />
+      <circle cx="12" cy="12" r="10" stroke="var(--radar-primary)" strokeWidth="1.55" />
+      <circle cx="12" cy="12" r="6.4" stroke="var(--radar-primary)" strokeWidth="1.5" />
+      <circle cx="12" cy="12" r="2.5" stroke="var(--radar-primary)" strokeWidth="1.5" />
     </svg>
   );
 }
@@ -35,10 +34,7 @@ export function RadarLogo({ size = 20, ...props }: IconProps) {
 export function OverviewIcon(props: IconProps) {
   return (
     <Svg {...props}>
-      <rect x="3" y="3" width="7" height="7" rx="1.2" />
-      <rect x="14" y="3" width="7" height="7" rx="1.2" />
-      <rect x="3" y="14" width="7" height="7" rx="1.2" />
-      <rect x="14" y="14" width="7" height="7" rx="1.2" />
+      <path d="M3 10.8 12 3l9 7.8M5 9v11h5v-6h4v6h5V9" />
     </Svg>
   );
 }
@@ -230,4 +226,8 @@ export function MonitorIcon(props: IconProps) {
       <line x1="12" y1="16" x2="12" y2="20" />
     </Svg>
   );
+}
+
+export function RescanIcon(props: IconProps) {
+  return <Svg {...props}><path d="M20 4v6h-6M4 20v-6h6M20 10a8.3 8.3 0 0 0-15-3M4 14a8.3 8.3 0 0 0 15 3"/></Svg>;
 }

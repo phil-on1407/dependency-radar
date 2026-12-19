@@ -16,12 +16,6 @@ function makeStubBridge(override?: Partial<DesktopBridge>): DesktopBridge {
     async getAppInfo() {
       return info;
     },
-    async demoScan() {
-      throw new Error("demoScan not stubbed");
-    },
-    async demoCompare() {
-      throw new Error("demoCompare not stubbed");
-    },
     ...override,
   };
 }

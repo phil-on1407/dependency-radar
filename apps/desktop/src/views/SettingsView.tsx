@@ -1,5 +1,6 @@
+import { OfflineIndex } from "./OfflineIndex.js";
 import { useState } from "react";
-import { Button, Callout, type ThemeMode } from "@philon-radar/ui";
+import { Button, type ThemeMode } from "@philon-radar/ui";
 
 export interface AiProviderPreset {
   id: string;
@@ -92,7 +93,8 @@ export interface SettingsViewProps {
   onRevokeConsent?: (() => void | Promise<void>) | undefined;
   onSaveAiKey?: ((profileId: string, baseUrl: string, modelId: string, key: string) => void | Promise<void>) | undefined;
   onDeleteAiKey?: ((profileId: string) => void | Promise<void>) | undefined;
-  onTestAiConnection?: ((profileId: string) => void | Promise<void>) | undefined;
+  onApplyRetention?: ((count:number)=>Promise<void>) | undefined;
+  onTestAiConnection?: ((profileId: string, baseUrl?:string) => void | Promise<void>) | undefined;
 }
 
 export function SettingsView({
@@ -106,6 +108,7 @@ export function SettingsView({
   onSaveAiKey,
   onDeleteAiKey,
   onTestAiConnection,
+  onApplyRetention,
 }: SettingsViewProps) {
   const [watchLockfiles, setWatchLockfiles] = useState(false);
   const [dailyRefresh, setDailyRefresh] = useState(false);
@@ -116,6 +119,16 @@ export function SettingsView({
   const [aiModelId, setAiModelId] = useState<string>("");
   const [aiKeyInput, setAiKeyInput] = useState<string>("");
   const [storedAiKeys, setStoredAiKeys] = useState<Record<string, boolean>>({});
+  function perform(action:()=>void|Promise<void>, success:string, done?:()=>void) {
+    const finish=()=>{done?.();setStatusMessage(success);};
+    try {
+      const result=action();
+      if(result) {
+        setStatusMessage("Working…");
+        void result.then(finish).catch(()=>setStatusMessage("Action failed. Check the saved profile or local settings and retry."));
+      } else finish();
+    } catch { setStatusMessage("Action unavailable."); }
+  }
   const activePreset = AI_PRESETS.find((p) => p.id === selectedAiId) ?? DEFAULT_AI_PRESET;
 
   return (
@@ -127,8 +140,9 @@ export function SettingsView({
         </p>
       </div>
 
-      {statusMessage && <Callout title="Settings updated" description={statusMessage} />}
 
+
+      {statusMessage && <div className="settings-status" role="status">{statusMessage}</div>}
       <section
         aria-label="Appearance"
         style={{
@@ -160,6 +174,7 @@ export function SettingsView({
         </select>
       </section>
 
+      <OfflineIndex />
       <section
         aria-label="Monitoring and schedule"
         style={{
@@ -172,10 +187,10 @@ export function SettingsView({
           fontSize: "13px",
         }}
       >
-        <strong>Update schedule &amp; monitoring (opt-in)</strong>
+        <strong>Automatic monitoring is unavailable in this build. Use Portfolio to refresh.</strong>
         <label style={{ display: "flex", alignItems: "center", gap: "8px", cursor: "pointer" }}>
           <input
-            type="checkbox"
+            type="checkbox" disabled
             checked={watchLockfiles}
             onChange={(e) => setWatchLockfiles(e.target.checked)}
           />
@@ -183,7 +198,7 @@ export function SettingsView({
         </label>
         <label style={{ display: "flex", alignItems: "center", gap: "8px", cursor: "pointer" }}>
           <input
-            type="checkbox"
+            type="checkbox" disabled
             checked={dailyRefresh}
             onChange={(e) => setDailyRefresh(e.target.checked)}
           />
@@ -210,10 +225,8 @@ export function SettingsView({
         <div>
           <Button
             variant="secondary"
-            onClick={() => {
-              void onRevokeConsent?.();
-              setStatusMessage("Outbound consent revoked for the active project. Zero requests will be sent.");
-            }}
+            disabled={!onRevokeConsent}
+            onClick={()=>onRevokeConsent && perform(onRevokeConsent,"Project approval revoked.")}
           >
             Revoke project outbound consent
           </Button>
@@ -234,7 +247,7 @@ export function SettingsView({
       >
         <strong>Optional AI providers (bring your own key)</strong>
         <div style={{ fontSize: "12px", color: "var(--radar-subtle)" }}>
-          Disabled by default. Core scanning, comparison, and exports require zero AI keys and zero accounts. Keys are origin-bound and never echoed back after saving.
+          Saving a key does not start a scan or enable OSV. Scan a local folder from Overview. For vulnerability checks, select Authorized online and review the public package keys after scanning.
         </div>
         <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "10px" }}>
           <label style={{ display: "flex", flexDirection: "column", gap: "4px", fontSize: "12px" }}>
@@ -296,38 +309,36 @@ export function SettingsView({
         <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
           <Button
             variant="secondary"
-            onClick={() => {
-              void onSaveAiKey?.(activePreset.id, aiBaseUrl, aiModelId, aiKeyInput);
-              if (aiKeyInput.trim()) {
-                setStoredAiKeys((prev) => ({ ...prev, [activePreset.id]: true }));
-                setAiKeyInput("");
-              }
-              setStatusMessage(`Saved ${activePreset.label} settings. Raw key cleared from UI input.`);
+            disabled={!onSaveAiKey}
+            onClick={()=>{
+              if(!onSaveAiKey) return;
+              const key=aiKeyInput;
+              setAiKeyInput("");
+              perform(()=>onSaveAiKey(activePreset.id,aiBaseUrl,aiModelId,key),"Profile saved for this session.",()=>{
+                if(key) setStoredAiKeys(prev=>({...prev,[activePreset.id]:true}));
+              });
             }}
           >
             Save AI profile
           </Button>
           <Button
             variant="secondary"
-            onClick={() => {
-              void onTestAiConnection?.(activePreset.id);
-              setStatusMessage(`Connection check requested for ${activePreset.label} (no automatic background probes).`);
-            }}
+            disabled={!onTestAiConnection}
+            onClick={()=>onTestAiConnection && perform(()=>onTestAiConnection(activePreset.id,aiBaseUrl),"Connection verified.")}
           >
             Test connection
           </Button>
           <Button
             variant="ghost"
-            onClick={() => {
-              void onDeleteAiKey?.(activePreset.id);
-              setStoredAiKeys((prev) => ({ ...prev, [activePreset.id]: false }));
-              setAiKeyInput("");
-              setStatusMessage(`Deleted stored key for ${activePreset.label}.`);
-            }}
+            disabled={!onDeleteAiKey}
+            onClick={()=>onDeleteAiKey && perform(()=>onDeleteAiKey(activePreset.id),"Session key deleted.",()=>{
+              setStoredAiKeys(prev=>({...prev,[activePreset.id]:false}));setAiKeyInput("");
+            })}
           >
             Delete AI key
           </Button>
         </div>
+
       </section>
 
       <section
@@ -353,10 +364,14 @@ export function SettingsView({
             min={1}
             max={100}
             className="radar-input"
+            disabled={!onApplyRetention}
             value={keepLatest}
             onChange={(e) => setKeepLatest(Math.max(1, Number(e.target.value) || 1))}
             style={{ width: "80px" }}
           />
+          {onApplyRetention && <Button variant="secondary" onClick={()=>{
+            if(window.confirm("Remove older snapshots from this project?")) perform(()=>onApplyRetention(keepLatest),"Retention applied.");
+          }}>Apply retention</Button>}
         </div>
         <div style={{ fontSize: "12px", color: "var(--radar-subtle)" }}>
           Clearing the advisory cache removes cached responses only — saved scan snapshots remain untouched. Resetting settings restores defaults without deleting projects or repository files.
@@ -364,23 +379,17 @@ export function SettingsView({
         <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
           <Button
             variant="secondary"
-            onClick={() => {
-              void onClearCache?.();
-              setStatusMessage("Advisory cache cleared. Saved project scan snapshots were kept intact.");
-            }}
+            disabled={!onClearCache}
+            onClick={()=>onClearCache && perform(onClearCache,"Advisory cache cleared. Saved project scan snapshots were kept intact.")}
           >
             Clear advisory cache
           </Button>
           <Button
             variant="secondary"
-            onClick={() => {
-              void onResetSettings?.();
-              setWatchLockfiles(false);
-              setDailyRefresh(false);
-              setKeepLatest(10);
-              onThemeChange("system");
-              setStatusMessage("Settings reset to local-only defaults. Projects and snapshots were preserved.");
-            }}
+            disabled={!onResetSettings}
+            onClick={()=>onResetSettings && perform(onResetSettings,"Local settings reset.",()=>{
+              setWatchLockfiles(false);setDailyRefresh(false);setKeepLatest(10);onThemeChange("system");
+            })}
           >
             Reset settings
           </Button>

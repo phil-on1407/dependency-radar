@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import {
   DEFAULT_BRAND,
@@ -7,7 +7,10 @@ import {
   type ScanReport,
 } from "@philon-radar/contracts";
 import { App } from "./App.js";
-import type { DemoCaseId, DesktopBridge } from "./bridge.js";
+import { invoke } from "@tauri-apps/api/core";
+import type { DesktopBridge } from "./bridge.js";
+type DemoCaseId = "A" | "B" | "C" | "D";
+vi.mock("@tauri-apps/api/core",()=>({invoke:vi.fn()}));
 
 function makeScanEnvelope(caseId: DemoCaseId): ProtocolEnvelope<ScanReport> {
   const isD = caseId === "D";
@@ -365,64 +368,77 @@ function makeCompareEnvelope(
   };
 }
 
-describe("Offline desktop demo journey (B -> report-builder -> C -> D)", () => {
-  it("walks from B to report-builder, compares C as resolved, and keeps D unverified with retry", async () => {
-    const demoScan = vi.fn(async (caseId: DemoCaseId, _retryKey?: string) =>
-      makeScanEnvelope(caseId),
-    );
-    const demoCompare = vi.fn(async (from: DemoCaseId, to: DemoCaseId) =>
-      makeCompareEnvelope(from, to),
-    );
-    const bridge: DesktopBridge = {
-      async getAppInfo() {
-        return {
-          brand: DEFAULT_BRAND,
-          version: "0.1.0",
-          protocolMajor: 1,
-          protocolSchemaVersion: "1.0.0",
-          localOnlyDefault: true,
-        };
-      },
-      demoScan,
-      demoCompare,
-    };
+// Synthetic responses stay in the test harness. The application only calls
+// open_project, refresh_project and the selected project's stored history.
+function testScan(id:DemoCaseId):ProtocolEnvelope<ScanReport>{
+  const e=makeScanEnvelope(id);
+  return {...e,coverage:{...e.coverage,sources:[]},payload:{...e.payload,scan:{...e.payload.scan,
+    projectKey:"test-project", mode:"offline_index", isSample:false,
+  }}};
+}
 
-    render(<App bridge={bridge} />);
+async function openTestProject(refreshProject?: DesktopBridge["refreshProject"]){
+  const bridge:DesktopBridge={
+    getAppInfo:async()=>({brand:DEFAULT_BRAND,version:"0.1.0",protocolMajor:1,protocolSchemaVersion:"1.0.0",localOnlyDefault:true}),
+    openProject:async()=>testScan("B"),
+    ...(refreshProject ? {refreshProject} : {}),
+  };
+  render(<App bridge={bridge}/>);
+  fireEvent.click(screen.getByRole("button",{name:"Open project"}));
+  fireEvent.change(screen.getByLabelText("Local repository path"),{target:{value:"/test/shop-demo"}});
+  fireEvent.click(screen.getByRole("button",{name:"Scan locally"}));
+  await screen.findByRole("heading",{name:"Security overview"});
+}
 
-    // 1. Open sample explicitly (starts at B with persistent sample label).
-    fireEvent.click(screen.getByRole("button", { name: "Try sample" }));
-    expect(await screen.findByText("Sample project")).toBeInTheDocument();
-    expect(await screen.findByText("1 of 2 paths still uses an affected version")).toBeInTheDocument();
-
-    // 2. Navigate to Dependencies and confirm report-builder is selected in inspector.
-    fireEvent.click(screen.getByRole("button", { name: "Review findings" }));
-    expect(await screen.findByText("lodash@4.17.20")).toBeInTheDocument();
-    expect(screen.getByText("1 path(s) still affected")).toBeInTheDocument();
-
-    // Keyboard arrow navigation works inside the listbox.
-    const reportRow = document.querySelector<HTMLButtonElement>(
-      '[data-row-key="path:report-builder:lodash"]',
-    );
-    expect(reportRow).not.toBeNull();
-    fireEvent.keyDown(reportRow as HTMLButtonElement, { key: "Enter" });
-    expect(screen.getByRole("complementary", { name: "Risk inspector" })).toHaveTextContent(
-      "report-builder",
-    );
-
-    // 3. Compare B with C -> Resolved in lockfile.
-    fireEvent.click(screen.getByRole("button", { name: "Compare B with C" }));
-    expect(await screen.findByText("Resolved in lockfile")).toBeInTheDocument();
-    expect(screen.queryByText("Unverified")).not.toBeInTheDocument();
-
-    // 4. Switch Compared with to D -> Unverified (zero Resolved labels) + Retry lookup works.
-    fireEvent.change(screen.getByLabelText("Compared with"), { target: { value: "D" } });
-    expect(await screen.findByText("One version could not be checked")).toBeInTheDocument();
-    expect(screen.queryByText("Resolved in lockfile")).not.toBeInTheDocument();
-    expect(screen.getAllByText("Unverified").length).toBeGreaterThanOrEqual(2);
-
-    fireEvent.click(screen.getAllByRole("button", { name: "Retry lookup" })[0] as HTMLElement);
-    await waitFor(() => {
-      expect(demoScan).toHaveBeenCalledWith("D", "npm/lodash@4.17.21");
+describe("Project comparison",()=>{
+  it("shows the affected parent and rechecks saved B against C and D without fixture commands",async()=>{
+    vi.mocked(invoke).mockImplementation(async (cmd, args)=>{
+      if(cmd==="project_history")return [{scanId:"scan_demo_B",status:"completed",mode:"offline_index",endedAt:"2026-12-19T00:00:00Z"}];
+      if(cmd==="compare_snapshots")return makeCompareEnvelope("B",(args as {targetScanId:string}).targetScanId==="scan_demo_C"?"C":"D").payload;
+      return [];
     });
+    const refresh=vi.fn().mockResolvedValueOnce(testScan("C")).mockResolvedValueOnce(testScan("D"));
+    await openTestProject(refresh);
+    fireEvent.click(screen.getByRole("button",{name:/Review fix 4.17.21/}));
+    expect(screen.getByRole("complementary",{name:"Risk inspector"})).toHaveTextContent("report-builder");
+    for(const outcome of ["resolved in lockfile","unverified"]){
+      fireEvent.click(screen.getByRole("button",{name:"Rescan"}));
+      await screen.findByRole("heading",{name:"Security overview"});
+      fireEvent.click(screen.getByRole("button",{name:"Compare"}));
+      fireEvent.click(await screen.findByRole("button",{name:"Compare with current"}));
+      expect(await screen.findByRole("heading",{name:outcome})).toBeTruthy();
+    }
+    expect(refresh).toHaveBeenCalledTimes(2);
+    expect(vi.mocked(invoke).mock.calls.every(([cmd])=>!cmd.startsWith("demo"))).toBe(true);
   });
+});
+
+it("opens the network, filters affected routes and selects a physical copy", async () => {
+  await openTestProject();
+  expect(await screen.findByRole("heading",{name:"Security overview"})).toBeTruthy();
+  expect(screen.getByRole("heading",{name:"Findings by severity"})).toBeTruthy();
+  fireEvent.click(screen.getByRole("button",{name:"Dependencies"}));
+  fireEvent.click(screen.getByRole("button",{name:"Graph"}));
+  expect(screen.getByRole("button",{name:/lodash 4.17.21/})).toBeTruthy();
+  fireEvent.click(screen.getByRole("checkbox",{name:"Affected paths only"}));
+  expect(screen.queryByRole("button",{name:/lodash 4.17.21/})).toBeNull();
+  fireEvent.click(screen.getByRole("button",{name:/lodash 4.17.20/}));
+  expect(screen.getByRole("complementary",{name:"Risk inspector"})).toHaveTextContent("report-builder");
+  expect(screen.getByRole("heading",{name:"Dependency paths"})).toBeTruthy();
+  expect(screen.queryByRole("button",{name:/upgrade plan/i})).toBeNull();
+  fireEvent.click(screen.getByRole("button",{name:"Review fix"}));
+  expect(screen.getByRole("heading",{name:"Review fixes"})).toBeTruthy();
+});
+
+it("filters the workspace heatmap by an unknown score and opens both evidence paths", async () => {
+  await openTestProject();
+  const cell=await screen.findByRole("button",{name:/Unknown, 1 known findings/});
+  fireEvent.click(cell);
+  expect(cell).toHaveAttribute("aria-pressed","true");
+  fireEvent.click(screen.getByRole("button",{name:/Review fix 4.17.21/}));
+  expect(screen.getByText("shop-demo → order-api → lodash")).toBeTruthy();
+  expect(screen.getByText("shop-demo → report-builder → lodash")).toBeTruthy();
+  expect(screen.getByRole("complementary",{name:"Risk inspector"})).toHaveTextContent("Unknown");
+  fireEvent.keyDown(window,{key:"k",metaKey:true});
+  expect(screen.getByLabelText("Search dependencies")).toHaveFocus();
 });

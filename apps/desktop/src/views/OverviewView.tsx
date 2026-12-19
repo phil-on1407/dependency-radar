@@ -1,4 +1,6 @@
-import type { ProtocolEnvelope, ScanReport } from "@philon-radar/contracts";
+import { ScanEvidence } from "./ScanProgress.js";
+import { SecurityOverview } from "./SecurityOverview.js";
+import type { Finding, ProtocolEnvelope, ScanReport } from "@philon-radar/contracts";
 import {
   AlertTriangleIcon,
   Button,
@@ -8,15 +10,14 @@ import {
 
 export interface OverviewViewProps {
   envelope: ProtocolEnvelope<ScanReport>;
-  title: string;
-  subtitle: string;
-  isSample: boolean;
+  savedView: boolean;
+  onRescan: () => void;
+  onPick: (finding: Finding)=>void;
+  onSeeAll: ()=>void;
+  onInspectPackage: (name:string)=>void;
   rootExists?: boolean | undefined;
   scanning?: boolean | undefined;
-  controls?: React.ReactNode;
-  walkthrough?: React.ReactNode;
   onRetryLookup?: (() => void) | undefined;
-  onCancelScan?: (() => void) | undefined;
   onReviewFindings: () => void;
   onViewDependencies: () => void;
   onDrillDownUnresolved: () => void;
@@ -25,15 +26,14 @@ export interface OverviewViewProps {
 
 export function OverviewView({
   envelope,
-  title,
-  subtitle,
-  isSample,
+  savedView,
+  onRescan,
+  onPick,
+  onSeeAll,
+  onInspectPackage,
   rootExists = true,
   scanning = false,
-  controls,
-  walkthrough,
   onRetryLookup,
-  onCancelScan,
   onReviewFindings,
   onViewDependencies,
   onDrillDownUnresolved,
@@ -41,7 +41,6 @@ export function OverviewView({
 }: OverviewViewProps) {
   const { coverage, payload } = envelope;
   const affectedRouteCount = payload.counts.affectedRoutes;
-  const unknownRouteCount = payload.counts.unknownRoutes;
   const zeroChecked = coverage.checkedCount === 0;
   const isIncomplete = !coverage.complete || zeroChecked;
   const freshnessLabels = coverage.sources
@@ -49,27 +48,15 @@ export function OverviewView({
     .join(" · ");
 
   return (
-    <div style={{ maxWidth: "820px" }}>
-      <h1 className="demo-heading">{title}</h1>
-      <p className="demo-subtitle">{subtitle}</p>
+    <div className="security-overview">
+      <div className="v2-between v2-overview-head">
+        <h1>Security overview</h1>
+        <small>Last scan · {new Date(payload.scan.endedAt).toLocaleString()}</small>
+      </div>
 
-      {controls && <div className="demo-toolbar-controls">{controls}</div>}
+      <ScanEvidence key={`evidence-${envelope.scanId}`} envelope={envelope} saved={savedView} onRescan={onRescan} disabled={scanning||!rootExists} />
 
-      {scanning && onCancelScan && (
-        <Callout
-          tone="warning"
-          icon={<AlertTriangleIcon size={16} />}
-          title="Scan in progress"
-          description="You can switch views while this scan finishes, or cancel it without replacing the last good snapshot."
-          action={
-            <Button variant="secondary" onClick={onCancelScan}>
-              Cancel scan
-            </Button>
-          }
-        />
-      )}
-
-      {!rootExists && !isSample && (
+      {!rootExists && (
         <Callout
           tone="warning"
           icon={<AlertTriangleIcon size={16} />}
@@ -78,13 +65,33 @@ export function OverviewView({
         />
       )}
 
+      {envelope.issues.length > 0 && (
+        <details open={envelope.issues.length <= 3}>
+          <summary>Scan issues ({envelope.issues.length})</summary>
+          <ul style={{ overflowWrap: "anywhere" }}>
+            {envelope.issues.slice(0, 20).map((issue, index) => (
+              <li key={index}>
+                {issue.location && `${issue.location.file}${issue.location.line ? `:${issue.location.line}` : ""} · `}
+                {issue.message}
+              </li>
+            ))}
+          </ul>
+          {envelope.issues.length > 20 && <p>Showing the first 20 issues.</p>}
+        </details>
+      )}
+
+      {zeroChecked && payload.findings.length===0 && payload.occurrences.length>0 ? (
+        <InventoryOverview report={payload} onInspect={onInspectPackage} onView={onViewDependencies}/>
+      ) : <SecurityOverview key={envelope.scanId} envelope={envelope} onPick={onPick} onSeeAll={onSeeAll} onDependencies={onViewDependencies} />}
       {/* Never present zero findings with 0% coverage as a clean scan. */}
       {zeroChecked && affectedRouteCount === 0 ? (
         <Callout
           tone="warning"
           icon={<AlertTriangleIcon size={16} />}
           title="Advisory data has not been checked"
-          description={`0 of ${coverage.denominator} lookup key(s) were checked. Zero matches with 0% coverage is not a clean scan.`}
+          description={coverage.denominator === 0
+            ? "Local inventory shows locked dependencies. Advisory lookup was not requested."
+            : `0 of ${coverage.denominator} lookup key(s) were checked. Unchecked packages may still be affected.`}
           action={
             <Button variant="secondary" onClick={onViewDependencies}>
               View coverage
@@ -112,11 +119,7 @@ export function OverviewView({
       ) : affectedRouteCount > 0 ? (
         <Callout
           tone="critical"
-          title={
-            isSample
-              ? `${affectedRouteCount} of 2 paths still uses an affected version`
-              : `${affectedRouteCount} affected path(s) require review`
-          }
+          title={`${affectedRouteCount} affected path(s) require review`}
           description="Inspect the remaining parent path in Findings or Dependencies."
           action={
             <Button variant="primary" onClick={onReviewFindings}>
@@ -129,7 +132,7 @@ export function OverviewView({
           tone="success"
           icon={<CheckCircleIcon size={16} />}
           title="No matches in the checked packages"
-          description="Resolved in this lockfile. Installed copies have not been checked."
+          description="This result covers only the versions checked against the selected advisory source."
           action={
             <Button variant="secondary" onClick={onViewDependencies}>
               View coverage
@@ -137,27 +140,6 @@ export function OverviewView({
           }
         />
       )}
-
-      <div className="demo-overview-grid">
-        <div className="demo-stat">
-          <div className="demo-stat-label">Advisory groups</div>
-          <div className="demo-stat-value">
-            {payload.counts.advisoryGroups === null ? "Unknown" : payload.counts.advisoryGroups}
-          </div>
-        </div>
-        <div className="demo-stat">
-          <div className="demo-stat-label">Affected paths</div>
-          <div className="demo-stat-value">{affectedRouteCount}</div>
-        </div>
-        <div className="demo-stat">
-          <div className="demo-stat-label">Unknown paths</div>
-          <div className="demo-stat-value">{unknownRouteCount}</div>
-        </div>
-        <div className="demo-stat">
-          <div className="demo-stat-label">Physical copies</div>
-          <div className="demo-stat-value">{payload.counts.physicalOccurrences}</div>
-        </div>
-      </div>
 
       <section
         aria-label="Coverage and freshness"
@@ -196,7 +178,43 @@ export function OverviewView({
         </div>
       </section>
 
-      {walkthrough}
+
     </div>
   );
+}
+
+
+function InventoryOverview({report,onInspect,onView}:{
+  report:ScanReport;onInspect:(name:string)=>void;onView:()=>void;
+}) {
+  const packages=report.occurrences.filter(o=>o.relativeLocator);
+  const roots=new Set(report.occurrences.filter(o=>!o.relativeLocator).map(o=>o.id));
+  const direct=new Set(report.edges.flatMap(e=>roots.has(e.parentId) && e.target.kind==="occurrence" ? [e.target.id] : []));
+  const names=new Set(packages.map(o=>o.ecosystem+"/"+o.canonicalName));
+  const versions=new Set(packages.flatMap(o=>o.version.kind==="exact" ? [o.ecosystem+"/"+o.canonicalName+"@"+o.version.value] : []));
+  const preview=[...packages].sort((a,b)=>Number(direct.has(b.id))-Number(direct.has(a.id)) || a.canonicalName.localeCompare(b.canonicalName));
+  return <>
+    <div className="v2-panel metrics">
+      <button onClick={onView}>Dependencies<strong>{packages.length}</strong></button>
+      <div>Unique packages<strong>{names.size}</strong></div>
+      <div>Exact versions<strong>{versions.size}</strong></div>
+      <div>Direct dependencies<strong>{direct.size}</strong></div>
+    </div>
+    <section className="v2-panel">
+      <div className="v2-between">
+        <h2>Project inventory</h2>
+        <button className="v2-link" onClick={onView}>View dependencies →</button>
+      </div>
+      <div className="v2-table-wrap">
+        <table className="v2-table">
+          <thead><tr><th>Package</th><th>Version</th><th>Ecosystem</th><th>Source</th></tr></thead>
+          <tbody>{preview.slice(0,8).map(o=><tr key={o.id}>
+            <td><button className="v2-link" onClick={()=>onInspect(o.canonicalName)}>{o.canonicalName}</button></td>
+            <td>{o.version.kind==="exact"?o.version.value:"Unresolved"}</td>
+            <td>{o.ecosystem}</td><td>{o.sourceClassification.replaceAll("_"," ")}</td>
+          </tr>)}</tbody>
+        </table>
+      </div>
+    </section>
+  </>;
 }

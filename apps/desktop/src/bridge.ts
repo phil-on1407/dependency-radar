@@ -1,13 +1,12 @@
-import { invoke } from "@tauri-apps/api/core";
+import { Channel, invoke } from "@tauri-apps/api/core";
 import type {
   AppInfo,
-  ComparisonReport,
+  ProgressEvent,
   ProtocolEnvelope,
   ScanReport,
 } from "@philon-radar/contracts";
 
-export type DemoCaseId = "A" | "B" | "C" | "D";
-export type ScanModeKey = "local_only" | "authorized_online";
+export type ScanModeKey = "offline_index" | "local_only" | "authorized_online";
 
 export interface StoredScanSummaryDto {
   scanId: string;
@@ -40,17 +39,14 @@ export interface LoadedProjectSnapshot {
 
 export interface DesktopBridge {
   getAppInfo(): Promise<AppInfo>;
-  demoScan(caseId: DemoCaseId, retryKey?: string): Promise<ProtocolEnvelope<ScanReport>>;
-  demoCompare(
-    fromCase: DemoCaseId,
-    toCase: DemoCaseId,
-  ): Promise<ProtocolEnvelope<ComparisonReport>>;
+  refreshProject?(key: string, jobId: string, onProgress?: (event: ProgressEvent) => void): Promise<ProtocolEnvelope<ScanReport>>;
   listProjects?(): Promise<ProjectListItem[]>;
   openProject?(
     rootPath: string,
     mode: ScanModeKey,
     checkInstalled: boolean,
-    jobId?: string,
+    jobId: string,
+    onProgress?: (event: ProgressEvent) => void,
   ): Promise<ProtocolEnvelope<ScanReport>>;
   loadProjectSnapshot?(projectKey: string): Promise<LoadedProjectSnapshot>;
   relocateProject?(projectKey: string, newRootPath: string): Promise<unknown>;
@@ -95,38 +91,11 @@ export const tauriBridge: DesktopBridge = {
     );
   },
 
-  async demoScan(caseId: DemoCaseId, retryKey?: string): Promise<ProtocolEnvelope<ScanReport>> {
-    if (isTauriRuntime()) {
-      return invoke<ProtocolEnvelope<ScanReport>>("demo_scan", {
-        caseId,
-        retryKey: retryKey ?? null,
-      });
-    }
-    if (import.meta.env.DEV) {
-      const qs = new URLSearchParams({ case: caseId });
-      if (retryKey) qs.set("retry", retryKey);
-      return fetchDevJson<ProtocolEnvelope<ScanReport>>(`/api/demo/scan?${qs.toString()}`);
-    }
-    throw new Error("Native Tauri bridge is unavailable.");
+  async refreshProject(key, jobId, onProgress) {
+    return invoke<ProtocolEnvelope<ScanReport>>("refresh_project", {
+      key, jobId, onProgress: isTauriRuntime() ? new Channel<ProgressEvent>(onProgress) : undefined,
+    });
   },
-
-  async demoCompare(
-    fromCase: DemoCaseId,
-    toCase: DemoCaseId,
-  ): Promise<ProtocolEnvelope<ComparisonReport>> {
-    if (isTauriRuntime()) {
-      return invoke<ProtocolEnvelope<ComparisonReport>>("demo_compare", {
-        fromCase,
-        toCase,
-      });
-    }
-    if (import.meta.env.DEV) {
-      const qs = new URLSearchParams({ from: fromCase, to: toCase });
-      return fetchDevJson<ProtocolEnvelope<ComparisonReport>>(`/api/demo/compare?${qs.toString()}`);
-    }
-    throw new Error("Native Tauri bridge is unavailable.");
-  },
-
   async listProjects(): Promise<ProjectListItem[]> {
     if (isTauriRuntime()) {
       return invoke<ProjectListItem[]>("list_projects");
@@ -138,14 +107,15 @@ export const tauriBridge: DesktopBridge = {
     rootPath: string,
     mode: ScanModeKey,
     checkInstalled: boolean,
-    jobId?: string,
+    jobId: string,
+    onProgress?: (event: ProgressEvent) => void,
   ): Promise<ProtocolEnvelope<ScanReport>> {
     if (isTauriRuntime()) {
       return invoke<ProtocolEnvelope<ScanReport>>("open_project", {
         rootPath,
         mode,
         checkInstalled,
-        jobId: jobId ?? null,
+        jobId, onProgress: new Channel<ProgressEvent>(onProgress),
       });
     }
     throw new Error("Opening a local repository requires the desktop application.");

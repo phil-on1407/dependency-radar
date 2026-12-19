@@ -202,3 +202,16 @@
   border-radius: 999px;
   flex-shrink: 0;
 }
+
+.portfolio { max-width: 1100px; overflow-wrap: anywhere; container-type: inline-size; }
+.portfolio-tools { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.portfolio-tools input { flex: 1 1 220px; min-width: 0; }
+.portfolio article { border-top: 1px solid var(--radar-border); padding: 12px 0; font-size: 13px; }
+.portfolio-row { display: grid; gap: 10px; align-items: center; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+.portfolio-row small { color: var(--radar-subtle); font-size: 12px; }
+.portfolio-row button { white-space: normal; overflow-wrap: anywhere; min-height: 44px; height: auto; }
+.portfolio details { margin-top: 8px; }
+.portfolio summary { cursor: pointer; color: var(--radar-primary); }
+@container (min-width: 680px) {
+  .portfolio-row { grid-template-columns: 2fr 1fr 1.5fr minmax(115px, 1fr); }
+}

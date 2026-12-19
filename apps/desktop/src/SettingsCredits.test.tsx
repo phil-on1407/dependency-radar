@@ -87,9 +87,16 @@ describe("Settings and About & Credits (Step 27)", () => {
     expect(keyInput.value).toBe("");
 
     fireEvent.click(screen.getByRole("button", { name: "Test connection" }));
-    expect(onTest).toHaveBeenCalledWith("openai");
+    expect(onTest).toHaveBeenCalledWith("openai", "https://api.openai.com/v1");
 
     fireEvent.click(screen.getByRole("button", { name: "Delete AI key" }));
     expect(onDelete).toHaveBeenCalledWith("openai");
   });
+});
+
+it("never reports a failed native permission change as successful", async () => {
+  render(<SettingsView theme="light" onThemeChange={vi.fn()} onRevokeConsent={async()=>{throw new Error("denied");}} />);
+  fireEvent.click(screen.getByRole("button",{name:"Revoke project outbound consent"}));
+  expect(await screen.findByText(/Action failed/)).toBeTruthy();
+  expect(screen.queryByText("Project approval revoked.")).toBeNull();
 });

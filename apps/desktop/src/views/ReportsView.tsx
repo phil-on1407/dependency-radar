@@ -1,3 +1,4 @@
+import { Sbom } from "./Sbom.js";
 import { useMemo, useState } from "react";
 import type { ProtocolEnvelope, ScanReport } from "@philon-radar/contracts";
 import { Button, Callout } from "@philon-radar/ui";
@@ -111,6 +112,7 @@ export function ReportsView({ envelope }: ReportsViewProps) {
         </p>
       </div>
 
+      <Sbom key={envelope.scanId} scan={envelope.payload} />
       <Callout
         title="Default-redacted output"
         description="Absolute host paths, API tokens, raw lockfiles, and raw upstream advisory payloads are stripped automatically."

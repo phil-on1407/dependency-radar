@@ -6,7 +6,7 @@ import type { DesktopBridge } from "./bridge.js";
 
 describe("Accessibility and REVIEW.md keyboard journeys (Step 28)", () => {
   it("completes cold offline start, Settings consent inspection, and About & Credits navigation without interrupting work", async () => {
-    const demoScan = vi.fn();
+    const openProject = vi.fn();
     const bridge: DesktopBridge = {
       getAppInfo: async () => ({
         brand: DEFAULT_BRAND,
@@ -15,8 +15,7 @@ describe("Accessibility and REVIEW.md keyboard journeys (Step 28)", () => {
         protocolSchemaVersion: "1.0.0",
         localOnlyDefault: true,
       }),
-      demoScan,
-      demoCompare: vi.fn(),
+      openProject,
       listProjects: async () => [],
     };
 
@@ -24,9 +23,9 @@ describe("Accessibility and REVIEW.md keyboard journeys (Step 28)", () => {
 
     // Cold offline start displays quiet Welcome with no duplicate toolbar CTA.
     expect(await screen.findByRole("button", { name: "Open project" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Try sample" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Try sample" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Open sample" })).toBeNull();
-    expect(demoScan).not.toHaveBeenCalled();
+    expect(openProject).not.toHaveBeenCalled();
 
     // Navigate to Settings & Privacy (verifies local-only posture & zero egress).
     const settingsBtn = screen.getByRole("button", { name: "Settings" });

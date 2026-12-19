@@ -4,7 +4,7 @@ import { fileURLToPath } from "node:url";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(here, "../..");
-const ALLOWED_CASES = new Set(["A", "B", "C", "D"]);
+
 
 function runCli(args) {
   const bin = path.join(
@@ -28,9 +28,9 @@ function runCli(args) {
 }
 
 /** Dev-only bridge invoking the local compiled Rust CLI binary with strict allowlisted args. */
-export function localCliDemoPlugin() {
+export function localCliInfoPlugin() {
   return {
-    name: "philon-radar-local-cli-demo",
+    name: "philon-radar-local-cli-info",
     apply: "serve",
     configureServer(server) {
       server.middlewares.use((req, res, next) => {
@@ -45,41 +45,13 @@ export function localCliDemoPlugin() {
             res.end(runCli(["version", "--json"]));
             return;
           }
-          if (url.pathname === "/api/demo/scan") {
-            const caseId = (url.searchParams.get("case") ?? "").toUpperCase();
-            if (!ALLOWED_CASES.has(caseId)) {
-              res.statusCode = 400;
-              res.end(JSON.stringify({ error: "Invalid demo case." }));
-              return;
-            }
-            const args = ["demo", "scan", "--case", caseId, "--format", "json"];
-            const retry = url.searchParams.get("retry");
-            if (retry && /^[a-z0-9/@._-]+$/i.test(retry)) {
-              args.push("--retry", retry);
-            }
-            res.setHeader("Content-Type", "application/json");
-            res.end(runCli(args));
-            return;
-          }
-          if (url.pathname === "/api/demo/compare") {
-            const from = (url.searchParams.get("from") ?? "").toUpperCase();
-            const to = (url.searchParams.get("to") ?? "").toUpperCase();
-            if (!ALLOWED_CASES.has(from) || !ALLOWED_CASES.has(to)) {
-              res.statusCode = 400;
-              res.end(JSON.stringify({ error: "Invalid demo comparison cases." }));
-              return;
-            }
-            res.setHeader("Content-Type", "application/json");
-            res.end(runCli(["demo", "compare", "--from", from, "--to", to, "--format", "json"]));
-            return;
-          }
           res.statusCode = 404;
           res.end(JSON.stringify({ error: "Unknown dev bridge route." }));
         } catch (err) {
           res.statusCode = 500;
           res.end(
             JSON.stringify({
-              error: err instanceof Error ? err.message : "Failed to run local CLI demo bridge.",
+              error: err instanceof Error ? err.message : "Failed to run local CLI version check.",
             }),
           );
         }

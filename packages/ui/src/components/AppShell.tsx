@@ -2,6 +2,8 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNo
 import {
   ArrowLeftIcon,
   CloseIcon,
+  SearchIcon,
+  ChevronDownIcon,
   MonitorIcon,
   MoonIcon,
   PanelLeftIcon,
@@ -28,6 +30,9 @@ export interface AppShellProps {
   activeNavId: string;
   onSelectNav: (id: string) => void;
   toolbarTitle: ReactNode;
+  compactRail?: boolean;
+  onFind?: ((query: string) => void) | undefined;
+  onChooseProject?: () => void;
   toolbarMeta?: ReactNode;
   primaryAction?: ReactNode;
   inspectorTitle?: string;
@@ -76,6 +81,9 @@ export function AppShell({
   activeNavId,
   onSelectNav,
   toolbarTitle,
+  compactRail = false,
+  onFind,
+  onChooseProject,
   toolbarMeta,
   primaryAction,
   inspectorTitle = "Risk inspector",
@@ -109,7 +117,19 @@ export function AppShell({
 
   const isSinglePane = viewportWidth < 720;
   const isDrawerMode = viewportWidth < 960;
-  const effectiveRailCollapsed = viewportWidth < 1200 ? true : userRailCollapsed;
+  const search = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    const focus = (e: KeyboardEvent) => {
+      if (search.current && (e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        search.current.focus();
+        search.current.select();
+      }
+    };
+    window.addEventListener("keydown", focus);
+    return () => window.removeEventListener("keydown", focus);
+  }, []);
+  const effectiveRailCollapsed = viewportWidth < 1200 || compactRail || userRailCollapsed;
   const showRail = !isSinglePane || !inspectorOpen;
   const railWidthPx = isSinglePane ? 56 : effectiveRailCollapsed ? 56 : 212;
 
@@ -202,7 +222,88 @@ export function AppShell({
       : `${railWidthPx}px minmax(0, 1fr)`;
 
   return (
-    <div className="radar-shell" data-testid="app-shell">
+    <div className="radar-shell" data-testid="app-shell" data-view={activeNavId} data-compact={effectiveRailCollapsed}>
+      <header className="radar-toolbar">
+        <div className="radar-toolbar-left">
+          <div className="radar-wordmark"><RadarLogo size={32}/><span>{brandName}</span></div>
+          {viewportWidth >= 1200 && !compactRail && (
+            <Button
+              variant="icon"
+              aria-label={effectiveRailCollapsed ? "Expand navigation rail" : "Collapse navigation rail"}
+              title={effectiveRailCollapsed ? "Expand navigation rail" : "Collapse navigation rail"}
+              onClick={toggleRail}
+            >
+              <PanelLeftIcon size={16} />
+            </Button>
+          )}
+          {projectName && onChooseProject ? (
+            <button type="button" className="project-switch" title="Switch project" onClick={onChooseProject}>
+              <span className="radar-toolbar-title">{toolbarTitle}</span><ChevronDownIcon size={15}/>
+            </button>
+          ) : projectName ? <div className="radar-toolbar-title">{toolbarTitle}</div> : null}
+          {toolbarMeta}
+        </div>
+
+        <div className="radar-toolbar-right">
+          {onFind && <form className="top-search" role="search" onSubmit={e=>{
+            e.preventDefault();
+            onFind(search.current?.value.trim() ?? "");
+          }}>
+            <SearchIcon size={17}/>
+            <input type="search" ref={search} placeholder="Search" aria-label="Search dependencies" aria-keyshortcuts="Meta+k Control+k" />
+            <kbd>⌘ K</kbd>
+          </form>}
+          <div className="radar-theme-switch" role="group" aria-label="Appearance theme">
+            <button
+              type="button"
+              className="radar-theme-btn"
+              aria-label="Use system theme"
+              aria-pressed={theme === "system"}
+              title="System theme"
+              onClick={() => onThemeChange("system")}
+            >
+              <MonitorIcon size={14} />
+            </button>
+            <button
+              type="button"
+              className="radar-theme-btn"
+              aria-label="Use light theme"
+              aria-pressed={theme === "light"}
+              title="Light theme"
+              onClick={() => onThemeChange("light")}
+            >
+              <SunIcon size={14} />
+            </button>
+            <button
+              type="button"
+              className="radar-theme-btn"
+              aria-label="Use dark theme"
+              aria-pressed={theme === "dark"}
+              title="Dark theme"
+              onClick={() => onThemeChange("dark")}
+            >
+              <MoonIcon size={14} />
+            </button>
+          </div>
+
+          {inspectorContent && (
+            <button
+              ref={inspectorTriggerRef}
+              type="button"
+              className="radar-btn radar-btn-ghost radar-btn-icon"
+              aria-label={inspectorOpen ? "Hide inspector" : "Show inspector"}
+              aria-expanded={inspectorOpen}
+              title={inspectorOpen ? "Hide inspector" : "Show inspector"}
+              onClick={() => onInspectorOpenChange(!inspectorOpen)}
+            >
+              <PanelRightIcon size={16} />
+            </button>
+          )}
+
+          {primaryAction}
+        </div>
+      </header>
+
       <div className="radar-shell-body" style={{ gridTemplateColumns: gridColumns }}>
         {showRail && (
           <nav
@@ -210,24 +311,6 @@ export function AppShell({
             aria-label="Primary navigation"
             style={{ width: `${railWidthPx}px` }}
           >
-            <div className="radar-rail-brand" title={brandName}>
-              <RadarLogo size={20} />
-              {!effectiveRailCollapsed && !isSinglePane && <span>{brandName}</span>}
-            </div>
-
-            {projectName && !effectiveRailCollapsed && !isSinglePane && (
-              <div className="radar-rail-project" title={projectName}>
-                <span className="radar-rail-project-avatar" aria-hidden="true">
-                  {projectName.slice(0, 1).toUpperCase()}
-                </span>
-                <span className="radar-rail-project-name">{projectName}</span>
-              </div>
-            )}
-
-            {!effectiveRailCollapsed && !isSinglePane && (
-              <div className="radar-rail-section-label">Project</div>
-            )}
-
             <ul className="radar-nav-list">
               {primaryNav.map((item) => {
                 const active = item.id === activeNavId;
@@ -281,75 +364,7 @@ export function AppShell({
         )}
 
         <div className="radar-main-column">
-          <header className="radar-toolbar">
-            <div className="radar-toolbar-left">
-              {viewportWidth >= 1200 && (
-                <Button
-                  variant="icon"
-                  aria-label={effectiveRailCollapsed ? "Expand navigation rail" : "Collapse navigation rail"}
-                  title={effectiveRailCollapsed ? "Expand navigation rail" : "Collapse navigation rail"}
-                  onClick={toggleRail}
-                >
-                  <PanelLeftIcon size={16} />
-                </Button>
-              )}
-              <div className="radar-toolbar-title">{toolbarTitle}</div>
-              {toolbarMeta}
-            </div>
-
-            <div className="radar-toolbar-right">
-              <div className="radar-theme-switch" role="group" aria-label="Appearance theme">
-                <button
-                  type="button"
-                  className="radar-theme-btn"
-                  aria-label="Use system theme"
-                  aria-pressed={theme === "system"}
-                  title="System theme"
-                  onClick={() => onThemeChange("system")}
-                >
-                  <MonitorIcon size={14} />
-                </button>
-                <button
-                  type="button"
-                  className="radar-theme-btn"
-                  aria-label="Use light theme"
-                  aria-pressed={theme === "light"}
-                  title="Light theme"
-                  onClick={() => onThemeChange("light")}
-                >
-                  <SunIcon size={14} />
-                </button>
-                <button
-                  type="button"
-                  className="radar-theme-btn"
-                  aria-label="Use dark theme"
-                  aria-pressed={theme === "dark"}
-                  title="Dark theme"
-                  onClick={() => onThemeChange("dark")}
-                >
-                  <MoonIcon size={14} />
-                </button>
-              </div>
-
-              {inspectorContent && (
-                <button
-                  ref={inspectorTriggerRef}
-                  type="button"
-                  className="radar-btn radar-btn-ghost radar-btn-icon"
-                  aria-label={inspectorOpen ? "Hide inspector" : "Show inspector"}
-                  aria-expanded={inspectorOpen}
-                  title={inspectorOpen ? "Hide inspector" : "Show inspector"}
-                  onClick={() => onInspectorOpenChange(!inspectorOpen)}
-                >
-                  <PanelRightIcon size={16} />
-                </button>
-              )}
-
-              {primaryAction}
-            </div>
-          </header>
-
-          <main className="radar-main-scroll">{children}</main>
+          <main key={activeNavId} className="radar-main-scroll">{children}</main>
         </div>
 
         {!isDrawerMode && inspectorOpen && inspectorContent && (
@@ -373,6 +388,7 @@ export function AppShell({
                 >
                   Reset layout
                 </Button>
+                <Button variant="icon" aria-label="Close inspector" onClick={() => onInspectorOpenChange(false)}><CloseIcon size={18}/></Button>
               </div>
               <div className="radar-inspector-body">{inspectorContent}</div>
             </aside>

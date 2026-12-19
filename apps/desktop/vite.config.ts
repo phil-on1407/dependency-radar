@@ -1,9 +1,9 @@
 import { defineConfig } from "vitest/config";
 import react from "@vitejs/plugin-react";
-import { localCliDemoPlugin } from "./dev-cli-plugin.mjs";
+import { localCliInfoPlugin } from "./dev-cli-plugin.mjs";
 
 export default defineConfig({
-  plugins: [react(), localCliDemoPlugin()],
+  plugins: [react(), localCliInfoPlugin()],
   clearScreen: false,
   server: {
     port: 1420,

@@ -12,7 +12,7 @@ use philon_radar_core::{
     app_info, build_outbound_preview, build_portable_report,
     build_upgrade_plan as core_build_upgrade_plan, render_markdown_report, validate_external_url,
     write_report_atomically, AppInfo, ComparisonReport, DecisionAuditEntry, DemoCaseId,
-    OutboundPreview, ProtocolEnvelope, ReportExportOptions, ReportFormat, ReviewDecision, ScanMode,
+    OutboundPreview, ProgressEvent, ProtocolEnvelope, ReportExportOptions, ReportFormat, ReviewDecision, ScanMode,
     ScanReport, UpgradePlan, OSV_API_DESTINATION,
 };
 use philon_radar_engine::{
@@ -24,16 +24,7 @@ use philon_radar_storage::{Storage, StoredProjectPreferences, StoredScanSummary}
 use serde::{Deserialize, Serialize};
 
 fn resolve_fixtures_dir() -> Result<PathBuf, String> {
-    let dev_candidate =
-        PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../../examples/scan-cases");
-    if dev_candidate.is_dir() {
-        return Ok(dev_candidate);
-    }
-    let cwd_candidate = PathBuf::from("examples/scan-cases");
-    if cwd_candidate.is_dir() {
-        return Ok(cwd_candidate);
-    }
-    Err("Sample fixture directory (examples/scan-cases) was not found.".to_string())
+    Ok(PathBuf::new())
 }
 
 fn default_db_path() -> PathBuf {
@@ -108,12 +99,14 @@ impl DesktopState {
         Storage::open(&self.db_path).map_err(|e| e.to_string())
     }
 
-    fn register_job(&self, job_id: &str) -> CancellationFlag {
+    fn register_job(&self, job_id: &str) -> Result<CancellationFlag,String> {
         let flag = CancellationFlag::new();
-        if let Ok(mut map) = self.active_jobs.lock() {
-            map.insert(job_id.to_string(), flag.clone());
+        let mut jobs = self.active_jobs.lock().map_err(|_| "Job registry unavailable.")?;
+        if !jobs.is_empty() {
+            return Err("A repository scan is already running. Wait for it to finish or cancel it.".into());
         }
-        flag
+        jobs.insert(job_id.to_owned(),flag.clone());
+        Ok(flag)
     }
 
     fn finish_job(&self, job_id: &str) {
@@ -160,6 +153,7 @@ pub struct LoadedProjectSnapshot {
 fn parse_scan_mode(mode: &str) -> Result<ScanMode, String> {
     match mode {
         "local_only" | "local-only" => Ok(ScanMode::LocalOnly),
+        "offline_index" => Ok(ScanMode::OfflineIndex),
         "authorized_online" | "online" => Ok(ScanMode::AuthorizedOnline),
         other => Err(format!("Invalid scan mode '{other}'.")),
     }
@@ -217,32 +211,47 @@ pub fn open_project_with_state(
     check_installed: bool,
     job_id: Option<&str>,
 ) -> Result<ProtocolEnvelope<ScanReport>, String> {
+    let job = job_id.unwrap_or("open-project");
+    let flag = state.register_job(job)?;
+    let result = scan_folder(state,root_path,mode,check_installed,&flag,None);
+    state.finish_job(job);
+    result
+}
+
+fn scan_folder(
+    state:&DesktopState, root_path:&str, mode:&str, check_installed:bool,
+    cancel:&CancellationFlag, channel:Option<tauri::ipc::Channel<ProgressEvent>>,
+) -> Result<ProtocolEnvelope<ScanReport>,String> {
     let root = Path::new(root_path);
     if !root.is_dir() {
         return Err("Selected project folder does not exist or is not readable.".to_string());
     }
     let scan_mode = parse_scan_mode(mode)?;
-    let cancel = match job_id {
-        Some(id) => state.register_job(id),
-        None => CancellationFlag::new(),
-    };
-
     let mut store = state.open_storage()?;
-    let result = run_repository_scan(RepositoryScanOptions {
+    let project=philon_radar_engine::project_key_for_root(root).map_err(|e|e.to_string())?;
+    let consent=if scan_mode==ScanMode::AuthorizedOnline { philon_radar_engine::portfolio::consent(&store,&project) }else{None};
+    let live=consent.as_ref().map(|policy|philon_radar_engine::live::Live{db:&state.db_path,policy,cancel});
+    let options = RepositoryScanOptions {
         root,
         mode: scan_mode,
         check_installed,
         destination: OSV_API_DESTINATION,
-        consent_policy: None,
-        lookup: None,
+        consent_policy: consent.as_ref(),
+        lookup: live.as_ref().map(|client|client as &dyn philon_radar_core::AdvisoryLookup),
         storage: Some(&mut store),
-        cancel: &cancel,
-    });
-    if let Some(id) = job_id {
-        state.finish_job(id);
+        cancel,
+    };
+    let index = state.db_path.with_extension("osv.sqlite3");
+    let envelope = philon_radar_engine::scan::scan_with_progress(
+        options, (scan_mode==ScanMode::OfflineIndex).then_some(index.as_path()),
+        |event| { if let Some(progress) = &channel { let _ = progress.send(event); } },
+    ).map_err(|e| e.to_string())?;
+    if envelope.payload.scan.is_sample || envelope.payload.scan.project_key != project {
+        return Err("Unexpected scan identity. Reopen the selected folder.".into());
     }
-
-    let envelope = result.map_err(|e| e.to_string())?;
+    if envelope.status==philon_radar_core::EnvelopeStatus::Canceled {
+        return Ok(envelope);
+    }
     let existing_filters = store
         .get_project_preferences(&envelope.payload.scan.project_key)
         .map_err(|e| e.to_string())?
@@ -347,8 +356,85 @@ pub fn get_project_filters_with_state(
         .map_err(|e| e.to_string())
 }
 
+// Register before scheduling so an immediate Cancel reaches the worker.
+// Keep cleanup on this side of the join, including failed reads and panics.
+async fn run_job(
+    state: &DesktopState,
+    id: String,
+    work: impl FnOnce(&DesktopState,&CancellationFlag)->Result<ProtocolEnvelope<ScanReport>,String> + Send + 'static,
+) -> Result<ProtocolEnvelope<ScanReport>,String> {
+    let cancel=state.register_job(&id)?;
+    let worker_state=state.clone();
+    let result=tauri::async_runtime::spawn_blocking(move || work(&worker_state,&cancel)).await;
+    state.finish_job(&id);
+    result.map_err(|_| "The repository scan was interrupted.")?
+}
+
 mod commands {
     use super::*;
+    #[tauri::command]
+    pub fn kev_catalog(raw:String)->Result<serde_json::Value,String>{philon_radar_engine::portfolio::kev(&raw)}
+    #[tauri::command]
+    pub fn portfolio(state:tauri::State<'_,DesktopState>)->Result<Vec<philon_radar_engine::portfolio::Row>,String>{
+        philon_radar_engine::portfolio::rows(&state.open_storage()?).map_err(|_|"Unable to read project history.".into())
+    }
+    #[tauri::command]
+    pub fn review_snapshot_keys(state:tauri::State<'_,DesktopState>, key:String, scan_id:String)->Result<Vec<String>,String>{
+        let store=state.open_storage()?;
+        let env=store.latest_good_scan(&key).map_err(|_|"Cannot read this project.")?.ok_or("Scan the project first.")?;
+        if env.scan_id!=scan_id || env.payload.scan.project_key!=key || env.payload.scan.is_sample ||
+            env.payload.scan.mode!=ScanMode::AuthorizedOnline {
+            return Err("This snapshot is no longer current. Rescan first.".into());
+        }
+        let preview=build_outbound_preview(OSV_API_DESTINATION,&env.payload.occurrences,None).map_err(|_|"Invalid destination.")?;
+        Ok(preview.candidate_public_keys)
+    }
+
+    #[tauri::command]
+    pub fn portfolio_consent(state:tauri::State<'_,DesktopState>,key:String,keys:Vec<String>)->Result<(),String>{
+        let mut store=state.open_storage()?;
+        if keys.is_empty(){
+            store.revoke_consent_policy(&key,OSV_API_DESTINATION).map_err(|_|"Cannot revoke consent.")?;
+        }else{
+            let env=store.latest_good_scan(&key).map_err(|_|"No project.")?.ok_or("Scan the project first.")?;
+            let preview=build_outbound_preview(OSV_API_DESTINATION,&env.payload.occurrences,None).map_err(|_|"Invalid destination.")?;
+            if env.payload.scan.is_sample || env.payload.scan.project_key!=key || env.payload.scan.mode!=ScanMode::AuthorizedOnline || keys!=preview.candidate_public_keys{return Err("Project changed. Review the public keys again.".into())}
+            store.save_consent_policy(&key,OSV_API_DESTINATION,"remembered",&keys.into_iter().collect()).map_err(|_|"Cannot save permissions.")?;
+        }
+        Ok(())
+    }
+    #[tauri::command]
+    pub async fn refresh_project(
+        state:tauri::State<'_,DesktopState>, key:String, job_id:String,
+        on_progress:tauri::ipc::Channel<ProgressEvent>,
+    )->Result<ProtocolEnvelope<ScanReport>,String>{
+        run_job(&state,job_id,move |state,cancel|{
+            let store=state.open_storage()?;
+            let root=store.get_local_root(&key).map_err(|_|"Missing project.")?.ok_or("Missing project.")?;
+            if philon_radar_engine::project_key_for_root(Path::new(&root)).map_err(|_|"Root unavailable.")?!=key{return Err("Project root changed. Open the new location first.".into())}
+            let mode=store.get_project_preferences(&key).map_err(|_|"Missing project settings.")?.map_or("local_only".into(),|p|p.scan_mode);
+            scan_folder(state,&root,&mode,false,cancel,Some(on_progress))
+        }).await
+    }
+    #[tauri::command]
+    pub async fn offline_index(state:tauri::State<'_,DesktopState>, operation:String,input:Option<String>,sha256:Option<String>)->Result<Vec<philon_radar_engine::offline::Preview>,String>{
+        let path=state.db_path.with_extension("osv.sqlite3");
+        tauri::async_runtime::spawn_blocking(move||philon_radar_engine::index_action(&path,&operation,input.as_deref().map(Path::new),sha256.as_deref())).await.map_err(|_|"Index job interrupted.")?
+    }
+
+    #[tauri::command]
+    pub async fn usage(state:tauri::State<'_,DesktopState>,project_key:String,package:String)->Result<philon_radar_local::usage::Review,String>{
+        let root=state.open_storage()?.get_local_root(&project_key).map_err(|_|"Cannot load project.")?.ok_or("Select a saved project.")?;
+        tauri::async_runtime::spawn_blocking(move||philon_radar_local::usage::review(Path::new(&root),&package,true)).await.map_err(|_|"Review interrupted.")?
+    }
+
+    #[tauri::command]
+    pub fn sbom(scan:ScanReport, artifact:String, document:Option<serde_json::Value>)->Result<serde_json::Value,String>{
+        match document {
+            Some(doc)=>philon_radar_core::sbom::compare(&scan,&artifact,&doc),
+            None=>philon_radar_core::sbom::export(&scan,&artifact),
+        }
+    }
 
     /// Restricted command returning application identity and version from the shared Rust core.
     #[tauri::command]
@@ -442,14 +528,17 @@ mod commands {
     }
 
     #[tauri::command]
-    pub fn open_project(
+    pub async fn open_project(
         state: tauri::State<'_, DesktopState>,
         root_path: String,
         mode: String,
         check_installed: bool,
-        job_id: Option<String>,
+        job_id: String,
+        on_progress: tauri::ipc::Channel<ProgressEvent>,
     ) -> Result<ProtocolEnvelope<ScanReport>, String> {
-        open_project_with_state(&state, &root_path, &mode, check_installed, job_id.as_deref())
+        run_job(&state,job_id,move |state,cancel| {
+            scan_folder(state,&root_path,&mode,check_installed,cancel,Some(on_progress))
+        }).await
     }
 
     #[tauri::command]
@@ -503,6 +592,16 @@ mod commands {
     #[tauri::command]
     pub fn build_upgrade_plan(report: ScanReport) -> UpgradePlan {
         core_build_upgrade_plan(&report, None, None)
+    }
+
+    #[tauri::command]
+    pub fn project_trend(state: tauri::State<'_, DesktopState>, project_key: String) -> Result<Vec<serde_json::Value>, String> {
+        state.open_storage()?.trend(&project_key).map_err(|_| "Cannot read scan history.".into())
+    }
+
+    #[tauri::command]
+    pub fn project_history(state:tauri::State<'_,DesktopState>,project_key:String)->Result<Vec<StoredScanSummary>,String>{
+        state.open_storage()?.list_scans(&project_key).map_err(|_|"Cannot list project scans.".into())
     }
 
     #[tauri::command]
@@ -679,6 +778,32 @@ mod commands {
     }
 
     #[tauri::command]
+    pub fn configure_session_provider(state:tauri::State<'_,DesktopState>,profile_id:String,base_url:String,model_id:String,raw_secret:String)->Result<(),String>{
+        let mut registry=state.ai_registry.lock().map_err(|_|"AI registry unavailable.")?;
+        let mut profile=registry.get_profile(&profile_id).map_err(|_|"Unknown provider.")?;
+        profile.base_url=base_url;
+        profile.model_id=model_id;
+        profile.enabled=true;
+        registry.save_profile(profile).map_err(|_|"Invalid provider origin.")?;
+        if !raw_secret.is_empty(){
+            registry.set_secret_for_profile(&profile_id,raw_secret,state.ai_secrets.as_ref()).map_err(|_|"Key rejected.")?;
+        }
+        Ok(())
+    }
+
+    #[tauri::command]
+    pub async fn test_saved_origin(state:tauri::State<'_,DesktopState>,profile_id:String,base_url:String)->Result<(),String>{
+        let state=state.inner().clone();
+        tauri::async_runtime::spawn_blocking(move||{
+            let registry=state.ai_registry.lock().map_err(|_|"AI registry unavailable.")?;
+            let profile=registry.get_profile(&profile_id).map_err(|_|"Unknown provider.")?;
+            if !profile.enabled || profile.base_url!=base_url{return Err("Save the displayed origin before testing.".to_string())}
+            registry.test_connection(&profile_id,state.ai_secrets.as_ref(),&UreqAiTransport,&CancellationHandle::new())
+                .map(|_|()).map_err(|_|"Connection failed. Check the profile, endpoint and session key.".to_string())
+        }).await.map_err(|_|"Connection test interrupted.")?
+    }
+
+    #[tauri::command]
     pub fn save_ai_profile(
         state: tauri::State<'_, DesktopState>,
         profile: ProviderProfile,
@@ -797,9 +922,12 @@ pub fn run() {
     tauri::Builder::default()
         .manage(DesktopState::default())
         .invoke_handler(tauri::generate_handler![
+            commands::usage,
+            commands::review_snapshot_keys,
+            commands::kev_catalog,commands::portfolio,commands::portfolio_consent,commands::refresh_project,
+            commands::sbom,
+            commands::offline_index,
             commands::get_app_info,
-            commands::demo_scan,
-            commands::demo_compare,
             commands::discover_project,
             commands::scan_project,
             commands::preview_outbound_consent,
@@ -812,6 +940,8 @@ pub fn run() {
             commands::save_project_filters,
             commands::get_project_filters,
             commands::build_upgrade_plan,
+            commands::project_trend,
+            commands::project_history,
             commands::compare_snapshots,
             commands::save_review_decision,
             commands::renew_review_decision,
@@ -827,6 +957,7 @@ pub fn run() {
             commands::reset_app_settings,
             commands::open_external_url,
             commands::list_ai_profiles,
+            commands::configure_session_provider,commands::test_saved_origin,
             commands::save_ai_profile,
             commands::set_ai_secret,
             commands::delete_ai_secret,
@@ -874,6 +1005,31 @@ mod tests {
     fn demo_scan_rejects_unknown_case() {
         let err = demo_scan("Z".to_string(), None).unwrap_err();
         assert!(err.contains("Invalid demo case"));
+    }
+
+    #[test]
+    fn pnpm_project_preserves_both_peer_routes_and_source_selection() {
+        let dir = tempdir().unwrap();
+        let state = DesktopState::with_db_path(dir.path().join("desktop.sqlite3"));
+        let root = dir.path().join("web");
+        fs::create_dir(&root).unwrap();
+        fs::write(
+            root.join("pnpm-lock.yaml"),
+            include_str!("../../../../fixtures/pnpm/pnpm-lock.yaml"),
+        ).unwrap();
+        let env = open_project_with_state(&state, root.to_str().unwrap(), "local_only", false, None).unwrap();
+        assert!(env.coverage.complete);
+        let tree = philon_radar_core::build_dependency_tree(&env.payload, 100);
+        let rows: Vec<_> = tree.nodes.iter().filter(|n| n.canonical_name == "shared").collect();
+        assert_eq!(rows.len(), 2);
+        assert_eq!(rows[0].occurrence_id, rows[1].occurrence_id);
+        assert_ne!(rows[0].scope, rows[1].scope);
+        assert_eq!(rows[0].source_locator.as_deref(), Some("pnpm-lock.yaml"));
+        let graph = philon_radar_core::build_why_installed_graph(&env.payload, &rows[0].occurrence_id, 10, 40);
+        assert_eq!(graph.paths.len(), 2);
+        for row in rows {
+            assert!(graph.paths.iter().any(|path| path.path_id == row.path_id));
+        }
     }
 
     #[test]
@@ -933,7 +1089,8 @@ mod tests {
         assert!(list_after[0].root_exists);
 
         // Active job cancellation flips the registered CancellationFlag.
-        let flag = state.register_job("job-cancel");
+        let flag = state.register_job("job-cancel").unwrap();
+        assert!(state.register_job("overlap").is_err());
         assert!(state.cancel_job("job-cancel"));
         assert!(flag.is_canceled());
         state.finish_job("job-cancel");

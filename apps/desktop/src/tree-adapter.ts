@@ -64,7 +64,7 @@ export function buildTreeNodesFromScanEnvelope(
     }
   }
 
-  let roots = report.occurrences.filter((o) => (inDegree.get(o.id) ?? 0) === 0);
+  let roots = report.occurrences.filter((o) => !o.relativeLocator || (inDegree.get(o.id) ?? 0) === 0);
   roots.sort((a, b) => a.workspace.localeCompare(b.workspace) || a.id.localeCompare(b.id));
   if (roots.length === 0 && report.occurrences[0]) {
     roots = [report.occurrences[0]];
@@ -133,7 +133,7 @@ export function buildTreeNodesFromScanEnvelope(
       occurrenceId: occ.id,
       parentPathId: frame.parentPathId,
       workspace: ws,
-      packageName: occ.originalName,
+      packageName: frame.alias ?? occ.originalName,
       canonicalName: occ.canonicalName,
       version: ver,
       alias: frame.alias,
@@ -168,7 +168,7 @@ export function buildTreeNodesFromScanEnvelope(
         parentPathId: pathId,
         segments: [...frame.segments, seg],
         depth: frame.depth + 1,
-        edgeKind: edge.kind,
+        edgeKind: frame.edgeKind === "dev" || frame.edgeKind === "optional" ? frame.edgeKind : edge.kind,
         alias: edge.requestedName !== child.canonicalName ? edge.requestedName : null,
         sourceLocator: edge.sourceLocation.file,
         sourceLineSpan: edge.sourceLocation.line
