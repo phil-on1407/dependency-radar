@@ -431,7 +431,7 @@ export function App({ bridge = tauriBridge }: AppProps) {
       setScopeFilter("all");
       setStatusFilter("all");
       setActiveNav("overview");
-      setAnnouncement(`Scan finished. ${env.payload.occurrences.length} nodes and ${env.payload.edges.length} dependency relationships.`);
+      setAnnouncement(`${env.payload.occurrences.length} nodes and ${env.payload.edges.length} dependency relationships. ${env.coverage.checkedCount} versions checked for advisories.`);
       void refreshProjects();
     } catch (err) {
       if (gen === requestGenRef.current) setProjectError(err instanceof Error ? err.message : String(err));
@@ -445,7 +445,9 @@ export function App({ bridge = tauriBridge }: AppProps) {
   }
 
   const rescan = () => {
-    if (activeProjectKey) void runScan({key:activeProjectKey, name:activeProjectName ?? ""});
+    if(!activeProjectKey)return;
+    if(scanEnvelope?.payload.scan.mode==="local_only")void addProject({saved:activeProjectKey});
+    else void runScan({key:activeProjectKey, name:activeProjectName ?? ""});
   };
 
   const handleSelectRealProject = async (projectKey: string) => {

@@ -275,6 +275,7 @@ it("distinguishes an online scan awaiting OSV approval from a checked result", a
   }],refreshProject}}/>);
   fireEvent.click(await screen.findByRole("button",{name:"Rescan"}));
   expect(await screen.findByText("OSV approval required")).toBeTruthy();
+  expect(screen.queryByText(/Scan finished/)).toBeNull();
   expect(screen.getByRole("button",{name:"Review public lookups"})).toBeEnabled();
   expect(screen.queryByText("No matches in the checked packages")).toBeNull();
   expect(refreshProject).toHaveBeenCalledTimes(1);
@@ -306,7 +307,8 @@ it("separates unmatched references from attempted keys and shows why a package w
 });
 
 it("checks installed metadata only on explicit opt-in and keeps it for the same project rescan",async()=>{
-  const snapshot=makeLocalOnlyZeroCoverageScan("real","repo");
+  const base=makeLocalOnlyZeroCoverageScan("real","repo");
+  const snapshot={...base,payload:{...base.payload,scan:{...base.payload.scan,mode:"authorized_online" as const}}};
   const openProject=vi.fn().mockResolvedValue(snapshot);
   const refreshProject=vi.fn().mockResolvedValue(snapshot);
   render(<App bridge={{getAppInfo:async()=>mockInfo,prepareProject:ready("real"),scanPrepared:openProject,refreshProject}}/>);

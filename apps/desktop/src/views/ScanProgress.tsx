@@ -28,6 +28,8 @@ export function ScanEvidence({envelope, saved, onRescan, disabled}:{
   const [error,setError]=useState("");
   const duration=Date.parse(payload.scan.endedAt)-Date.parse(payload.scan.startedAt);
   const needsConsent=payload.scan.mode==="authorized_online" && pending>0;
+  const outcome=needsConsent ? "Waiting for OSV approval" : coverage.failedCount>0 ? "Advisory check incomplete"
+    : coverage.checkedCount===0 ? "Inventory only" : "Advisory check finished";
   const key=payload.scan.projectKey;
   async function review(){
     setBusy(true); setError("");
@@ -49,9 +51,10 @@ export function ScanEvidence({envelope, saved, onRescan, disabled}:{
   }
   return <section className="v2-panel scan-evidence" aria-label="Repository scan results">
     <div className="v2-between">
-      <strong>{saved ? "Saved snapshot" : "Scan finished"}{!coverage.complete && " · Partial coverage"}</strong>
+      <strong>{saved ? "Saved snapshot · " : ""}{outcome}{!coverage.complete && " · Partial coverage"}</strong>
       <small>{Number.isFinite(duration) && duration>=0 ? `${duration.toLocaleString()} ms · ` : ""}{payload.edges.length.toLocaleString()} relationships · {payload.counts.pathCountIsLowerBound && "at least "}{payload.counts.logicalRoutes.toLocaleString()} paths</small>
     </div>
+    <div>{payload.occurrences.filter(o=>o.relativeLocator).length} dependencies · {coverage.checkedCount} public versions checked · {coverage.failedCount} failed · {coverage.excludedCount} excluded</div>
     <details>
       <summary>{files.length ? `${files.length} dependency file${files.length===1?"":"s"} · View files and checksums` : "No dependency file checksums recorded"}</summary>
       <ul>{files.map(([path,digest])=><li key={path}><span>{path}</span><code>{digest}</code></li>)}</ul>

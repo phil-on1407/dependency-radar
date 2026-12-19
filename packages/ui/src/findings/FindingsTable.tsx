@@ -260,7 +260,7 @@ export function FindingsTable({
                         {row.packageName}@{row.version}
                       </div>
                       <div className="radar-mono" style={{ fontSize: "11px", color: "var(--radar-subtle)" }}>
-                        {row.advisoryId}
+                        {[...new Set([row.advisoryId,...row.aliases.filter(id=>id.startsWith("CVE-"))])].join(" · ")}
                         {row.directParents.length > 0 ? ` · via ${row.directParents.join(", ")}` : ""}
                       </div>
                     </td>
@@ -292,7 +292,7 @@ export function FindingsTable({
                       {row.pathCount}
                     </td>
                     <td className="radar-mono" style={{ padding: "9px 10px", whiteSpace: "nowrap" }}>
-                      {row.fixedVersion ?? "None"}
+                      {row.fixedVersion ?? "Unverified"}
                     </td>
                     <td style={{ padding: "9px 10px", whiteSpace: "nowrap", color: "var(--radar-subtle)" }}>
                       {row.scope}

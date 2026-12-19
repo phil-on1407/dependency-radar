@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import type { Finding, ProtocolEnvelope, ScanReport } from "@philon-radar/contracts";
 import { invoke } from "@tauri-apps/api/core";
-import { findingWorkspaces, fixFor, levels, severity, type Level } from "./evidence.js";
+import { findingWorkspaces, fixFor, levels, severity, severityDetail, type Level } from "./evidence.js";
 
 type Point = { label:string; count:number|null; partial:boolean };
 const pointLabel = (d:Point) => d.count===null ? "Unverified" : String(d.count)+(d.partial?"+":"");
@@ -127,7 +127,7 @@ export function SecurityOverview({envelope,onPick,onSeeAll,onDependencies,onGaps
           <td>{f.canonicalPackage} {f.affectedVersions.join(", ")}
             <br/><small>{f.aliases.find(a=>a.startsWith("CVE-"))??f.advisoryId}</small>
           </td>
-          <td><i style={{background:`var(--severity-${levels.indexOf(level)})`}}/>{level}</td>
+          <td><i style={{background:`var(--severity-${levels.indexOf(level)})`}}/>{f.severity.state==="known" ? severityDetail(f) : level}</td>
           <td>{scope}</td><td><button className="v2-link" onClick={e=>{e.stopPropagation();onPick(f);}}>{fix ? "Review fix "+fix:"Review finding"} →</button></td>
         </tr>)}</tbody>
       </table></div> : <p className="v2-empty">{checked?"No matching open findings.":"No verified priority list for this scan."}</p>}

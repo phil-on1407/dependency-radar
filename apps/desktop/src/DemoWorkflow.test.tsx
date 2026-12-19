@@ -462,9 +462,11 @@ it("uses the same CVSS band in overview, the findings filter and the inspector",
   fireEvent.click(screen.getByRole("button",{name:"Add folder"}));
   fireEvent.click(await screen.findByRole("button",{name:"Scan"}));
   expect(await screen.findByRole("button",{name:/High, 1 known findings/})).toBeEnabled();
+  expect(screen.getByText("High · CVSS 3.1 · 7.5")).toBeTruthy();
   fireEvent.click(screen.getByRole("button",{name:"Findings"}));
   fireEvent.change(screen.getByLabelText("Filter by severity"),{target:{value:"high"}});
   expect(screen.getByRole("table")).toHaveTextContent("lodash@4.17.20");
+  expect(screen.getByRole("table")).toHaveTextContent("CVE-2021-23337");
   await screen.findByText("Saved decisions (0)");
   expect(screen.getByRole("complementary")).toHaveTextContent("High · CVSS 3.1 · 7.5");
 });

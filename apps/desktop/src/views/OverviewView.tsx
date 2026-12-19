@@ -103,7 +103,9 @@ export function OverviewView({
           icon={<AlertTriangleIcon size={16} />}
           title="Advisory data has not been checked"
           description={total === 0
-            ? "Local inventory shows locked dependencies. Advisory lookup was not requested."
+            ? payload.scan.mode==="local_only"
+              ? "This is an inventory snapshot. Choose Rescan to review the project and run a vulnerability check."
+              : "No eligible public versions found. Review the lockfile, unresolved versions and excluded package origins."
             : `0 of ${total} lookup key(s) were checked. Unchecked packages may still be affected.`}
           action={
             <Button variant="secondary" onClick={onViewDependencies}>

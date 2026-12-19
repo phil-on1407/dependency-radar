@@ -1,4 +1,4 @@
-import { fixFor } from "./evidence.js";
+import { fixFor, severityDetail } from "./evidence.js";
 import { useMemo } from "react";
 import type { ProtocolEnvelope, ScanReport } from "@philon-radar/contracts";
 import { AlertTriangleIcon, Button, Callout, EmptyState, StatusBadge, filterSafeHttpsUrl } from "@philon-radar/ui";
@@ -9,6 +9,9 @@ export interface UpgradePlanGroupItem {
   currentVersions: string[];
   advisoryIds: string[];
   fixedVersion: string | null;
+  severity: string;
+  cves: string[];
+  indirect: boolean;
   changeKind: "review_range" | "manifest_minor_or_patch" | "manifest_major" | "parent_blocked" | "upstream_no_fix";
   constraints: string[];
   blockers: string[];
@@ -43,6 +46,9 @@ export function buildPlanPreviewFromEnvelope(envelope: ProtocolEnvelope<ScanRepo
         currentVersions: [],
         advisoryIds: [],
         fixedVersion,
+        severity:severityDetail(f),
+        cves:f.aliases.filter(id=>id.startsWith("CVE-") && id!==f.advisoryId),
+        indirect:paths.some(path=>path.directParent===parent && path.occurrenceIds.length>2),
         changeKind: fixedVersion ? "review_range" : "upstream_no_fix",
         constraints: [],
         blockers: [],
@@ -187,7 +193,17 @@ export function UpgradePlanView({ envelope, findingId, onOpenCompare }: UpgradeP
                 <span className="radar-mono">{g.fixedVersion ?? "No verified fix established"}</span> ·{" "}
                 <strong>Advisory:</strong>{" "}
                 <span className="radar-mono">{g.advisoryIds.join(", ")}</span>
+                {g.cves.length>0 && <span> · {g.cves.join(", ")}</span>} · {g.severity}
               </div>
+              {g.fixedVersion ? <ol>
+                <li>{g.indirect
+                  ? g.blockers.length
+                    ? `Update ${g.directParent} to a release that allows ${g.targetPackage} ${g.fixedVersion}. Verify that release with its maintainer.`
+                    : `Check whether ${g.directParent} allows ${g.targetPackage} ${g.fixedVersion}. If blocked, review a compatible parent update.`
+                  : `Check the manifest constraint for ${g.targetPackage} and allow the fixed version ${g.fixedVersion} if compatible.`}</li>
+                <li>Regenerate the lockfile with your package manager. Check every affected path and run the relevant tests.</li>
+                <li>Rescan and compare against this snapshot before closing the finding.</li>
+              </ol> : <p>No unambiguous patch was reported for all these versions. Check the upstream advisory for a fix on each affected branch.</p>}
               {g.constraints.map(c=><div key={c} style={{overflowWrap:"anywhere"}}>{c}</div>)}
               {g.blockers.length > 0 && (
                 <ul style={{ margin: "2px 0", paddingLeft: "18px", fontSize: "12px", color: "var(--radar-warning)" }}>

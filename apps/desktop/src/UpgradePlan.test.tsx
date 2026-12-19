@@ -97,6 +97,8 @@ describe("UpgradePlanView (Step 22)", () => {
     render(<UpgradePlanView envelope={makeScanWithFinding()} onOpenCompare={vi.fn()} />);
     expect(screen.getByText(/report-builder → lodash/)).toBeInTheDocument();
     expect(screen.getByText("Blocked by parent range")).toBeInTheDocument();
+    expect(screen.getByText(/CVE-2021-23337/)).toBeInTheDocument();
+    expect(screen.getByText(/Update report-builder to a release that allows lodash 4.17.21/)).toBeTruthy();
     expect(screen.getByText(/Pinned range '=4.17.20' excludes 4.17.21/)).toBeInTheDocument();
     expect(screen.getByText(/no parent release version is invented/i)).toBeInTheDocument();
   });
