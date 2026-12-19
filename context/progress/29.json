@@ -1,0 +1,24 @@
+{
+  "id": "29",
+  "status": "done",
+  "summary": "Completed Step 29 scanner hardening and 5,000-node performance benchmarks: added crates/parsers/tests/perf_hardening.rs covering wide, deep, and cyclic 5,000-node npm v3 lockfiles (10 samples in --release mode, 1 smoke sample in debug mode) plus malformed JSON, path traversal, and hostile string tests; added corrupted SQLite header recovery test in crates/storage/tests/storage.rs; measured actual p50/p95 timings on Apple M3 Pro (18 GB RAM, macOS 15.7.7 arm64, rustc 1.100.1) showing combined parse+tree+graph p95 well under 3,000 ms (wide 21.17 ms, deep 651.43 ms, cyclic 583.77 ms); documented benchmarks, hardening checks, and honest coverage gaps in docs/QUALITY.md.",
+  "changed": [
+    "crates/parsers/tests/perf_hardening.rs",
+    "crates/storage/tests/storage.rs",
+    "docs/QUALITY.md",
+    "context/progress/29.json"
+  ],
+  "checks": [
+    "cargo test --release -p philon-radar-parsers --test perf_hardening --offline -- --nocapture -> PASS (wide total p50/p95 16.84/21.17 ms, deep 500.23/651.43 ms, cyclic 519.56/583.77 ms)",
+    "cargo test -p philon-radar-storage --offline -> PASS (5/5 including corrupted_sqlite_file_returns_clean_error_without_panic)",
+    "cargo test -p philon-radar-parsers --offline -> PASS (debug smoke + malformed/untrusted tests)",
+    "cargo test --workspace --offline -> all crates passed (advisory 7, cli 4, core 14, desktop parity 1, engine 3, local 5, storage 5, parsers 11)"
+  ],
+  "gaps": [
+    "Rust line coverage (>=85% target) could not be measured because cargo-llvm-cov, grcov, and cargo-tarpaulin are not installed on this host.",
+    "Peak RSS memory profiling, 5,000-row UI scrolling frame time, Windows NTFS symlink/case hardening, Linux WebKitGTK checks, and cargo-clippy remain Pending.",
+    "deep/cyclic parse time (~460-510 ms release) is a future optimization candidate for >20k-node lockfiles."
+  ],
+  "next": "Begin Step 30 (prompts/30-desktop-packages.md): Prepare beta packaging workflow, CLI archive verifier, DELIVERY.md, and RELEASE-MATRIX.md.",
+  "blocker": ""
+}

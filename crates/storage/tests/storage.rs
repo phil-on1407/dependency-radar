@@ -258,3 +258,12 @@ fn persists_scoped_review_decisions_with_redacted_audit_and_renewal_revocation()
     assert!(!audit[0].redacted_note.contains("sk-secret999"));
     assert!(audit[0].redacted_note.contains("[REDACTED]"));
 }
+
+#[test]
+fn corrupted_sqlite_file_returns_clean_error_without_panic() {
+    let dir = tempdir().unwrap();
+    let corrupt_path = dir.path().join("corrupt.sqlite3");
+    fs::write(&corrupt_path, b"this is definitely not a valid sqlite database header").unwrap();
+    let res = Storage::open(&corrupt_path);
+    assert!(res.is_err(), "corrupted SQLite file must fail cleanly instead of panicking");
+}
