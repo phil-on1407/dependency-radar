@@ -14,12 +14,19 @@ for(const dep of ["react","react-dom","@tauri-apps/api","react-dom/node_modules/
 }
 const out=["# Third-party inventory", "", "Local build and runtime dependencies for "+platform+". Includes build-time tools. Review before redistribution.", ""];
 const notices = new Map();
+const supplements = JSON.parse(fs.readFileSync(path.join(root,"tools/notices/index.json"), "utf8"));
 for(const p of entries.sort((a,b)=>a.name.localeCompare(b.name))){
  const label=p.name+" "+p.version;
- const files=fs.readdirSync(p.dir,{withFileTypes:true}).filter(f=>f.isFile()&&/^(license|licence|notice|copying)([.-]|$)/i.test(f.name));
- out.push("- "+label+" — "+(p.license||"See package license")+(files.length?"":" (manual notice review required)"));
- for(const f of files){
-   const body=fs.readFileSync(path.join(p.dir,f.name),"utf8").trim();
+ const files=fs.readdirSync(p.dir,{withFileTypes:true}).filter(f=>f.isFile()&&/^(?:mit-|apache-)?(license|licence|notice|copying)([.-]|$)/i.test(f.name));
+ const extra = supplements[label];
+ const texts = files.map(f=>fs.readFileSync(path.join(p.dir,f.name),"utf8").trim());
+ if (extra) {
+   texts.push(fs.readFileSync(path.join(root,"tools/notices",extra.file),"utf8").trim());
+ }
+ if (p.name==="tree-sitter") texts.push(fs.readFileSync(path.join(p.dir,"src/unicode/LICENSE"),"utf8").trim());
+ const attribution = extra ? " · "+extra.authors.join(", ")+" · "+extra.source : "";
+ out.push("- "+label+" — "+(p.license||"See package license")+attribution+(texts.length?"":" (manual notice review required)"));
+ for(const body of texts){
    if(!notices.has(body))notices.set(body,[]);
    notices.get(body).push(label);
  }
