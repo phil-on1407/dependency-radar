@@ -48,6 +48,8 @@ import {
   type LocalReviewDecisionItem,
 } from "./views/ReviewDecisionPanel.js";
 import { ReportsView } from "./views/ReportsView.js";
+import { CreditsView } from "./views/CreditsView.js";
+import { SettingsView } from "./views/SettingsView.js";
 import { buildTreeNodesFromScanEnvelope } from "./tree-adapter.js";
 import { buildWhyInstalledFromEnvelope } from "./graph-adapter.js";
 import {
@@ -884,47 +886,19 @@ export function App({ bridge = tauriBridge }: AppProps) {
     if (showGallery) return <ComponentGallery />;
 
     if (activeNav === "credits") {
-      return (
-        <div style={{ maxWidth: "620px", display: "flex", flexDirection: "column", gap: "12px" }}>
-          <h1 className="demo-heading">About &amp; Credits</h1>
-          <p className="demo-subtitle" style={{ marginBottom: 0 }}>
-            Local-first dependency scanner. No account, paid service, or AI key is required.
-          </p>
-          {info && (
-            <p className="radar-mono" style={{ margin: 0, fontSize: "13px", color: "var(--radar-subtle)" }}>
-              {info.brand.displayName} v{info.version} · {info.brand.license} · Protocol v
-              {info.protocolSchemaVersion}
-            </p>
-          )}
-          <p style={{ margin: 0, fontSize: "14px" }}>
-            Created by <a href="https://philon.net">Phil On</a> ·{" "}
-            <a href="https://ko-fi.com/philon1988">Support on Ko-fi</a>
-          </p>
-        </div>
-      );
+      return <CreditsView info={info} />;
     }
 
     if (activeNav === "settings") {
       return (
-        <div style={{ maxWidth: "660px", display: "flex", flexDirection: "column", gap: "14px" }}>
-          <h1 className="demo-heading">Settings &amp; Privacy</h1>
-          <p className="demo-subtitle" style={{ marginBottom: 0 }}>
-            Local-only mode is active by default. No advisory requests or AI calls are sent without
-            per-project review and explicit approval.
-          </p>
-          <Callout
-            title="Default scan mode: Local only"
-            description="Discovery and lockfile parsing read approved data files only. Advisory data is marked Not checked until an offline index or reviewed online destination is approved."
-          />
-          <Callout
-            title="Approved advisory destination allowlist"
-            description="Only https://api.osv.dev is eligible for future online lookups (scheduled for step 13). Private, local, git, unknown, and unseen public packages are blocked in the Rust backend."
-          />
-          <Callout
-            title="Offline sample isolation"
-            description="Sample scenarios A, B, C, and D use synthetic fixture data and are rejected from real SQLite project history."
-          />
-        </div>
+        <SettingsView
+          theme={theme}
+          onThemeChange={setTheme}
+          activeProjectName={activeProjectName}
+          onRemoveActiveProject={
+            activeProjectKey ? () => void handleRemoveProject(activeProjectKey) : undefined
+          }
+        />
       );
     }
 

@@ -5,10 +5,10 @@ use std::sync::{Arc, Mutex};
 
 use philon_radar_core::{
     app_info, build_outbound_preview, build_portable_report,
-    build_upgrade_plan as core_build_upgrade_plan, render_markdown_report, write_report_atomically,
-    AppInfo, ComparisonReport, DecisionAuditEntry, DemoCaseId, OutboundPreview, ProtocolEnvelope,
-    ReportExportOptions, ReportFormat, ReviewDecision, ScanMode, ScanReport, UpgradePlan,
-    OSV_API_DESTINATION,
+    build_upgrade_plan as core_build_upgrade_plan, render_markdown_report, validate_external_url,
+    write_report_atomically, AppInfo, ComparisonReport, DecisionAuditEntry, DemoCaseId,
+    OutboundPreview, ProtocolEnvelope, ReportExportOptions, ReportFormat, ReviewDecision, ScanMode,
+    ScanReport, UpgradePlan, OSV_API_DESTINATION,
 };
 use philon_radar_engine::{
     compare_persisted_snapshots, run_demo_compare, run_demo_scan, run_repository_scan,
@@ -628,15 +628,46 @@ mod commands {
         let json = serde_json::to_string(&settings).map_err(|e| e.to_string())?;
         store.set_setting(&key, &json).map_err(|e| e.to_string())
     }
+
+    #[tauri::command]
+    pub fn clear_advisory_cache(state: tauri::State<'_, DesktopState>) -> Result<usize, String> {
+        let mut store = state.open_storage()?;
+        store.clear_advisory_cache().map_err(|e| e.to_string())
+    }
+
+    #[tauri::command]
+    pub fn apply_scan_retention(
+        state: tauri::State<'_, DesktopState>,
+        project_key: String,
+        keep_latest: usize,
+    ) -> Result<usize, String> {
+        let mut store = state.open_storage()?;
+        store
+            .apply_scan_retention(&project_key, keep_latest)
+            .map_err(|e| e.to_string())
+    }
+
+    #[tauri::command]
+    pub fn reset_app_settings(state: tauri::State<'_, DesktopState>) -> Result<usize, String> {
+        let mut store = state.open_storage()?;
+        store.clear_settings().map_err(|e| e.to_string())
+    }
+
+    /// Validates an external URL (strictly https://, no tracking params) before deliberate open.
+    #[tauri::command]
+    pub fn open_external_url(url: String) -> Result<String, String> {
+        validate_external_url(&url)
+    }
 }
 
 pub use commands::{
-    build_upgrade_plan, cancel_scan, compare_snapshots, demo_compare, demo_scan, discover_project,
-    get_app_info, get_monitor_settings, get_project_filters, list_decision_audit, list_projects,
-    list_review_decisions, load_project_snapshot, open_project, preview_outbound_consent,
-    preview_report_export, relocate_project, remove_project, renew_review_decision,
-    revoke_review_decision, save_project_filters, save_review_decision, scan_project,
-    update_monitor_settings, write_report_export,
+    apply_scan_retention, build_upgrade_plan, cancel_scan, clear_advisory_cache,
+    compare_snapshots, demo_compare, demo_scan, discover_project, get_app_info,
+    get_monitor_settings, get_project_filters, list_decision_audit, list_projects,
+    list_review_decisions, load_project_snapshot, open_external_url, open_project,
+    preview_outbound_consent, preview_report_export, relocate_project, remove_project,
+    renew_review_decision, reset_app_settings, revoke_review_decision, save_project_filters,
+    save_review_decision, scan_project, update_monitor_settings, write_report_export,
 };
 
 /// Builds and runs the Tauri 2 desktop application.
@@ -669,7 +700,11 @@ pub fn run() {
             commands::preview_report_export,
             commands::write_report_export,
             commands::get_monitor_settings,
-            commands::update_monitor_settings
+            commands::update_monitor_settings,
+            commands::clear_advisory_cache,
+            commands::apply_scan_retention,
+            commands::reset_app_settings,
+            commands::open_external_url
         ])
         .run(tauri::generate_context!())
         .expect("error while running Dependency Radar desktop application");

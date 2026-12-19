@@ -1,0 +1,27 @@
+{
+  "id": "27",
+  "status": "done",
+  "summary": "Finished Settings, Privacy controls, and About & Credits: added validate_external_url and ExternalUrlOpener in crates/core/src/brand.rs (strictly https:// with no tracking params or credentials, denying http/file/javascript/data/mailto), added ADVISORY_SOURCES and OPEN_SOURCE_LICENSES in packages/contracts/src/brand.ts, added clear_settings in storage and Tauri commands (clear_advisory_cache, apply_scan_retention, reset_app_settings, open_external_url), created CreditsView.tsx and SettingsView.tsx wired into App.tsx, created root README.md with Phil On (https://philon.net) and Support on Ko-fi (https://ko-fi.com/philon1988), and added SettingsCredits.test.tsx.",
+  "changed": [
+    "crates/core/src/brand.rs",
+    "crates/core/src/lib.rs",
+    "crates/storage/src/lib.rs",
+    "packages/contracts/src/brand.ts",
+    "apps/desktop/src-tauri/src/lib.rs",
+    "apps/desktop/src/views/CreditsView.tsx",
+    "apps/desktop/src/views/SettingsView.tsx",
+    "apps/desktop/src/App.tsx",
+    "apps/desktop/src/SettingsCredits.test.tsx",
+    "README.md"
+  ],
+  "checks": [
+    "cargo test --workspace --offline: PASS with zero warnings across all 8 Rust crates (incl. validate_external_url scheme denials and exact creator/Ko-fi checks)",
+    "NPM_CONFIG_USERCONFIG=/dev/null pnpm check:contracts && pnpm typecheck && pnpm lint:js && pnpm test:js && pnpm build:web: PASS (contracts 4/4, desktop 18/18 incl. App.test and SettingsCredits)"
+  ],
+  "gaps": [
+    "Multi-viewport screenshots of Settings and Credits run in Step 28 REVIEW.md pass.",
+    "cargo-clippy is not installed on this macOS host."
+  ],
+  "next": "Begin Step 28 (prompts/28-usability.md): Run full usability and accessibility review across viewports, themes, and keyboard-only journeys.",
+  "blocker": ""
+}

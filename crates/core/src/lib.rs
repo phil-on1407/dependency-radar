@@ -14,7 +14,10 @@ pub mod report;
 pub mod tree;
 
 pub use advisory::{AdvisoryLookup, LookupError, LookupKey, LookupResult};
-pub use brand::{app_info, app_info_with_brand, AppInfo, BrandIdentity};
+pub use brand::{
+    app_info, app_info_with_brand, open_validated_external_url, validate_external_url, AppInfo,
+    BrandIdentity, ExternalUrlOpener,
+};
 pub use clock::{Clock, FixedClock, SystemClock};
 pub use compare::compare_scans;
 pub use consent::{

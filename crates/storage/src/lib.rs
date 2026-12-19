@@ -475,6 +475,11 @@ impl Storage {
         Ok(self.conn.execute("DELETE FROM advisory_cache", [])?)
     }
 
+    /// Resets global application settings without removing project history or scans.
+    pub fn clear_settings(&mut self) -> Result<usize, StorageError> {
+        Ok(self.conn.execute("DELETE FROM settings", [])?)
+    }
+
     pub fn set_setting(&mut self, key: &str, value_json: &str) -> Result<(), StorageError> {
         let now = Utc::now().to_rfc3339();
         self.conn.execute(

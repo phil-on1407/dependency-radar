@@ -1,0 +1,66 @@
+import { fireEvent, render, screen } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
+import { DEFAULT_BRAND } from "@philon-radar/contracts";
+import { CreditsView, isAllowedExternalUrl } from "./views/CreditsView.js";
+import { SettingsView } from "./views/SettingsView.js";
+
+describe("Settings and About & Credits (Step 27)", () => {
+  it("opens exact creator and Ko-fi links only on explicit click and rejects non-https schemes", () => {
+    const opener = vi.fn();
+    render(
+      <CreditsView
+        info={{
+          brand: DEFAULT_BRAND,
+          version: "0.1.0",
+          protocolMajor: 1,
+          protocolSchemaVersion: "1.0.0",
+          localOnlyDefault: true,
+        }}
+        onOpenExternalUrl={opener}
+      />,
+    );
+
+    // Offline render sends zero external link requests automatically.
+    expect(opener).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole("link", { name: "Support on Ko-fi" }));
+    expect(opener).toHaveBeenCalledWith("https://ko-fi.com/philon1988");
+
+    fireEvent.click(screen.getByRole("button", { name: "Visit philon.net" }));
+    expect(opener).toHaveBeenCalledWith("https://philon.net");
+
+    expect(isAllowedExternalUrl("http://philon.net")).toBe(false);
+    expect(isAllowedExternalUrl("javascript:alert(1)")).toBe(false);
+    expect(isAllowedExternalUrl("file:///etc/passwd")).toBe(false);
+    expect(isAllowedExternalUrl("https://philon.net/?utm_source=x")).toBe(false);
+  });
+
+  it("resets settings and clears cache independently of project history", () => {
+    const onClearCache = vi.fn();
+    const onResetSettings = vi.fn();
+    const onThemeChange = vi.fn();
+    const onRemove = vi.fn();
+
+    render(
+      <SettingsView
+        theme="dark"
+        onThemeChange={onThemeChange}
+        activeProjectName="proj-alpha"
+        onClearCache={onClearCache}
+        onResetSettings={onResetSettings}
+        onRemoveActiveProject={onRemove}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Clear advisory cache" }));
+    expect(onClearCache).toHaveBeenCalledTimes(1);
+    expect(screen.getByText(/snapshots were kept intact/i)).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Reset settings" }));
+    expect(onResetSettings).toHaveBeenCalledTimes(1);
+    expect(onThemeChange).toHaveBeenCalledWith("system");
+
+    fireEvent.click(screen.getByRole("button", { name: "Remove project" }));
+    expect(onRemove).toHaveBeenCalledTimes(1);
+  });
+});
