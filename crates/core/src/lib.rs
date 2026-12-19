@@ -6,6 +6,7 @@ pub mod consent;
 pub mod fixtures;
 pub mod model;
 pub mod protocol;
+pub mod tree;
 
 pub use advisory::{AdvisoryLookup, LookupError, LookupKey, LookupResult};
 pub use brand::{app_info, app_info_with_brand, AppInfo, BrandIdentity};
@@ -23,6 +24,7 @@ pub use fixtures::{
 };
 pub use model::*;
 pub use protocol::*;
+pub use tree::{build_dependency_tree, build_stable_path_id, BoundedTreeSlice, TreeNodeView};
 
 #[cfg(test)]
 mod tests {

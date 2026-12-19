@@ -14,6 +14,7 @@ import {
   CompareIcon,
   ComponentGallery,
   DependenciesIcon,
+  DependencyTree,
   EmptyState,
   FindingsIcon,
   InfoIcon,
@@ -36,6 +37,7 @@ import {
 } from "./bridge.js";
 import { ProjectsHome } from "./views/ProjectsHome.js";
 import { OverviewView } from "./views/OverviewView.js";
+import { buildTreeNodesFromScanEnvelope } from "./tree-adapter.js";
 import {
   buildDemoTreeRows,
   CASE_LABELS,
@@ -94,6 +96,10 @@ export function App({ bridge = tauriBridge }: AppProps) {
   const [activeJobId, setActiveJobId] = useState<string | null>(null);
   const [projectError, setProjectError] = useState<string | null>(null);
   const [statusFilter, setStatusFilter] = useState<"all" | "unresolved" | "excluded">("all");
+  const [selectedTreePathId, setSelectedTreePathId] = useState<string | null>(null);
+  const [explorerMode, setExplorerMode] = useState<"list" | "tree">(
+    () => (parseInitialDevFlag("mode") === "tree" ? "tree" : "list"),
+  );
   const requestGenRef = useRef<number>(0);
 
   const hasOpenProject = sampleOpen || activeProjectKey !== null;
@@ -259,6 +265,11 @@ export function App({ bridge = tauriBridge }: AppProps) {
   const baselineRows = useMemo(
     () => (baselineEnvelope ? buildDemoTreeRows(baselineEnvelope) : []),
     [baselineEnvelope],
+  );
+
+  const liveTreeSlice = useMemo(
+    () => (scanEnvelope ? buildTreeNodesFromScanEnvelope(scanEnvelope) : null),
+    [scanEnvelope],
   );
 
   const filteredTreeRows = useMemo(() => {
@@ -914,6 +925,62 @@ export function App({ bridge = tauriBridge }: AppProps) {
     }
 
     if (activeNav === "dependencies" || activeNav === "findings") {
+      if (activeNav === "dependencies" && liveTreeSlice && (!sampleOpen || explorerMode === "tree")) {
+        return (
+          <div style={{ maxWidth: "920px" }}>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: "12px", flexWrap: "wrap" }}>
+              <div>
+                <h1 className="demo-heading">Dependencies</h1>
+                <p className="demo-subtitle">
+                  Follow a dependency from the project root to the exact physical copy in use.
+                </p>
+              </div>
+              {sampleOpen && (
+                <div className="radar-theme-switch" role="group" aria-label="Dependency view mode">
+                  <button
+                    type="button"
+                    className="radar-theme-btn"
+                    style={{ padding: "4px 10px", fontSize: "12px" }}
+                    aria-pressed={explorerMode === "list"}
+                    onClick={() => setExplorerMode("list")}
+                  >
+                    Flat list
+                  </button>
+                  <button
+                    type="button"
+                    className="radar-theme-btn"
+                    style={{ padding: "4px 10px", fontSize: "12px" }}
+                    aria-pressed={explorerMode === "tree"}
+                    onClick={() => setExplorerMode("tree")}
+                  >
+                    Tree explorer
+                  </button>
+                </div>
+              )}
+            </div>
+            <DependencyTree
+              nodes={liveTreeSlice.nodes}
+              totalCount={liveTreeSlice.totalCount}
+              truncated={liveTreeSlice.truncated}
+              lowerBoundNote={liveTreeSlice.lowerBoundNote}
+              workspaceLabel="."
+              selectedPathId={selectedTreePathId ?? liveTreeSlice.nodes[0]?.pathId ?? null}
+              searchQuery={searchQuery}
+              onSearchChange={setSearchQuery}
+              onSelectNode={(node) => setSelectedTreePathId(node.pathId)}
+              onOpenInspector={(node) => {
+                setSelectedTreePathId(node.pathId);
+                setInspectorOpen(true);
+              }}
+              onOpenSourceLocation={(locator, line) => {
+                setAnnouncement(`Validated relative source location: ${locator}${line ? `:${line}` : ""}`);
+              }}
+              searchInputRef={searchRef}
+            />
+          </div>
+        );
+      }
+
       const visibleRows =
         activeNav === "findings"
           ? filteredTreeRows.filter((r) => r.status === "affected" || r.status === "unverified")
@@ -921,14 +988,40 @@ export function App({ bridge = tauriBridge }: AppProps) {
 
       return (
         <div style={{ maxWidth: "860px" }}>
-          <h1 className="demo-heading">
-            {activeNav === "findings" ? "Findings" : "Dependencies"}
-          </h1>
-          <p className="demo-subtitle">
-            {activeNav === "findings"
-              ? "Prioritized advisory matches and unverified lookups for the selected snapshot."
-              : "Follow a dependency from the project root to the version in use."}
-          </p>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: "12px", flexWrap: "wrap" }}>
+            <div>
+              <h1 className="demo-heading">
+                {activeNav === "findings" ? "Findings" : "Dependencies"}
+              </h1>
+              <p className="demo-subtitle">
+                {activeNav === "findings"
+                  ? "Prioritized advisory matches and unverified lookups for the selected snapshot."
+                  : "Follow a dependency from the project root to the version in use."}
+              </p>
+            </div>
+            {activeNav === "dependencies" && sampleOpen && (
+              <div className="radar-theme-switch" role="group" aria-label="Dependency view mode">
+                <button
+                  type="button"
+                  className="radar-theme-btn"
+                  style={{ padding: "4px 10px", fontSize: "12px" }}
+                  aria-pressed={explorerMode === "list"}
+                  onClick={() => setExplorerMode("list")}
+                >
+                  Flat list
+                </button>
+                <button
+                  type="button"
+                  className="radar-theme-btn"
+                  style={{ padding: "4px 10px", fontSize: "12px" }}
+                  aria-pressed={explorerMode === "tree"}
+                  onClick={() => setExplorerMode("tree")}
+                >
+                  Tree explorer
+                </button>
+              </div>
+            )}
+          </div>
 
           <div className="demo-toolbar-controls">
             <SearchInput

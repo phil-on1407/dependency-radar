@@ -1,0 +1,25 @@
+{
+  "id": "19",
+  "status": "done",
+  "summary": "Built the virtualized dependency explorer with stable path IDs: added build_dependency_tree and build_stable_path_id in crates/core/src/tree.rs (bounded slices with explicit lower-bound notes, cycle termination, shared-node detection, physical copy preservation, 1,500+ node synthetic test), created reusable ARIA tree component packages/ui/src/tree/DependencyTree.tsx (fixed-height virtualization, lazy expansion, incremental search revealing ancestors and restoring expansion on clear, Arrow/Enter/Escape keyboard nav, strict relative file-locator validation), added tree-adapter.ts and integrated a segmented Flat list / Tree explorer switch in apps/desktop/src/App.tsx.",
+  "changed": [
+    "crates/core/src/tree.rs",
+    "crates/core/src/lib.rs",
+    "packages/ui/src/tree/DependencyTree.tsx",
+    "packages/ui/src/index.ts",
+    "apps/desktop/src/tree-adapter.ts",
+    "apps/desktop/src/App.tsx",
+    "apps/desktop/src/DependencyTree.test.tsx"
+  ],
+  "checks": [
+    "cargo test -p philon-radar-core --offline: PASS (7/7 unit + 2/2 offline_cases, including 1,500+ node synthetic graph with long scoped names, 2 copies, shared node, and cycle)",
+    "NPM_CONFIG_USERCONFIG=/dev/null pnpm typecheck && pnpm lint:js && pnpm test:js && pnpm build:web: PASS (contracts 4/4, desktop 10/10 including DependencyTree and DemoWorkflow)",
+    "Visual review via headless Chrome (.local-review/step-19/): inspected dependencies-tree-1440x900-light.png and dependencies-tree-1024x768-dark.png; caught and fixed a button transition artifact by switching Flat list / Tree explorer to a segmented aria-pressed control."
+  ],
+  "gaps": [
+    "At 1024x768 with fixed 440px tree viewport height, the bottom count summary sits right below the fold requiring slight scroll (can switch to flex height in Step 28 polish pass).",
+    "cargo-clippy is not installed on this macOS host."
+  ],
+  "next": "Begin Step 20 (prompts/20-why-installed.md): Add a focused Why installed? dependency graph using reverse edges, off-main-thread deterministic layered layout, zoom/fit/reset, and synchronized keyboard-accessible path list.",
+  "blocker": ""
+}
