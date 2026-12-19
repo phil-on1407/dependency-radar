@@ -11,6 +11,8 @@ This matrix tracks **actual observed verification** on real hosts. Targets that 
 | **macOS x64 (Intel)** | CLI `.tar.gz` / Desktop `.dmg` | `cli-archives` / `desktop-installers` | **Pending** | Workflow defined; requires Intel runner or cross-target toolchain | Pending Developer ID + notarization |
 | **Windows x64** | CLI `.zip` / Desktop `.exe` (NSIS) & `.msi` | `cli-archives` / `desktop-installers` | **Pending** | Workflow defined; requires Windows runner + WebView2 runtime check | Pending Authenticode signing |
 | **Ubuntu 24.04 x64** | CLI `.tar.gz` / Desktop `.deb` & `.AppImage` | `cli-archives` / `desktop-installers` | **Pending** | Workflow defined; requires Linux runner + WebKitGTK 4.1 libraries | Unsigned (SHA-256 planned) |
+| **macOS 15.7.7 arm64** | VS Code / Cursor `.vsix` | `vsix-packages` + `tools/package-vsix.mjs` | **Verified (archive + smoke)** | `dist-local/philon-radar-0.1.0-darwin-arm64.vsix` (2,173,622 bytes), SHA-256 `53e036e2b04816d07b47dc36a8e8ee7808ea88586acfdca6882f9fa6321b32ed`; 16 entries verified (no tests/secrets/context); extracted CLI smoke PASS (`0.1.0`, `1.0.0`, `Phil On`). Live VS Code & Cursor GUI activation **Pending**. | Unsigned (no Marketplace submission) |
+| **macOS x64 / Linux x64 / Windows x64** | VS Code / Cursor `.vsix` | `vsix-packages` | **Pending** | Workflow defined; requires platform runners | Unsigned (no Marketplace submission) |
 
 ## Verification Gate Summary
 

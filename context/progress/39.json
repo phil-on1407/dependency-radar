@@ -1,0 +1,21 @@
+{
+  "id": "39",
+  "status": "done",
+  "summary": "Completed Step 39 VSIX packaging and editor release docs: created tools/package-vsix.mjs generating valid OPC [Content_Types].xml and extension.vsixmanifest with bundled platform CLI (0755 permissions preserved), strict exclusion checks (zero *.test.js, context/, .local-review/, keys, SQLite DBs), SHA-256 checksum, and clean-profile extracted binary smoke test; added apps/vscode/README.md covering manual VS Code/Cursor install, upgrade/uninstall, local-only/remote exclusions, and recovery message; added vsix-packages matrix job to .github/workflows/release-packages.yml (no Marketplace submission); updated docs/RELEASE-MATRIX.md.",
+  "changed": [
+    "tools/package-vsix.mjs",
+    "apps/vscode/README.md",
+    ".github/workflows/release-packages.yml",
+    "docs/RELEASE-MATRIX.md",
+    "context/progress/39.json"
+  ],
+  "checks": [
+    "node tools/package-vsix.mjs -> PASS (dist-local/philon-radar-0.1.0-darwin-arm64.vsix, 2173622 bytes, sha256 53e036e2b04816d07b47dc36a8e8ee7808ea88586acfdca6882f9fa6321b32ed, 16 clean entries, extracted binary smoke version=0.1.0 protocol=1.0.0)"
+  ],
+  "gaps": [
+    "Live VS Code and Cursor GUI install/activation tests with the desktop closed remain Pending (not scripted on this headless runner).",
+    "Cross-OS VSIX builds (macOS x64, Linux x64, Windows x64) remain Pending CI execution."
+  ],
+  "next": "Begin Milestone 08 / Step 40 (prompts/40-ruby.md): Implement bounded data-only Gemfile.lock parser for RubyGems and Rails with multi-stack scan integration.",
+  "blocker": ""
+}
