@@ -1,0 +1,24 @@
+//! Optional, user-initiated, user-key AI boundary for Dependency Radar.
+//! All deterministic scanning, evidence matching, and comparison run without this crate.
+
+pub mod redaction;
+pub mod registry;
+pub mod secrets;
+pub mod types;
+
+pub use redaction::{
+    build_redacted_preview, redact_untrusted_text, sanitize_evidence_input, AiEvidenceInput,
+    AiRequestPreview,
+};
+pub use registry::{
+    provider_capability_table, AiHttpRequest, AiHttpResponse, AiTransport, ProviderRegistry,
+    UreqAiTransport, DEFAULT_TIMEOUT_MS, MAX_REQUEST_BYTES,
+};
+pub use secrets::{
+    is_verified_loopback_host, normalize_origin, OriginBoundSecret, SecretStore,
+    SessionSecretStore, SimulatedVaultStore,
+};
+pub use types::{
+    AiError, AiProfileSummary, CancellationHandle, ConnectionTestResult, ProviderCapabilities,
+    ProviderKind, ProviderProfile, SecretStorageMode,
+};

@@ -1,0 +1,30 @@
+{
+  "id": "32",
+  "status": "done",
+  "summary": "Completed Step 32 AI boundary and origin-bound secret storage: added crates/ai (philon-radar-ai) to workspace Cargo.toml and apps/desktop/src-tauri/Cargo.toml with zero external crate downloads (reusing cached url 2.5.9 and zeroize 1.9.2); implemented ProviderKind/ProviderProfile/AiProfileSummary/AiError/CancellationHandle, origin-bound SecretStore trait with SessionSecretStore (zeroized) and SimulatedVaultStore (locked/unavailable tests), ProviderRegistry (all 8 presets disabled by default, zero startup calls), UreqAiTransport (redirects(0), timeouts, size limit), and build_redacted_preview; wired Tauri commands (list_ai_profiles, save_ai_profile, set_ai_secret, delete_ai_secret, test_ai_connection); recorded Decision 10 in context/DECISIONS.md and updated docs/AI.md.",
+  "changed": [
+    "Cargo.toml",
+    "Cargo.lock",
+    "apps/desktop/src-tauri/Cargo.toml",
+    "apps/desktop/src-tauri/src/lib.rs",
+    "crates/ai/Cargo.toml",
+    "crates/ai/src/lib.rs",
+    "crates/ai/src/types.rs",
+    "crates/ai/src/secrets.rs",
+    "crates/ai/src/redaction.rs",
+    "crates/ai/src/registry.rs",
+    "crates/ai/tests/boundary.rs",
+    "context/DECISIONS.md",
+    "docs/AI.md",
+    "context/progress/32.json"
+  ],
+  "checks": [
+    "cargo test -p philon-radar-ai -p philon-radar-desktop --offline -> PASS (ZERO warnings; boundary 2/2, desktop unit 4/4, demo_parity 1/1)"
+  ],
+  "gaps": [
+    "OS keychain crate (keyring) is deferred until online Cargo fetch is authorized (Decision 10); SecretStore trait boundary is in place.",
+    "Protocol-specific completion adapters and Settings UI controls arrive in Steps 33-35; grounded actions arrive in Step 36."
+  ],
+  "next": "Begin Step 33 (prompts/33-ai-native.md): Add OpenAI Responses and Anthropic Messages adapters with fixture tests and Settings AI section.",
+  "blocker": ""
+}

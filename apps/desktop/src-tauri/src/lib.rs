@@ -3,6 +3,10 @@ use std::path::{Path, PathBuf};
 use std::str::FromStr;
 use std::sync::{Arc, Mutex};
 
+use philon_radar_ai::{
+    AiProfileSummary, CancellationHandle, ConnectionTestResult, ProviderProfile, ProviderRegistry,
+    SecretStore, SessionSecretStore, UreqAiTransport,
+};
 use philon_radar_core::{
     app_info, build_outbound_preview, build_portable_report,
     build_upgrade_plan as core_build_upgrade_plan, render_markdown_report, validate_external_url,
@@ -70,10 +74,12 @@ fn default_db_path() -> PathBuf {
         .join("radar.sqlite3")
 }
 
-#[derive(Debug, Clone)]
+#[derive(Clone)]
 pub struct DesktopState {
     pub db_path: PathBuf,
     pub active_jobs: Arc<Mutex<HashMap<String, CancellationFlag>>>,
+    pub ai_registry: Arc<Mutex<ProviderRegistry>>,
+    pub ai_secrets: Arc<SessionSecretStore>,
 }
 
 impl Default for DesktopState {
@@ -81,6 +87,8 @@ impl Default for DesktopState {
         Self {
             db_path: default_db_path(),
             active_jobs: Arc::new(Mutex::new(HashMap::new())),
+            ai_registry: Arc::new(Mutex::new(ProviderRegistry::new())),
+            ai_secrets: Arc::new(SessionSecretStore::new()),
         }
     }
 }
@@ -90,6 +98,8 @@ impl DesktopState {
         Self {
             db_path,
             active_jobs: Arc::new(Mutex::new(HashMap::new())),
+            ai_registry: Arc::new(Mutex::new(ProviderRegistry::new())),
+            ai_secrets: Arc::new(SessionSecretStore::new()),
         }
     }
 
@@ -658,16 +668,84 @@ mod commands {
     pub fn open_external_url(url: String) -> Result<String, String> {
         validate_external_url(&url)
     }
+    #[tauri::command]
+    pub fn list_ai_profiles(state: tauri::State<'_, DesktopState>) -> Result<Vec<AiProfileSummary>, String> {
+        let reg = state
+            .ai_registry
+            .lock()
+            .map_err(|_| "AI registry unavailable".to_string())?;
+        Ok(reg.summarize(state.ai_secrets.as_ref()))
+    }
+
+    #[tauri::command]
+    pub fn save_ai_profile(
+        state: tauri::State<'_, DesktopState>,
+        profile: ProviderProfile,
+    ) -> Result<Vec<AiProfileSummary>, String> {
+        let mut reg = state
+            .ai_registry
+            .lock()
+            .map_err(|_| "AI registry unavailable".to_string())?;
+        reg.save_profile(profile).map_err(|e| e.to_string())?;
+        Ok(reg.summarize(state.ai_secrets.as_ref()))
+    }
+
+    #[tauri::command]
+    pub fn set_ai_secret(
+        state: tauri::State<'_, DesktopState>,
+        profile_id: String,
+        raw_secret: String,
+    ) -> Result<Vec<AiProfileSummary>, String> {
+        let reg = state
+            .ai_registry
+            .lock()
+            .map_err(|_| "AI registry unavailable".to_string())?;
+        reg.set_secret_for_profile(&profile_id, raw_secret, state.ai_secrets.as_ref())
+            .map_err(|e| e.to_string())?;
+        Ok(reg.summarize(state.ai_secrets.as_ref()))
+    }
+
+    #[tauri::command]
+    pub fn delete_ai_secret(
+        state: tauri::State<'_, DesktopState>,
+        profile_id: String,
+    ) -> Result<Vec<AiProfileSummary>, String> {
+        state
+            .ai_secrets
+            .delete_secret(&profile_id)
+            .map_err(|e| e.to_string())?;
+        let reg = state
+            .ai_registry
+            .lock()
+            .map_err(|_| "AI registry unavailable".to_string())?;
+        Ok(reg.summarize(state.ai_secrets.as_ref()))
+    }
+
+    #[tauri::command]
+    pub fn test_ai_connection(
+        state: tauri::State<'_, DesktopState>,
+        profile_id: String,
+    ) -> Result<ConnectionTestResult, String> {
+        let reg = state
+            .ai_registry
+            .lock()
+            .map_err(|_| "AI registry unavailable".to_string())?;
+        let transport = UreqAiTransport;
+        let cancel = CancellationHandle::new();
+        reg.test_connection(&profile_id, state.ai_secrets.as_ref(), &transport, &cancel)
+            .map_err(|e| e.to_string())
+    }
 }
 
 pub use commands::{
     apply_scan_retention, build_upgrade_plan, cancel_scan, clear_advisory_cache,
-    compare_snapshots, demo_compare, demo_scan, discover_project, get_app_info,
-    get_monitor_settings, get_project_filters, list_decision_audit, list_projects,
-    list_review_decisions, load_project_snapshot, open_external_url, open_project,
+    compare_snapshots, delete_ai_secret, demo_compare, demo_scan, discover_project, get_app_info,
+    get_monitor_settings, get_project_filters, list_ai_profiles, list_decision_audit,
+    list_projects, list_review_decisions, load_project_snapshot, open_external_url, open_project,
     preview_outbound_consent, preview_report_export, relocate_project, remove_project,
-    renew_review_decision, reset_app_settings, revoke_review_decision, save_project_filters,
-    save_review_decision, scan_project, update_monitor_settings, write_report_export,
+    renew_review_decision, reset_app_settings, revoke_review_decision, save_ai_profile,
+    save_project_filters, save_review_decision, scan_project, set_ai_secret, test_ai_connection,
+    update_monitor_settings, write_report_export,
 };
 
 /// Builds and runs the Tauri 2 desktop application.
@@ -704,7 +782,12 @@ pub fn run() {
             commands::clear_advisory_cache,
             commands::apply_scan_retention,
             commands::reset_app_settings,
-            commands::open_external_url
+            commands::open_external_url,
+            commands::list_ai_profiles,
+            commands::save_ai_profile,
+            commands::set_ai_secret,
+            commands::delete_ai_secret,
+            commands::test_ai_connection
         ])
         .run(tauri::generate_context!())
         .expect("error while running Dependency Radar desktop application");

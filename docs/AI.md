@@ -15,3 +15,12 @@ Require structured output fields summary, evidenceIds, conditions, uncertainties
 - Ollama and LM Studio may use an explicitly configured local endpoint. Plain HTTP is restricted to verified loopback. Do not auto-discover local servers, reuse cloud keys locally or silently switch to hosted inference.
 
 Use platform secret storage or an explicit in-memory session. Never log credentials, persist raw requests, send keys through process arguments or allow a workspace to set the provider host. Do not follow credential-bearing redirects. Connection tests must be explicit. Mock transports are the default for CI. Keep actual paid requests out of automated acceptance. Track status for each provider independently.
+
+## Implemented boundary (`crates/ai`, Step 32)
+
+- `ProviderRegistry` initializes all 8 provider presets **disabled** by default with zero network calls on startup.
+- `SecretStore` trait enforces origin-bound credential lookup (`normalize_origin`): changing a profile's endpoint origin immediately blocks reuse of the old key (`AiError::OriginMismatch`).
+- `SessionSecretStore` stores keys in process memory wrapped in `zeroize::Zeroizing`, wiped on delete/replace/drop. External OS `keyring` integration is deferred until online Cargo fetch is authorized (recorded in `context/DECISIONS.md` Decision 10). `SimulatedVaultStore` covers locked and unavailable vault states in CI.
+- `build_redacted_preview` strips secrets (`sk-*`, `AIza*`, `ghp_*`, `Bearer *`), absolute host paths, private package names, and non-HTTPS sources prior to user review.
+- `UreqAiTransport` sets `redirects(0)` and explicit timeouts so credential-bearing redirects are blocked.
+- Tauri commands (`list_ai_profiles`, `save_ai_profile`, `set_ai_secret`, `delete_ai_secret`, `test_ai_connection`) expose `AiProfileSummary` only — never raw API keys.
