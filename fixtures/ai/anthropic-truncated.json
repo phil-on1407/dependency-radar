@@ -1,0 +1,6 @@
+{
+  "id": "msg_fixture_02",
+  "model": "claude-3-7-sonnet",
+  "stop_reason": "max_tokens",
+  "content": [{ "type": "text", "text": "Partial anthropic..." }]
+}

@@ -1,0 +1,11 @@
+{
+  "id": "msg_fixture_01",
+  "type": "message",
+  "role": "assistant",
+  "model": "claude-3-7-sonnet",
+  "stop_reason": "end_turn",
+  "content": [
+    { "type": "text", "text": "{\"summary\":\"Verified Anthropic synthetic explanation.\"}" }
+  ],
+  "usage": { "input_tokens": 110, "output_tokens": 22 }
+}

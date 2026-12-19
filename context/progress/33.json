@@ -1,0 +1,37 @@
+{
+  "id": "33",
+  "status": "done",
+  "summary": "Completed Step 33 OpenAI Responses and Anthropic Messages adapters: implemented OpenAiResponsesAdapter (/v1/responses, Bearer auth) and AnthropicMessagesAdapter (/v1/messages, x-api-key + anthropic-version 2023-06-01) sharing one validated AiCompletionResult and structured HTTP error mapper that never echoes sensitive response bodies; created 12 independent fixtures under fixtures/ai/; added native_providers.rs verifying success, truncation, empty content, 401/403, 429, invalid model, cancellation, and payload limit; wired OpenAI and Anthropic presets into SettingsView.tsx with masked password input cleared on save and explicit cost notice.",
+  "changed": [
+    "crates/ai/src/lib.rs",
+    "crates/ai/src/providers/mod.rs",
+    "crates/ai/src/providers/openai.rs",
+    "crates/ai/src/providers/anthropic.rs",
+    "crates/ai/tests/native_providers.rs",
+    "fixtures/ai/openai-success.json",
+    "fixtures/ai/openai-truncated.json",
+    "fixtures/ai/openai-empty.json",
+    "fixtures/ai/openai-error-401.json",
+    "fixtures/ai/openai-error-429.json",
+    "fixtures/ai/openai-error-model.json",
+    "fixtures/ai/anthropic-success.json",
+    "fixtures/ai/anthropic-truncated.json",
+    "fixtures/ai/anthropic-empty.json",
+    "fixtures/ai/anthropic-error-401.json",
+    "fixtures/ai/anthropic-error-429.json",
+    "fixtures/ai/anthropic-error-model.json",
+    "apps/desktop/src/views/SettingsView.tsx",
+    "apps/desktop/src/SettingsCredits.test.tsx",
+    "context/progress/33.json"
+  ],
+  "checks": [
+    "cargo test -p philon-radar-ai --offline -> PASS (ZERO warnings; boundary 2/2, native_providers 2/2)",
+    "NPM_CONFIG_USERCONFIG=/dev/null pnpm typecheck && pnpm lint:js && pnpm test:js && pnpm build:web -> PASS"
+  ],
+  "gaps": [
+    "Live OpenAI/Anthropic API probes are intentionally unverified in CI (mock fixtures only per docs/AI.md).",
+    "DeepSeek, OpenRouter, compatible, Gemini, Ollama, and LM Studio presets arrive in Steps 34-35."
+  ],
+  "next": "Begin Step 34 (prompts/34-ai-compatible.md): Add DeepSeek, OpenRouter, and OpenAI-compatible chat-completions adapters with redirect and /v1 normalization tests.",
+  "blocker": ""
+}

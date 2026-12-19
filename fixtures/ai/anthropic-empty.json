@@ -1,0 +1,6 @@
+{
+  "id": "msg_fixture_03",
+  "model": "claude-3-7-sonnet",
+  "stop_reason": "end_turn",
+  "content": []
+}

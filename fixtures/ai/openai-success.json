@@ -1,0 +1,16 @@
+{
+  "id": "resp_fixture_01",
+  "object": "response",
+  "status": "completed",
+  "model": "gpt-4.1-mini",
+  "output": [
+    {
+      "type": "message",
+      "role": "assistant",
+      "content": [
+        { "type": "output_text", "text": "{\"summary\":\"Verified synthetic explanation.\"}" }
+      ]
+    }
+  ],
+  "usage": { "input_tokens": 120, "output_tokens": 24 }
+}

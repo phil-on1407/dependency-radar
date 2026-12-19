@@ -1,10 +1,16 @@
 //! Optional, user-initiated, user-key AI boundary for Dependency Radar.
 //! All deterministic scanning, evidence matching, and comparison run without this crate.
 
+pub mod providers;
 pub mod redaction;
 pub mod registry;
 pub mod secrets;
 pub mod types;
+
+pub use providers::{
+    anthropic::AnthropicMessagesAdapter, openai::OpenAiResponsesAdapter, AiCompletionRequest,
+    AiCompletionResult, StopReason, TokenUsage,
+};
 
 pub use redaction::{
     build_redacted_preview, redact_untrusted_text, sanitize_evidence_input, AiEvidenceInput,

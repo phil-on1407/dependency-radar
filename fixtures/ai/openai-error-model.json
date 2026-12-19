@@ -1,0 +1,3 @@
+{
+  "error": { "message": "The model 'nonexistent-model' does not exist", "type": "invalid_request_error" }
+}

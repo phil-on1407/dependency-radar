@@ -1,6 +1,37 @@
 import { useState } from "react";
 import { Button, Callout, type ThemeMode } from "@philon-radar/ui";
 
+export interface AiProviderPreset {
+  id: string;
+  label: string;
+  defaultBaseUrl: string;
+  requiresKey: boolean;
+  isLocal?: boolean;
+  capabilities: string;
+  costNotice: string;
+}
+
+const DEFAULT_AI_PRESET: AiProviderPreset = {
+  id: "openai",
+  label: "OpenAI Responses",
+  defaultBaseUrl: "https://api.openai.com/v1",
+  requiresKey: true,
+  capabilities: "Structured JSON output, usage accounting, manual model entry",
+  costNotice: "Your OpenAI account is billed directly. Exact cost is unknown unless reported by the provider.",
+};
+
+const AI_PRESETS: readonly AiProviderPreset[] = [
+  DEFAULT_AI_PRESET,
+  {
+    id: "anthropic",
+    label: "Anthropic Messages",
+    defaultBaseUrl: "https://api.anthropic.com",
+    requiresKey: true,
+    capabilities: "Structured output, usage accounting, manual model entry",
+    costNotice: "Your Anthropic account is billed directly. Exact cost is unknown unless reported by the provider.",
+  },
+];
+
 export interface SettingsViewProps {
   theme: ThemeMode;
   onThemeChange: (theme: ThemeMode) => void;
@@ -9,6 +40,9 @@ export interface SettingsViewProps {
   onResetSettings?: (() => void | Promise<void>) | undefined;
   onRemoveActiveProject?: (() => void | Promise<void>) | undefined;
   onRevokeConsent?: (() => void | Promise<void>) | undefined;
+  onSaveAiKey?: ((profileId: string, baseUrl: string, modelId: string, key: string) => void | Promise<void>) | undefined;
+  onDeleteAiKey?: ((profileId: string) => void | Promise<void>) | undefined;
+  onTestAiConnection?: ((profileId: string) => void | Promise<void>) | undefined;
 }
 
 export function SettingsView({
@@ -19,11 +53,20 @@ export function SettingsView({
   onResetSettings,
   onRemoveActiveProject,
   onRevokeConsent,
+  onSaveAiKey,
+  onDeleteAiKey,
+  onTestAiConnection,
 }: SettingsViewProps) {
   const [watchLockfiles, setWatchLockfiles] = useState(false);
   const [dailyRefresh, setDailyRefresh] = useState(false);
   const [keepLatest, setKeepLatest] = useState(10);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
+  const [selectedAiId, setSelectedAiId] = useState<string>(DEFAULT_AI_PRESET.id);
+  const [aiBaseUrl, setAiBaseUrl] = useState<string>(DEFAULT_AI_PRESET.defaultBaseUrl);
+  const [aiModelId, setAiModelId] = useState<string>("");
+  const [aiKeyInput, setAiKeyInput] = useState<string>("");
+  const [storedAiKeys, setStoredAiKeys] = useState<Record<string, boolean>>({});
+  const activePreset = AI_PRESETS.find((p) => p.id === selectedAiId) ?? DEFAULT_AI_PRESET;
 
   return (
     <div style={{ maxWidth: "700px", display: "flex", flexDirection: "column", gap: "16px" }}>
@@ -123,6 +166,116 @@ export function SettingsView({
             }}
           >
             Revoke project outbound consent
+          </Button>
+        </div>
+      </section>
+
+      <section
+        aria-label="Optional AI providers"
+        style={{
+          padding: "16px",
+          border: "1px solid var(--radar-border)",
+          borderRadius: "var(--radar-radius-panel)",
+          display: "flex",
+          flexDirection: "column",
+          gap: "10px",
+          fontSize: "13px",
+        }}
+      >
+        <strong>Optional AI providers (bring your own key)</strong>
+        <div style={{ fontSize: "12px", color: "var(--radar-subtle)" }}>
+          Disabled by default. Core scanning, comparison, and exports require zero AI keys and zero accounts. Keys are origin-bound and never echoed back after saving.
+        </div>
+        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "10px" }}>
+          <label style={{ display: "flex", flexDirection: "column", gap: "4px", fontSize: "12px" }}>
+            Provider
+            <select
+              aria-label="AI provider preset"
+              className="radar-select"
+              value={selectedAiId}
+              onChange={(e) => {
+                const next = AI_PRESETS.find((p) => p.id === e.target.value) ?? DEFAULT_AI_PRESET;
+                setSelectedAiId(next.id);
+                setAiBaseUrl(next.defaultBaseUrl);
+                setAiKeyInput("");
+              }}
+            >
+              {AI_PRESETS.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.label}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label style={{ display: "flex", flexDirection: "column", gap: "4px", fontSize: "12px" }}>
+            Model ID
+            <input
+              type="text"
+              className="radar-input"
+              placeholder="Enter model ID manually"
+              value={aiModelId}
+              onChange={(e) => setAiModelId(e.target.value)}
+            />
+          </label>
+        </div>
+        <label style={{ display: "flex", flexDirection: "column", gap: "4px", fontSize: "12px" }}>
+          Endpoint URL (origin-bound)
+          <input
+            type="url"
+            className="radar-input"
+            value={aiBaseUrl}
+            onChange={(e) => setAiBaseUrl(e.target.value)}
+          />
+        </label>
+        {activePreset.requiresKey && (
+          <label style={{ display: "flex", flexDirection: "column", gap: "4px", fontSize: "12px" }}>
+            API key (masked, session-only until OS vault integration)
+            <input
+              type="password"
+              autoComplete="off"
+              className="radar-input"
+              placeholder={storedAiKeys[activePreset.id] ? "Stored (enter new key to replace)" : "Paste key"}
+              value={aiKeyInput}
+              onChange={(e) => setAiKeyInput(e.target.value)}
+            />
+          </label>
+        )}
+        <div style={{ fontSize: "12px", color: "var(--radar-subtle)" }}>
+          <strong>Capabilities:</strong> {activePreset.capabilities}. {activePreset.costNotice}
+        </div>
+        <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
+          <Button
+            variant="secondary"
+            onClick={() => {
+              void onSaveAiKey?.(activePreset.id, aiBaseUrl, aiModelId, aiKeyInput);
+              if (aiKeyInput.trim()) {
+                setStoredAiKeys((prev) => ({ ...prev, [activePreset.id]: true }));
+                setAiKeyInput("");
+              }
+              setStatusMessage(`Saved ${activePreset.label} settings. Raw key cleared from UI input.`);
+            }}
+          >
+            Save AI profile
+          </Button>
+          <Button
+            variant="secondary"
+            onClick={() => {
+              void onTestAiConnection?.(activePreset.id);
+              setStatusMessage(`Connection check requested for ${activePreset.label} (no automatic background probes).`);
+            }}
+          >
+            Test connection
+          </Button>
+          <Button
+            variant="ghost"
+            onClick={() => {
+              void onDeleteAiKey?.(activePreset.id);
+              setStoredAiKeys((prev) => ({ ...prev, [activePreset.id]: false }));
+              setAiKeyInput("");
+              setStatusMessage(`Deleted stored key for ${activePreset.label}.`);
+            }}
+          >
+            Delete AI key
           </Button>
         </div>
       </section>

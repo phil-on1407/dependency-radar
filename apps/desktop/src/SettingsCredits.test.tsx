@@ -63,4 +63,33 @@ describe("Settings and About & Credits (Step 27)", () => {
     fireEvent.click(screen.getByRole("button", { name: "Remove project" }));
     expect(onRemove).toHaveBeenCalledTimes(1);
   });
+
+  it("clears masked AI key input after save and deletes keys per provider independently", () => {
+    const onSave = vi.fn();
+    const onDelete = vi.fn();
+    const onTest = vi.fn();
+
+    render(
+      <SettingsView
+        theme="light"
+        onThemeChange={vi.fn()}
+        onSaveAiKey={onSave}
+        onDeleteAiKey={onDelete}
+        onTestAiConnection={onTest}
+      />,
+    );
+
+    const keyInput = screen.getByLabelText(/API key/i) as HTMLInputElement;
+    expect(keyInput.type).toBe("password");
+    fireEvent.change(keyInput, { target: { value: "sk-CANARY-UI-123" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save AI profile" }));
+    expect(onSave).toHaveBeenCalledWith("openai", "https://api.openai.com/v1", "", "sk-CANARY-UI-123");
+    expect(keyInput.value).toBe("");
+
+    fireEvent.click(screen.getByRole("button", { name: "Test connection" }));
+    expect(onTest).toHaveBeenCalledWith("openai");
+
+    fireEvent.click(screen.getByRole("button", { name: "Delete AI key" }));
+    expect(onDelete).toHaveBeenCalledWith("openai");
+  });
 });
