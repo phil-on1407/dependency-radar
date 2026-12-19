@@ -25,7 +25,7 @@ Each row links the assignment and its evidence record including implementation f
 | [19](../prompts/19-dependency-tree.md) | Build the dependency explorer | W | W | P | U | Tree adapter and explain. Editor locks grouped where locators carry file IDs · [evidence](../context/progress/19.json) |
 | [20](../prompts/20-why-installed.md) | Add a focused dependency graph | W | W | P | U | Why installed graph and CLI paths. Editor shows selected locator · [evidence](../context/progress/20.json) |
 | [21](../prompts/21-risk-inspector.md) | Build Findings and Risk Inspector | W | W | P | U | Findings inspector and typed scan fields · [evidence](../context/progress/21.json) |
-| [22](../prompts/22-upgrade-planner.md) | Implement the upgrade planner | P | W | – | U | Read-only preview. No automated upgrade or upstream verification · [evidence](../context/progress/22.json) |
+| [22](../prompts/22-upgrade-planner.md) | Implement the upgrade planner | P | W | – | U | Package-wide ranges, parent checks and explicit target rechecks on desktop. CLI uses supplied evidence. No registry installation or automatic update · [evidence](../context/progress/22.json) |
 | [23](../prompts/23-compare.md) | Compare real scans and verify fixes | W | W | P | U | Saved baselines with route and coverage checks. Editor compares its two latest local inventories · [evidence](../context/progress/23.json) |
 | [24](../prompts/24-review-decisions.md) | Add local risk review decisions | P | P | – | U | SQLite-backed scoped decisions, expiry, renewal, revocation and history · [evidence](../context/progress/24.json) |
 | [25](../prompts/25-report-export.md) | Export portable JSON and Markdown | P | W | – | U | Portable preview and CLI exports · [evidence](../context/progress/25.json) |

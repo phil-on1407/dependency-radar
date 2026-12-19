@@ -57,3 +57,9 @@ The stored mapping for a GitHub project holds its canonical public URL and uses 
 Adding a project stores its location and prepares an in-memory inventory. This step does not grant OSV approval or write a scan snapshot. Public GitHub imports still need the explicitly requested repository download. In online mode the Scan button authorizes the public versions shown in the preview. The backend checks the preparation ID, project mapping and exact list before creating the scoped permission. Offline mode takes no approved outbound list. Editing the target after adding does not change the prepared inventory. Use Scan… again to reread the inputs before selecting a source.
 
 The desktop can read older inventory-only snapshots. A manual vulnerability check is needed to obtain advisory evidence. Project tree choices live only for the current UI session. The scanner omits top-level examples, fixtures and dist-local from the parent inventory and reports those scope exclusions.
+
+## Candidate rechecks
+
+Opening Review fixes derives a plan from a saved scan locally. A target version is a new lookup identity even when the locked package was approved. The user explicitly approves the displayed list for one action. Rust recomputes it from public occurrences in the latest saved scan and rejects any mismatch. OSV requests reuse the revocable project transport and require the existing grant for the original locked versions. The action never adds targets to that grant. Offline rechecks use the local index only.
+
+The latest review is held in memory for up to 15 minutes. The optional assistant receives scoped public advisory IDs, aggregate compatibility and check results. No parent names, raw ranges, source paths or review decisions are included. Only verified compatible candidates may be sent as upgrade targets.

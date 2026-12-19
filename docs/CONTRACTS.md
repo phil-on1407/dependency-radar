@@ -42,3 +42,9 @@ Compare like-for-like identities across scans before comparing locations. Versio
 Use versioned JSON with schemaVersion, requestId, scanId, status, coverage, payload and issues. Reject unknown major protocol versions cleanly. Use one bounded final JSON result in noninteractive mode. Keep diagnostics on stderr. If streaming is needed use a separate negotiated JSON-lines mode. Version all event shapes. Drop stale progress and late responses for a canceled or changed project. Check paths before resolving any file link.
 
 CLI exit codes in descending precedence when several apply: 130 for cancellation, 1 for invalid input or fatal runtime error, 3 for materially incomplete coverage, 2 for a complete evaluation that fails an explicit CI policy, 0 for complete evaluation without policy failure. Presence of findings alone is not a command failure. Inventory-only success may return 0 with advisory coverage marked not requested. A requested but unavailable advisory check is incomplete. Define this in subprocess tests.
+
+## Package upgrade review
+
+Group by ecosystem and canonical package, then by locked version. Evaluate every recorded applicable SEMVER interval at the proposed version, including regressions that start after the locked version. Advance using a fixed event only for an interval containing the current candidate. Unsupported or incomplete evidence yields no joint target. A shared target is projected onto a protocol v1 finding only if all its affected versions have the same candidate. The stored scan remains immutable.
+
+Every recorded incoming parent and peer constraint contributes to the release decision. A blocked range wins over an unknown one, and unknown evidence prevents a recommendation. An explicit target lookup must complete without any match. An unavailable check cannot be treated as a negative. Checking a proposed version never establishes installation or availability.

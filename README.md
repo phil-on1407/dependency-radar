@@ -154,6 +154,14 @@ The scanner skips top-level `examples`, `fixtures` and `dist-local` directories 
 
 To compare installed npm packages with the lockfile, enable **Check installed npm versions locally** on the project screen before scanning. Expand **Installed npm metadata** in Overview. It checks expected package manifests under `node_modules`. A missing file applies only to the inspected location. The toggle stays active for rescans of the open project and resets when switching projects. Bulk refreshes skip installed metadata.
 
+### Review a package upgrade
+
+1. Select **Findings → Review fixes**. The app groups advisories and CVE aliases by ecosystem and package. Each locked version has its own target, incoming constraints and dependency paths. A target is an estimate until verified.
+2. Check the immediate parent and peer ranges. A pinned or incompatible range requires a compatible parent change. Unknown constraints or missing routes prevent a recommendation. The scanner never chooses an unverified parent release.
+3. Review the exact target list. Select **Check targets with OSV** for a one-time check of this package, or **Check offline index** for an offline scan. No request runs when the screen opens. A complete response with no matching advisory and compatible constraints is required for **Recommended target**. Any match, including the original ID, blocks that recommendation. A timeout or partial response remains unverified.
+4. The most recent package check stays in memory for up to 15 minutes. To request optional guidance, select **Explain upgrade with AI**, choose a provider, review **Preview payload**, then select **Send request**. Only a recommended version can appear as an upgrade candidate in that request. A blocked upgrade can be explained without suggesting an alternative version.
+5. Confirm the target exists in your registry, check release notes, update the relevant parent or dependency with your own package manager, run tests and rescan. Use **Compare** to verify all affected paths. A target check alone never resolves a finding.
+
 ### Enable advisory checks
 
 **Offline** — in **Settings → Offline advisory index**, enter the path to a trusted JSON or gzip feed. Select **Review file**, check its source, date, license, size and SHA-256 digest, then select **Import reviewed file**. Open the project in **Offline OSV index** mode. Only the latest imported ecosystem is active. Feeds older than seven days are stale. The [feed format and limits](docs/SUPPORT.md#optional-local-evidence) describe the required envelope.

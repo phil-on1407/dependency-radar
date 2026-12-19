@@ -39,3 +39,7 @@ Use platform secret storage or an explicit in-memory session. Never log credenti
 | LM Studio | Loopback `/v1/chat/completions` | No (cloud keys blocked) | Yes (`127.0.0.1` / `::1` / `localhost` only) | No | No |
 
 Strictly offline scans perform **zero** requests (even to loopback). Local inference runs **only** on explicit user action with zero port probing and zero silent fallback to hosted providers.
+
+## Upgrade explanation
+
+Review fixes exposes the assistant on the checked release line. The Rust bridge reconstructs the package and exact version, validates the current recheck, and includes the relevant public advisory IDs, aggregate parent compatibility and major-change flag. Only a clean recheck with compatible parent evidence supplies a proposed version. An affected or blocked target produces a blocker explanation with no replacement version. A missing, expired or unavailable recheck prevents the upgrade action. Other actions remain available without an upgrade suggestion. A changed preview is rejected before sending. The validator checks version tokens and advisory IDs in the summary, conditions, uncertainties, changes and regression checks. Generated text remains a hypothesis.

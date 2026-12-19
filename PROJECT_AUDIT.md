@@ -127,3 +127,9 @@ The follow-up run passed 115 Rust and 54 JS/TS tests, strict Clippy, type checki
 ## Project source and Dock follow-up
 
 The latest build passed 118 offline Rust tests and 56 JS/TS tests. The separately enabled GitHub import test read the actual default-branch manifest in a public repository, loaded the saved snapshot in memory and made no OSV request. Negative cases cover invalid repository origins, traversal, links, partial trees, cancellation, and mismatched stored identities. The new Project view groups local folders and GitHub repositories, expands nested manifests and retains project-scoped approval. A native window exposed the Project menu and both source choices. The macOS bundle embeds the verified icon resource and sets it at startup. The live Dock inspection timed out. The read-only DMG passed native verification. See the [release matrix](docs/RELEASE-MATRIX.md) for current artifacts.
+
+## Build 4 upgrade review
+
+The five remediation follow-ups are implemented in [the package planner](crates/core/src/planner/package.rs), [target verification](apps/desktop/src-tauri/src/upgrades.rs), [Review fixes](apps/desktop/src/views/UpgradePlanView.tsx) and [assistant evidence](apps/desktop/src-tauri/src/assistant.rs). Replaying the prior 88 findings grouped 89 CVE IDs across 32 packages and 40 locked versions. Of 39 candidate rows, 23 met all recorded parent ranges and 16 were blocked. One release had no supported target. Independent local comparison against node-semver agreed on 93 checks. Multiple locked versions can lead to the same target. These counts are different from the previous per-advisory totals.
+
+The 34 distinct proposed versions were not sent to OSV. Affected parents and missing evidence remain visible. No recommendation is issued until the exact target passes a complete current recheck with compatible parent constraints. Registry availability, integration tests, deployed behavior and hosted AI calls remain separate checks.
