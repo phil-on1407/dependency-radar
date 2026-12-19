@@ -210,7 +210,7 @@ fn recheck_candidate(
                 }
             }
         }
-        Some(LookupResult::Failed { reason, .. }) => CandidateRecheckStatus::Unavailable { reason },
+        Some(LookupResult::Partial { reason, .. } | LookupResult::Failed { reason, .. }) => CandidateRecheckStatus::Unavailable { reason },
         Some(LookupResult::OutOfScope { reason }) => CandidateRecheckStatus::Unavailable { reason },
         None => CandidateRecheckStatus::Unavailable {
             reason: "Lookup returned no response for candidate.".to_string(),

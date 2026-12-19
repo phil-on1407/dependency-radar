@@ -41,7 +41,10 @@ impl Drop for TempRepo {
     }
 }
 
+#[derive(Default)]
 struct CapturingLookup {
+    with_hits: bool,
+    details: RefCell<Vec<String>>,
     captured: RefCell<Vec<String>>,
 }
 
@@ -63,6 +66,16 @@ impl AdvisoryLookup for CapturingLookup {
         for k in keys {
             let formatted = k.formatted();
             self.captured.borrow_mut().push(formatted.clone());
+            if self.with_hits {
+                let advisory_ids = if k.canonical_name == "a" { vec!["ADV".into()] } else { vec![] };
+                let response = if k.exact_version == "1.0.0" {
+                    LookupResult::Partial { advisory_ids, reason: "Page failed".into(), retryable: true }
+                } else {
+                    LookupResult::Ok { advisory_ids }
+                };
+                out.insert(formatted, response);
+                continue;
+            }
             out.insert(
                 formatted,
                 LookupResult::Ok {
@@ -74,6 +87,15 @@ impl AdvisoryLookup for CapturingLookup {
     }
 
     fn fetch_advisory(&self, id: &str) -> Result<Advisory, LookupError> {
+        self.details.borrow_mut().push(id.into());
+        if self.with_hits {
+            return Ok(serde_json::from_value(serde_json::json!({
+                "id":id, "source":"osv", "aliases":[], "summary":"test", "affected":[],
+                "severities":[], "references":[], "provenance":{
+                    "sourceId":"mock-osv","revision":"1","isSample":false,"freshness":"fresh"
+                }
+            })).unwrap());
+        }
         Err(LookupError::NotFound { id: id.to_string() })
     }
 
@@ -105,9 +127,7 @@ fn local_only_scan_reports_not_checked_and_zero_egress() {
     repo.write(".env", "CANARY_ENV_TOKEN=supersecret");
 
     let mut store = Storage::open_in_memory().unwrap();
-    let capture = CapturingLookup {
-        captured: RefCell::new(Vec::new()),
-    };
+    let capture = CapturingLookup::default();
     let cancel = CancellationFlag::new();
 
     let env = run_repository_scan(RepositoryScanOptions {
@@ -187,9 +207,7 @@ fn consent_allowlist_blocks_private_unseen_revoked_and_bad_destinations() {
         revoked: false,
     };
 
-    let capture = CapturingLookup {
-        captured: RefCell::new(Vec::new()),
-    };
+    let capture = CapturingLookup::default();
     let cancel = CancellationFlag::new();
 
     let env = run_repository_scan(RepositoryScanOptions {
@@ -219,9 +237,7 @@ fn consent_allowlist_blocks_private_unseen_revoked_and_bad_destinations() {
 
     // After revocation, ZERO requests are allowed.
     policy.revoke();
-    let capture_after = CapturingLookup {
-        captured: RefCell::new(Vec::new()),
-    };
+    let capture_after = CapturingLookup::default();
     let decision = authorize_outbound_keys(OSV_API_DESTINATION, &env.payload.occurrences, Some(&policy)).unwrap();
     assert!(decision.revoked);
     assert!(decision.authorized_keys.is_empty());
@@ -244,7 +260,7 @@ fn consent_allowlist_blocks_private_unseen_revoked_and_bad_destinations() {
 fn pnpm_requires_consent_for_the_scoped_public_key_across_both_peer_contexts() {
     let repo = TempRepo::new("pnpm-consent");
     repo.write("pnpm-lock.yaml", include_str!("../../../fixtures/pnpm/pnpm-lock.yaml"));
-    let capture = CapturingLookup { captured: RefCell::new(Vec::new()) };
+    let capture = CapturingLookup::default();
     let mut policy = ProjectConsentPolicy {
         project_key: project_key_for_root(&repo.0).unwrap(),
         destination: OSV_API_DESTINATION.into(),
@@ -319,5 +335,37 @@ fn unresolved_references_do_not_inflate_advisory_query_totals() {
     }).unwrap();
     assert_eq!(env.coverage.unresolved_count,1);
     assert_eq!(env.coverage.denominator,0);
+    assert!(!env.coverage.complete);
+}
+
+#[test]
+fn partial_pages_keep_known_hits_and_share_details_across_versions() {
+    let repo = TempRepo::new("pagination");
+    repo.write("package-lock.json", r#"{
+      "name":"app","lockfileVersion":3,"packages":{
+        "":{"name":"app","version":"1.0.0","dependencies":{"a":"1.0.0","b":"2.0.0"}},
+        "node_modules/a":{"version":"1.0.0","resolved":"https://registry.npmjs.org/a/-/a-1.0.0.tgz"},
+        "node_modules/b":{"version":"2.0.0","resolved":"https://registry.npmjs.org/b/-/b-2.0.0.tgz",
+            "dependencies":{"a":"2.0.0"}},
+        "node_modules/b/node_modules/a":{"version":"2.0.0","resolved":"https://registry.npmjs.org/a/-/a-2.0.0.tgz"}
+      }
+    }"#);
+    let policy = ProjectConsentPolicy {
+        project_key: project_key_for_root(&repo.0).unwrap(),
+        destination: OSV_API_DESTINATION.into(),
+        duration: ConsentDuration::Remembered,
+        approved_keys: ["npm/a@1.0.0","npm/a@2.0.0","npm/b@2.0.0"].map(String::from).into(),
+        revoked: false,
+    };
+    let lookup = CapturingLookup { with_hits:true, ..Default::default() };
+    let env = run_repository_scan(RepositoryScanOptions {
+        root: &repo.0, mode: ScanMode::AuthorizedOnline, check_installed: false,
+        destination: OSV_API_DESTINATION, consent_policy: Some(&policy), lookup: Some(&lookup),
+        storage: None, cancel: &CancellationFlag::new(),
+    }).unwrap();
+    assert_eq!(*lookup.details.borrow(), ["ADV"]);
+    assert_eq!(env.payload.findings[0].affected_versions, ["1.0.0", "2.0.0"]);
+    assert_eq!(env.coverage.failed_count, 1);
+    assert_eq!(env.coverage.checked_count, 2);
     assert!(!env.coverage.complete);
 }

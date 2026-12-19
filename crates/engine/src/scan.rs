@@ -423,109 +423,86 @@ pub fn scan_with_progress(
                 let total = decision.authorized_keys.len();
                 let message = if index.is_some() { "Checking offline advisories" } else { "Checking approved advisory keys" };
                 report(ProgressStage::QueryingAdvisories, 0, Some(total), message);
+                let mut attempted = BTreeSet::new();
                 let responses = lookup.query_keys(&decision.authorized_keys);
                 let mut hits: BTreeMap<(String, String, String), Vec<String>> = BTreeMap::new();
                 for (i, key) in decision.authorized_keys.iter().enumerate() {
                     if opts.cancel.is_canceled() { break; }
                     if i > 0 && i % 20 == 0 { report(ProgressStage::QueryingAdvisories, i, Some(total), message); }
                     let formatted = key.formatted();
-                    match responses.get(&formatted) {
-                        Some(LookupResult::Ok { advisory_ids }) => {
-                            checked_count += 1;
-                            coverage_entries.push(QueryCoverageEntry {
-                                query_key: formatted,
-                                ecosystem: key.ecosystem.clone(),
-                                package_name: key.canonical_name.clone(),
-                                version: Some(key.exact_version.clone()),
-                                status: LookupCoverageStatus::Checked,
-                                reason: None,
-                                retryable: false,
-                                last_known_evidence: None,
-                            });
-                            for adv_id in advisory_ids {
-                                if let Ok(adv) = lookup.fetch_advisory(adv_id) {
-                                    if adv.withdrawn.is_some() { continue; }
-                                    advisories_map.entry(adv_id.clone()).or_insert(adv);
-                                } else if let Some(entry)=coverage_entries.last_mut(){
-                                    if entry.status==LookupCoverageStatus::Checked {
-                                        checked_count-=1;
-                                        failed_count+=1;
-                                        entry.status=LookupCoverageStatus::Failed;
-                                        entry.reason=Some("Advisory details are unavailable. Match pending review.".into());
-                                        entry.retryable=true;
-                                    }
-                                }
-                                for occ in &inventory.occurrences {
-                                    if occ.source_classification == SourceClassification::PublicRegistry
-                                        && occ.ecosystem == key.ecosystem
-                                        && occ.canonical_name == key.canonical_name
-                                        && occ.version.exact_value() == Some(key.exact_version.as_str())
-                                    {
-                                        hits.entry((
-                                            key.ecosystem.clone(),
-                                            key.canonical_name.clone(),
-                                            adv_id.clone(),
-                                        ))
-                                        .or_default()
-                                        .push(occ.id.clone());
-                                    }
-                                }
-                            }
-                        }
-                        Some(LookupResult::Failed { reason, retryable }) => {
-                            failed_count += 1;
-                            coverage_entries.push(QueryCoverageEntry {
-                                query_key: formatted,
-                                ecosystem: key.ecosystem.clone(),
-                                package_name: key.canonical_name.clone(),
-                                version: Some(key.exact_version.clone()),
-                                status: LookupCoverageStatus::Failed,
-                                reason: Some(reason.clone()),
-                                retryable: *retryable,
-                                last_known_evidence: None,
-                            });
-                            for occ in &inventory.occurrences {
-                                if occ.source_classification == SourceClassification::PublicRegistry
-                                    && occ.ecosystem == key.ecosystem
-                                    && occ.canonical_name == key.canonical_name
-                                    && occ.version.exact_value() == Some(key.exact_version.as_str())
-                                {
-                                    let (paths, trunc) =
-                                        inventory.paths_to_occurrence(&occ.id, DEFAULT_MAX_PATHS_PER_TARGET);
-                                    if trunc {
-                                        path_lower_bound = true;
-                                    }
-                                    for p in &paths {
-                                        unknown_routes.insert(p.route_id.clone());
-                                    }
-                                }
+                    let mut entry = QueryCoverageEntry {
+                        query_key: formatted.clone(),
+                        ecosystem: key.ecosystem.clone(),
+                        package_name: key.canonical_name.clone(),
+                        version: Some(key.exact_version.clone()),
+                        status: LookupCoverageStatus::Checked,
+                        reason: None,
+                        retryable: false,
+                        last_known_evidence: None,
+                    };
+                    let response = responses.get(&formatted);
+                    let ids: &[String] = match response {
+                        Some(LookupResult::Ok { advisory_ids }) => advisory_ids,
+                        Some(LookupResult::Partial { reason, retryable, .. } | LookupResult::Failed { reason, retryable }) => {
+                            entry.status = LookupCoverageStatus::Failed;
+                            entry.reason = Some(reason.clone());
+                            entry.retryable = *retryable;
+                            match response {
+                                Some(LookupResult::Partial { advisory_ids, .. }) => advisory_ids,
+                                _ => &[],
                             }
                         }
                         Some(LookupResult::OutOfScope { reason }) => {
+                            entry.status = LookupCoverageStatus::Excluded;
+                            entry.reason = Some(reason.clone());
                             excluded_count += 1;
-                            coverage_entries.push(QueryCoverageEntry {
-                                query_key: formatted,
-                                ecosystem: key.ecosystem.clone(),
-                                package_name: key.canonical_name.clone(),
-                                version: Some(key.exact_version.clone()),
-                                status: LookupCoverageStatus::Excluded,
-                                reason: Some(reason.clone()),
-                                retryable: false,
-                                last_known_evidence: None,
-                            });
+                            coverage_entries.push(entry);
+                            continue;
                         }
                         None => {
-                            failed_count += 1;
-                            coverage_entries.push(QueryCoverageEntry {
-                                query_key: formatted,
-                                ecosystem: key.ecosystem.clone(),
-                                package_name: key.canonical_name.clone(),
-                                version: Some(key.exact_version.clone()),
-                                status: LookupCoverageStatus::Failed,
-                                reason: Some("Missing advisory transport response.".to_string()),
-                                retryable: true,
-                                last_known_evidence: None,
-                            });
+                            entry.status = LookupCoverageStatus::Failed;
+                            entry.reason = Some("Missing advisory transport response.".into());
+                            entry.retryable = true;
+                            &[]
+                        }
+                    };
+                    let mut active = Vec::new();
+                    for id in ids {
+                        if opts.cancel.is_canceled() { break; }
+                        if attempted.insert(id.clone()) {
+                            if let Ok(adv) = lookup.fetch_advisory(id) {
+                                advisories_map.insert(id.clone(), adv);
+                            }
+                        }
+                        match advisories_map.get(id) {
+                            Some(adv) if adv.withdrawn.is_some() => continue,
+                            None => {
+                                entry.status = LookupCoverageStatus::Failed;
+                                entry.reason = Some("Advisory details are unavailable. Match pending review.".into());
+                                entry.retryable = true;
+                            }
+                            _ => {}
+                        }
+                        active.push(id);
+                    }
+                    let failed = entry.status == LookupCoverageStatus::Failed;
+                    if failed { failed_count += 1; } else { checked_count += 1; }
+                    coverage_entries.push(entry);
+                    if active.is_empty() && !failed { continue; }
+                    for occ in &inventory.occurrences {
+                        if occ.source_classification != SourceClassification::PublicRegistry
+                            || occ.ecosystem != key.ecosystem
+                            || occ.canonical_name != key.canonical_name
+                            || occ.version.exact_value() != Some(key.exact_version.as_str())
+                        { continue; }
+                        for id in &active {
+                            hits.entry((key.ecosystem.clone(), key.canonical_name.clone(), (*id).clone()))
+                                .or_default().push(occ.id.clone());
+                        }
+                        if failed {
+                            let (paths, truncated) = inventory.paths_to_occurrence(&occ.id, DEFAULT_MAX_PATHS_PER_TARGET);
+                            path_lower_bound |= truncated;
+                            unknown_routes.extend(paths.into_iter().map(|p| p.route_id));
                         }
                     }
                 }

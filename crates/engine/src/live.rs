@@ -57,7 +57,12 @@ impl AdvisoryLookup for Live<'_> {
                     BatchKeyStatus::Complete { hits } => LookupResult::Ok {
                         advisory_ids: hits.into_iter().map(|h| h.id).collect(),
                     },
-                    _ => LookupResult::Failed {
+                    BatchKeyStatus::Incomplete { partial_hits, retryable, .. } => LookupResult::Partial {
+                        advisory_ids: partial_hits.into_iter().map(|hit| hit.id).collect(),
+                        reason: "Incomplete OSV response. Additional matches may be missing.".into(),
+                        retryable,
+                    },
+                    BatchKeyStatus::Canceled { .. } => LookupResult::Failed {
                         reason: "Incomplete OSV response.".into(),
                         retryable: true,
                     },

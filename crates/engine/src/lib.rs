@@ -220,7 +220,7 @@ pub fn run_demo_scan(
                     }
                 }
             }
-            LookupResult::Failed { reason, retryable } => {
+            LookupResult::Partial { reason, retryable, .. } | LookupResult::Failed { reason, retryable } => {
                 failed_count += 1;
                 coverage_entries.push(QueryCoverageEntry {
                     query_key: formatted.clone(),

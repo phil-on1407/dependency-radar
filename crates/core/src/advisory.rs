@@ -39,6 +39,7 @@ impl LookupKey {
 #[serde(tag = "status", rename_all = "snake_case")]
 pub enum LookupResult {
     Ok { advisory_ids: Vec<String> },
+    Partial { advisory_ids: Vec<String>, reason: String, retryable: bool },
     Failed { reason: String, retryable: bool },
     OutOfScope { reason: String },
 }
