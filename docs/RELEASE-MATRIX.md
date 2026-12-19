@@ -76,3 +76,13 @@ This matrix tracks **actual observed verification** on real hosts. Targets that 
 - **Private beta artifact list**:
   - `dist-local/philon-radar-0.1.0-macos-arm64.tar.gz` (`2,164,840` bytes, SHA-256 `3c31f20846b0f8ac07cde7db39174add38f9d3daa065b05f3a5926e967d8de2c`, gitignored).
 - **Rollback procedure**: See [docs/DELIVERY.md](DELIVERY.md#rollback-procedure) — keep prior verified binary/checksum, back up SQLite before downgrading across schema versions, and revoke outbound consent if reverting to strict local-only operation.
+
+## Post-audit release performance
+
+2026-12-19 · macOS arm64 · Rust 1.100.1 · 10 samples per topology. Ran `cargo test --offline --locked --release -p philon-radar-parsers --test perf_hardening -- --nocapture`. Both tests passed. The times below combine parsing, tree construction and the focused graph. They exclude network time and native rendering.
+
+| Generated topology | Occurrences | Edges | Median | p95 | Target |
+|---|---:|---:|---:|---:|---:|
+| Wide | 5,001 | 5,000 | 19.76 ms | 20.38 ms | < 3 s |
+| Deep | 5,002 | 5,025 | 445.72 ms | 448.13 ms | < 3 s |
+| Cyclic | 5,002 | 7,001 | 502.05 ms | 511.20 ms | < 3 s |

@@ -72,11 +72,12 @@
     "Post-gate v2 checks passed on macOS arm64. 96 Rust tests, 38 JS/TS tests, strict workspace Clippy, pnpm typecheck, lint:js, build:web and protocol parity. Chrome keyboard and layout review in four sizes using CLI fixture responses. Native Tauri sample B confirmed both versions, path selection and status. Final menu and icon changes rebuilt, JS/TS checks repeated, app signature, inventory, CLI/editor parity and all three checksums reverified. Latest SHA-256 values in docs/RELEASE-MATRIX.md.",
     "Project-only update passed cargo test --locked --offline --workspace (97), strict Clippy, contract checks, pnpm typecheck, lint:js, test:js (41) and build:web. Confirmed actual project hashes, occurrences and edges matched between the macOS app and an independent local-only CLI scan. Observed user-approved OSV results in a real snapshot with partial coverage. No AI call needed.",
     "Validated README internal links, command syntax, CLI scan, explain, persisted history, unverified comparison, Markdown/JSON export, SBOM and SARIF. Confirmed original cover byte equality and packaged copy. Rebuilt desktop, CLI and VSIX. See docs/RELEASE-MATRIX.md for current checksums.",
-    "Post-plan audit through 00d02fb. 106 Rust and 47 JS/TS tests passed, along with strict Clippy, ESLint, typecheck, contracts, production build and recovery checks. The native app and release CLI classified all 88 recorded primary vectors without a new lookup. Extracted packages passed strict signature, checksums, byte parity, isolated A–D and 13 adapter checks. See PROJECT_AUDIT.md for methods and docs/RELEASE-MATRIX.md for updated hashes."
+    "Post-plan audit through 00d02fb. 106 Rust and 47 JS/TS tests passed, along with strict Clippy, ESLint, typecheck, contracts, production build and recovery checks. The native app and release CLI classified all 88 recorded primary vectors without a new lookup. Extracted packages passed strict signature, checksums, byte parity, isolated A–D and 13 adapter checks. See PROJECT_AUDIT.md for methods and docs/RELEASE-MATRIX.md for updated hashes.",
+    "Post-audit release-mode perf_hardening passed on macOS arm64. Ten trials per topology. Worst combined p95 511.20 ms. Results in docs/RELEASE-MATRIX.md."
   ],
   "gaps": [
     "No Developer ID, notarization, DMG or other OS verification. Cursor, hosted compatibility, licensing, accessibility and release name clearance pending. No publication."
   ],
-  "next": "Follow the remaining verification checklist in PROJECT_AUDIT.md and the release matrix. No publication authorized.",
+  "next": "Continue PROJECT_AUDIT.md follow-up with persisted decisions, monitoring, advisory evidence, platform integrations and packaging. Keep public distribution disabled.",
   "blocker": ""
 }
