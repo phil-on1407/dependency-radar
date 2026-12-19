@@ -15,7 +15,9 @@ use philon_radar_local::{
     discover_repository, observe_installed_npm, read_bounded_file, CancellationFlag,
     DiscoveryLimits, RecognizedFormat,
 };
-use philon_radar_parsers::{parse_npm_workspace_lockfiles, DEFAULT_MAX_PATHS_PER_TARGET};
+use philon_radar_parsers::{
+    parse_gemfile_lock, parse_npm_workspace_lockfiles, DEFAULT_MAX_PATHS_PER_TARGET,
+};
 use philon_radar_storage::Storage;
 use sha2::{Digest, Sha256};
 
@@ -82,6 +84,7 @@ pub fn run_repository_scan(
     // Group discovered npm manifests and lockfiles per workspace directory.
     let mut manifests_by_dir: BTreeMap<String, String> = BTreeMap::new();
     let mut lockfiles_by_dir: BTreeMap<String, String> = BTreeMap::new();
+    let mut ruby_lockfiles: Vec<(String, String)> = Vec::new();
     let mut lockfile_hashes: BTreeMap<String, String> = BTreeMap::new();
 
     for file in &preview.supported_files {
@@ -110,6 +113,10 @@ pub fn run_repository_scan(
             }
             Some(RecognizedFormat::NpmManifest) => {
                 manifests_by_dir.insert(dir, content);
+            }
+            Some(RecognizedFormat::RubyGemsLockfile) => {
+                lockfile_hashes.insert(file.relative_path.clone(), hash_str(&content));
+                ruby_lockfiles.push((file.relative_path.clone(), content));
             }
             _ => {}
         }
@@ -140,6 +147,19 @@ pub fn run_repository_scan(
 
     let mut inventory = parse_npm_workspace_lockfiles(&project_key, &borrowed);
     issues.extend(inventory.issues.clone());
+
+    for (rel_path, content) in ruby_lockfiles {
+        let ruby_inv = parse_gemfile_lock(&project_key, &content, &rel_path);
+        issues.extend(ruby_inv.issues);
+        if inventory.root_id.is_none() {
+            inventory.root_id = ruby_inv.root_id;
+        }
+        inventory.occurrences.extend(ruby_inv.occurrences);
+        inventory.edges.extend(ruby_inv.edges);
+        for (k, v) in ruby_inv.reverse_edges {
+            inventory.reverse_edges.entry(k).or_default().extend(v);
+        }
+    }
 
     if opts.check_installed {
         let _drift = observe_installed_npm(opts.root, &mut inventory.occurrences, &Utc::now().to_rfc3339());

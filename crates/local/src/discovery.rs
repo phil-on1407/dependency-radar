@@ -169,7 +169,7 @@ fn classify_filename(name: &str) -> Option<(RecognizedFormat, bool)> {
     match name {
         "package-lock.json" => Some((RecognizedFormat::NpmLockfile, true)),
         "package.json" => Some((RecognizedFormat::NpmManifest, true)),
-        "Gemfile.lock" => Some((RecognizedFormat::RubyGemsLockfile, false)),
+        "Gemfile.lock" => Some((RecognizedFormat::RubyGemsLockfile, true)),
         "pnpm-lock.yaml" => Some((RecognizedFormat::PnpmLockfile, false)),
         "yarn.lock" => Some((RecognizedFormat::YarnLockfile, false)),
         "composer.lock" => Some((RecognizedFormat::ComposerLockfile, false)),

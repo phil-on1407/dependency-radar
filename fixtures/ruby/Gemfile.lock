@@ -1,0 +1,33 @@
+GIT
+  remote: https://github.com/example/private-gem.git
+  revision: 0123456789abcdef0123456789abcdef01234567
+  specs:
+    custom_auth (0.4.2)
+
+PATH
+  remote: engines/billing
+  specs:
+    billing_engine (1.0.0)
+
+GEM
+  remote: https://rubygems.org/
+  specs:
+    nokogiri (1.16.5-arm64-darwin)
+      racc (~> 1.4)
+    nokogiri (1.16.5-x86_64-linux)
+      racc (~> 1.4)
+    racc (1.7.3)
+    rails (7.2.0.rc1)
+
+PLATFORMS
+  arm64-darwin-23
+  x86_64-linux
+
+DEPENDENCIES
+  billing_engine!
+  custom_auth!
+  nokogiri (~> 1.16)
+  rails (= 7.2.0.rc1)
+
+BUNDLED WITH
+   2.5.10

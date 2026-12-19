@@ -1,0 +1,26 @@
+{
+  "id": "40",
+  "status": "done",
+  "summary": "Completed Step 40 data-only RubyGems & Rails Gemfile.lock support: implemented crates/parsers/src/ruby.rs (bounded 50k-line reader for GEM/GIT/PATH/PLATFORMS/DEPENDENCIES/BUNDLED WITH, preserving distinct platform variants such as arm64-darwin vs x86_64-linux, pre-release versions such as 7.2.0.rc1, local PATH engines, pinned GIT sources, conservative private remote classification, RubyGems OSV ecosystem, and EdgeKind::Unknown when Bundler groups are absent; Gemfile is never evaluated); enabled Gemfile.lock discovery in crates/local/src/discovery.rs (updating discovery test to use composer.lock as unsupported fixture); wired multi-stack independent merging into crates/engine/src/scan.rs so malformed Gemfile.lock never erases npm results; added fixtures/ruby/Gemfile.lock, crates/parsers/tests/ruby.rs, and crates/engine/tests/multi_stack_ruby.rs; updated docs/SUPPORT.md.",
+  "changed": [
+    "crates/parsers/src/lib.rs",
+    "crates/parsers/src/ruby.rs",
+    "crates/parsers/tests/ruby.rs",
+    "fixtures/ruby/Gemfile.lock",
+    "crates/local/src/discovery.rs",
+    "crates/local/tests/discovery.rs",
+    "crates/engine/src/scan.rs",
+    "crates/engine/tests/multi_stack_ruby.rs",
+    "docs/SUPPORT.md",
+    "context/progress/40.json"
+  ],
+  "checks": [
+    "cargo test -p philon-radar-parsers -p philon-radar-local -p philon-radar-engine --offline -> PASS (ZERO warnings)"
+  ],
+  "gaps": [
+    "RubyGems ecosystem-specific version comparator (RubyGem segment rules) uses shared string/range matching until advisory enrichment expands for RubyGems.",
+    "Remaining ecosystem adapters (Steps 41-49: pnpm, Yarn, Composer, uv/Poetry, Cargo, Go, Maven/Gradle, NuGet, Dart/Flutter) remain queued."
+  ],
+  "next": "Paused cleanly after Step 40 per user request. Resume at Step 41 (prompts/41-pnpm.md): Support pnpm workspaces (pnpm-lock.yaml).",
+  "blocker": ""
+}

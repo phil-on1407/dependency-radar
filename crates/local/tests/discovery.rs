@@ -85,7 +85,7 @@ fn discovers_nested_projects_and_excludes_secrets_without_mutation() {
     tree.write("package.json", r#"{"name":"root"}"#);
     tree.write("package-lock.json", r#"{"lockfileVersion":3,"packages":{"":{}}}"#);
     tree.write("apps/web/package-lock.json", r#"{"lockfileVersion":3,"packages":{"":{}}}"#);
-    tree.write("services/api/Gemfile.lock", "GEM\n");
+    tree.write("services/api/composer.lock", "{}\n");
     tree.write("node_modules/ignored/package.json", r#"{"name":"ignored"}"#);
     tree.write(".env", "SECRET_CANARY=CANARY_ENV_TOKEN_DO_NOT_READ");
     tree.write("keys/secret.key", "CANARY_KEY_MATERIAL");
@@ -112,7 +112,7 @@ fn discovers_nested_projects_and_excludes_secrets_without_mutation() {
     assert_eq!(preview.unsupported_files.len(), 1);
     assert_eq!(
         preview.unsupported_files[0].format,
-        Some(RecognizedFormat::RubyGemsLockfile)
+        Some(RecognizedFormat::ComposerLockfile)
     );
     assert!(preview
         .excluded_entries

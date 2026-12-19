@@ -5,7 +5,7 @@ These are planned targets. Replace Planned only after fixture and integration te
 | Step | Inventory | Required distinction | Status |
 |---|---|---|---|
 | 04, 09 | npm v2/v3 | Physical copy, logical path, workspace and alias | Supported (v2/v3 packages map without double-counting, aliases, workspaces, mixed scopes, overlapping peer warnings, manifest-only unresolved, v1 explicitly unsupported) |
-| 40 | RubyGems | Platform variant and source kind | Planned |
+| 40 | RubyGems | Platform variant and source kind | Supported (Gemfile.lock GEM/GIT/PATH/PLATFORMS/DEPENDENCIES, distinct platform variants, pre-release versions, local path & git classification, unknown Bundler groups preserved; Gemfile never evaluated) |
 | 41 | pnpm | Importer, snapshot and peer context | Planned |
 | 42 | Yarn Classic and modern | Selector, locator and workspace | Planned |
 | 43 | Composer | Provided versus actual package | Planned |
