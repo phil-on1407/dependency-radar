@@ -46,6 +46,7 @@ import { DependencyNetwork, NetworkInspector } from "./views/DependencyNetwork.j
 import { Usage } from "./views/Usage.js";
 import { ReportsView } from "./views/ReportsView.js";
 import { CreditsView } from "./views/CreditsView.js";
+import { ProjectMonitor } from "./views/ProjectMonitor.js";
 import { SettingsView } from "./views/SettingsView.js";
 import { buildTreeNodesFromScanEnvelope } from "./tree-adapter.js";
 import { buildWhyInstalledFromEnvelope } from "./graph-adapter.js";
@@ -93,6 +94,7 @@ export function App({ bridge = tauriBridge }: AppProps) {
   const [activeRootExists, setActiveRootExists] = useState<boolean>(true);
   const [kev, setKev] = useState<KevCatalog>();
   const [scanMode, setScanMode] = useState<ScanModeKey>("local_only");
+  const [monitorEpoch,setMonitorEpoch]=useState(0);
   const [checkInstalled, setCheckInstalled] = useState(false);
   const [scanning, setScanning] = useState<boolean>(false);
   const [activeJobId, setActiveJobId] = useState<string | null>(null);
@@ -339,7 +341,7 @@ export function App({ bridge = tauriBridge }: AppProps) {
     }
   }
 
-  async function runScan(target: {path:string} | {key:string; name:string}) {
+  async function runScan(target: {path:string} | {key:string; name:string}, scheduledScan?:string) {
     if (scanning) return;
     const gen = ++requestGenRef.current;
     const jobId = crypto.randomUUID();
@@ -361,7 +363,7 @@ export function App({ bridge = tauriBridge }: AppProps) {
       const opening = "path" in target;
       const env = opening
         ? await bridge.openProject?.(target.path, scanMode, checkInstalled, jobId, onProgress)
-        : await bridge.refreshProject?.(target.key, jobId, onProgress, checkInstalled);
+        : await bridge.refreshProject?.(target.key, jobId, onProgress, checkInstalled,scheduledScan);
       if (gen !== requestGenRef.current) return;
       if (!env) throw new Error("Open the native desktop app to scan a local folder.");
       if (env.status === "canceled") return;
@@ -375,6 +377,7 @@ export function App({ bridge = tauriBridge }: AppProps) {
       setActiveRootExists(true);
       setScanEnvelope(env);
       setSavedView(false);
+      if (scheduledScan) { setAnnouncement("Scheduled scan finished."); void refreshProjects(); return; }
       setSelectedTreePathId(null);
       setWhyTargetOccId(null);
       setSelectedFindingId(null);
@@ -588,6 +591,10 @@ export function App({ bridge = tauriBridge }: AppProps) {
     </>
   );
 
+  const monitor = activeProjectKey && scanEnvelope && activeRootExists && bridge===tauriBridge ?
+    <ProjectMonitor key={activeProjectKey+monitorEpoch} projectKey={activeProjectKey} scanId={scanEnvelope.scanId}
+      online={scanMode==="authorized_online"} busy={scanning} settings={activeNav==="settings"}
+      refresh={()=>void runScan({key:activeProjectKey,name:activeProjectName??""},scanEnvelope.scanId)}/> : undefined;
   const renderMainContent = () => {
     if (scanning && (activeNav === "overview" || activeNav === "portfolio")) return null;
 
@@ -611,13 +618,14 @@ export function App({ bridge = tauriBridge }: AppProps) {
 
     if (activeNav === "settings") {
       return (
-        <SettingsView
+        <SettingsView monitoring={monitor}
           theme={theme}
           onThemeChange={setTheme}
           activeProjectName={activeProjectName}
           onClearCache={async () => { await invoke("clear_advisory_cache"); }}
           onResetSettings={async () => {
             await invoke("reset_app_settings");
+            setMonitorEpoch(v=>v+1);
             if (activeProjectKey) await invoke("portfolio_consent", {key:activeProjectKey, keys:[]});
             setScanMode("local_only");
           }}
@@ -876,6 +884,7 @@ export function App({ bridge = tauriBridge }: AppProps) {
       </div>
       {infoError && <p role="alert">{infoError}</p>}
       {hasOpenProject && projectError && <p role="alert">{projectError}</p>}
+      {activeNav!=="settings" && monitor}
       {scanning && <ScanProgress event={progress}/>}
       {renderMainContent()}
     </AppShell>

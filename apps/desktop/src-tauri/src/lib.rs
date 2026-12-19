@@ -405,7 +405,7 @@ mod commands {
     }
     #[tauri::command]
     pub async fn refresh_project(
-        state:tauri::State<'_,DesktopState>, key:String, job_id:String, check_installed:bool,
+        state:tauri::State<'_,DesktopState>, key:String, job_id:String, check_installed:bool, scheduled_scan:Option<String>,
         on_progress:tauri::ipc::Channel<ProgressEvent>,
     )->Result<ProtocolEnvelope<ScanReport>,String>{
         run_job(&state,job_id,move |state,cancel|{
@@ -413,6 +413,12 @@ mod commands {
             let root=store.get_local_root(&key).map_err(|_|"Missing project.")?.ok_or("Missing project.")?;
             if philon_radar_engine::project_key_for_root(Path::new(&root)).map_err(|_|"Root unavailable.")?!=key{return Err("Project root changed. Open the new location first.".into())}
             let mode=store.get_project_preferences(&key).map_err(|_|"Missing project settings.")?.map_or("local_only".into(),|p|p.scan_mode);
+            if let Some(id)=scheduled_scan {
+                let probe=check_monitor(&store,key.clone(),&id)?;
+                let allowed=if mode=="authorized_online" {probe.due}
+                    else {probe.changed && read_monitor(&store,key)?.watch_lockfiles};
+                if !allowed {return Err("Scheduled scan paused. Review the project and permissions.".into());}
+            }
             scan_folder(state,&root,&mode,check_installed,cancel,Some(on_progress))
         }).await
     }
@@ -713,19 +719,30 @@ mod commands {
     }
 
     #[tauri::command]
-    pub fn get_monitor_settings(
-        state: tauri::State<'_, DesktopState>,
-        project_key: String,
-    ) -> Result<MonitorSettings, String> {
-        let store = state.open_storage()?;
-        let key = format!("monitor:{project_key}");
-        match store.get_setting(&key).map_err(|e| e.to_string())? {
-            Some(raw) => serde_json::from_str(&raw).map_err(|e| e.to_string()),
-            None => Ok(MonitorSettings {
-                project_key,
-                ..MonitorSettings::default()
-            }),
-        }
+    pub fn get_monitor_settings(state: tauri::State<'_, DesktopState>,project_key:String) -> Result<MonitorSettings,String>{
+        read_monitor(&state.open_storage()?,project_key)
+    }
+
+    fn read_monitor(store:&Storage,project_key:String)->Result<MonitorSettings,String>{
+        let raw=store.get_setting(&format!("monitor:{project_key}")).map_err(|_|"Settings unavailable.")?;
+        let Some(raw)=raw else {return Ok(MonitorSettings{project_key,..Default::default()})};
+        let settings:MonitorSettings=serde_json::from_str(&raw).map_err(|_|"Invalid monitor settings.")?;
+        if settings.project_key!=project_key{return Err("Project mismatch.".into());}
+        Ok(settings)
+    }
+
+    fn check_monitor(store:&Storage,key:String,id:&str)->Result<philon_radar_engine::monitor::MonitorProbe,String>{
+        use philon_radar_core::{Clock,SystemClock};
+        let settings=read_monitor(store,key)?;
+        philon_radar_engine::monitor::probe(store,&settings,id,SystemClock.now_epoch_secs())
+    }
+
+    #[tauri::command]
+    pub async fn monitor_probe(state:tauri::State<'_,DesktopState>,project_key:String,scan_id:String)
+        ->Result<philon_radar_engine::monitor::MonitorProbe,String>{
+        let state=state.inner().clone();
+        tauri::async_runtime::spawn_blocking(move||check_monitor(&state.open_storage()?,project_key,&scan_id))
+            .await.map_err(|_|"Monitoring interrupted.")?
     }
 
     #[tauri::command]
@@ -950,7 +967,7 @@ pub fn run() {
             commands::list_decision_audit,
             commands::preview_report_export,
             commands::write_report_export,
-            commands::get_monitor_settings,
+            commands::monitor_probe,commands::get_monitor_settings,
             commands::update_monitor_settings,
             commands::clear_advisory_cache,
             commands::apply_scan_retention,

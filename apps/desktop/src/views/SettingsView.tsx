@@ -86,6 +86,7 @@ const AI_PRESETS: readonly AiProviderPreset[] = [
 export interface SettingsViewProps {
   theme: ThemeMode;
   onThemeChange: (theme: ThemeMode) => void;
+  monitoring?: React.ReactNode;
   activeProjectName?: string | null | undefined;
   onClearCache?: (() => void | Promise<void>) | undefined;
   onResetSettings?: (() => void | Promise<void>) | undefined;
@@ -100,7 +101,7 @@ export interface SettingsViewProps {
 export function SettingsView({
   theme,
   onThemeChange,
-  activeProjectName,
+  activeProjectName, monitoring,
   onClearCache,
   onResetSettings,
   onRemoveActiveProject,
@@ -110,8 +111,6 @@ export function SettingsView({
   onTestAiConnection,
   onApplyRetention,
 }: SettingsViewProps) {
-  const [watchLockfiles, setWatchLockfiles] = useState(false);
-  const [dailyRefresh, setDailyRefresh] = useState(false);
   const [keepLatest, setKeepLatest] = useState(10);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [selectedAiId, setSelectedAiId] = useState<string>(DEFAULT_AI_PRESET.id);
@@ -187,23 +186,7 @@ export function SettingsView({
           fontSize: "13px",
         }}
       >
-        <strong>Automatic monitoring is unavailable in this build. Use Portfolio to refresh.</strong>
-        <label style={{ display: "flex", alignItems: "center", gap: "8px", cursor: "pointer" }}>
-          <input
-            type="checkbox" disabled
-            checked={watchLockfiles}
-            onChange={(e) => setWatchLockfiles(e.target.checked)}
-          />
-          Watch identified lockfiles for local changes (debounced, read-only)
-        </label>
-        <label style={{ display: "flex", alignItems: "center", gap: "8px", cursor: "pointer" }}>
-          <input
-            type="checkbox" disabled
-            checked={dailyRefresh}
-            onChange={(e) => setDailyRefresh(e.target.checked)}
-          />
-          Refresh approved public advisories daily while app is running (paused offline &amp; in local-only mode)
-        </label>
+        {monitoring ?? "Open a project to configure monitoring."}
       </section>
 
       <section
@@ -388,7 +371,7 @@ export function SettingsView({
             variant="secondary"
             disabled={!onResetSettings}
             onClick={()=>onResetSettings && perform(onResetSettings,"Local settings reset.",()=>{
-              setWatchLockfiles(false);setDailyRefresh(false);setKeepLatest(10);onThemeChange("system");
+              setKeepLatest(10);onThemeChange("system");
             })}
           >
             Reset settings
