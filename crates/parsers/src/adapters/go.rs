@@ -22,6 +22,16 @@ fn directives(text: &str) -> Vec<(usize, &str, Vec<&str>, bool)> {
     }
     out
 }
+/// Entries are matched against discovered directories only, never opened as paths.
+pub fn go_workspace_members(text:&str)->Vec<Option<String>> {
+    directives(text).into_iter().filter(|(_,k,_,_)| *k=="use").map(|(_,_,args,_)| {
+        let [path] = args.as_slice() else { return None };
+        let path=path.trim_matches('"').trim_end_matches('/');
+        if path=="." {return Some(".".into());}
+        validate_relative_path(path.strip_prefix("./").unwrap_or(path)).ok()
+    }).collect()
+}
+
 pub(super) fn parse(g: &mut Graph, text: &str, files: &Files) -> Result<()> {
     let lines = directives(text);
     let module = *lines
@@ -33,10 +43,10 @@ pub(super) fn parse(g: &mut Graph, text: &str, files: &Files) -> Result<()> {
     let mut replacements = BTreeMap::new();
     let mut excluded = BTreeSet::new();
     let work = files
-        .get("go.work")
+        .get("go.work").or_else(||files.get("member:go.work"))
         .map(|s| directives(s))
         .unwrap_or_default();
-    if !work.is_empty()
+    if files.contains_key("go.work")
         && !work
             .iter()
             .any(|l| l.1 == "use" && matches!(l.2.first(), Some(&"." | &"./")))

@@ -180,5 +180,22 @@ fn graph(
             None,
         )?;
     }
+    // A detached subgraph (including a cycle) cannot prove the full dependency paths.
+    let mut children:BTreeMap<&str,Vec<&str>>=BTreeMap::new();
+    for edge in &g.inv.edges {
+        if let EdgeTarget::Occurrence { id }=&edge.target {
+            children.entry(&edge.parent_id).or_default().push(id);
+        }
+    }
+    let mut seen=BTreeSet::new();
+    let mut queue=vec![root];
+    while let Some(parent)=queue.pop() {
+        if seen.insert(parent) {
+            if let Some(next)=children.get(parent) {queue.extend(next);}
+        }
+    }
+    if ids.values().any(|id|!seen.contains(id.as_str())) {
+        g.issue("jvm_unreachable","The saved graph contains dependencies without a path from this build root.",None);
+    }
     Ok(true)
 }

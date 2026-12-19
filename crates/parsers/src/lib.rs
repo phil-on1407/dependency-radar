@@ -1,7 +1,7 @@
 //! Data-only inventory parsers for Dependency Radar.
 
 mod adapters;
-pub use adapters::{parse_adjacent, assets};
+pub use adapters::{parse_adjacent, assets, go_workspace_members};
 pub mod npm;
 pub mod pnpm;
 pub mod ruby;

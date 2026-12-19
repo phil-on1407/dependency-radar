@@ -131,8 +131,42 @@ pub(crate) fn read_inventory(
     for (dir,path,text) in members {
         adjacent.entry(dir).or_default().insert(path,text);
     }
+    let mut workspace_budget=64*1024*1024;
+    let mut inherited = BTreeMap::new();
+    let mut workspaces = BTreeMap::new();
+    for (base, group) in &adjacent {
+        let Some(work) = group.get("go.work") else {continue;};
+        for member in philon_radar_parsers::go_workspace_members(work) {
+            let target = member.map(|name| match (base.as_str(),name.as_str()) {
+                (_, ".") => base.clone(), (".", _) => name, _ => format!("{base}/{name}"),
+            });
+            match target {
+                Some(dir) if adjacent.get(&dir).is_some_and(|m|m.contains_key("go.mod")) => {
+                    if &dir!=base && !adjacent[&dir].contains_key("go.work") {
+                        inherited.insert(dir,base.clone());
+                    }
+                }
+                _ => issues.push(DiagnosticIssue {
+                    code:"go_workspace_member".into(),level:DiagnosticLevel::Error,
+                    message:"Missing or unsupported Go workspace member. Check go.work against discovered go.mod files.".into(),
+                    location:None,retryable:false,
+                }),
+            }
+        }
+        workspaces.insert(base.clone(),work.clone());
+    }
     for (dir,mut group) in adjacent {
         if cancel.is_canceled() { break; }
+        if let Some(work)=inherited.get(&dir).and_then(|base|workspaces.get(base)) {
+            if work.len() > workspace_budget {
+                group.remove("go-build-list.json");
+                issues.push(DiagnosticIssue{code:"go_workspace_limit".into(),level:DiagnosticLevel::Error,
+                    message:"Go workspace expansion exceeded the 64 MiB limit.".into(),location:None,retryable:false});
+            } else {
+                workspace_budget-=work.len();
+                group.insert("member:go.work".into(),work.clone());
+            }
+        }
         if group.contains_key("yarn.lock") {
             if let Some(manifest)=manifests_by_dir.get(&dir) {
                 group.insert("package.json".into(),manifest.clone());

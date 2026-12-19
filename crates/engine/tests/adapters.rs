@@ -257,3 +257,37 @@ fn dart() {
     assert!(!p.edges.iter().any(|e| e.requested_name == "internal"));
     assert!(!a.coverage.complete);
 }
+
+#[test]
+fn nested_go_member_honors_workspace_replacement_without_crossing_to_a_sibling() {
+    let dir=tempfile::tempdir().unwrap();
+    let root=dir.path();
+    fs::write(root.join("go.work"),"go 1.23\nuse (\n ./service\n ./missing\n)\nreplace example.test/lib => ./local").unwrap();
+    for folder in ["service","sibling"] {
+        let path=root.join(folder);
+        fs::create_dir(&path).unwrap();
+        fs::write(path.join("go.mod"),"module example.test/main\nrequire example.test/lib v1.0.0").unwrap();
+        fs::write(path.join("go-build-list.json"),r#"{"mainModule":"example.test/main","workspace":".","modules":[{"Path":"example.test/lib","Version":"v1.0.0"}]}"#).unwrap();
+    }
+    let env=scan(root);
+    let lib=|ws:&str|env.payload.occurrences.iter().find(|o|o.canonical_name=="example.test/lib" && o.workspace==ws).unwrap();
+    assert_eq!(lib("service").source_classification,Source::LocalPath);
+    assert_eq!(lib("service").version.exact_value(),None);
+    assert_eq!(lib("sibling").version.exact_value(),Some("v1.0.0"));
+    assert!(env.issues.iter().any(|i|i.code=="go_workspace_member"));
+}
+
+#[test]
+fn resolved_maven_graph_requires_all_declared_versions_and_connected_edges() {
+    let dir=tempfile::tempdir().unwrap();
+    let root=dir.path();
+    fs::write(root.join("pom.xml"),include_str!("../../../fixtures/jvm/pom.xml")).unwrap();
+    fs::write(root.join("package-lock.json"),include_str!("../../../fixtures/npm/v2-no-double-count/package-lock.json")).unwrap();
+    let graph=root.join("jvm-graph.json");
+    fs::write(&graph,r#"{"format":1,"build":"maven","versions":{"org.test:lib":"1.2.0","org.test:child":"2.0.0"},"edges":[{"from":"org.test:lib","to":"org.test:child"}]}"#).unwrap();
+    let env=scan(root);
+    assert!(env.coverage.complete,"{:?}",env.issues);
+    assert!(env.payload.occurrences.iter().any(|o|o.canonical_name=="org.test:child" && o.version.exact_value()==Some("2.0.0")));
+    fs::write(&graph,r#"{"format":1,"build":"maven","versions":{"org.test:lib":"1.2.0","org.test:orphan":"2.0.0"},"edges":[]}"#).unwrap();
+    assert!(!scan(root).coverage.complete);
+}

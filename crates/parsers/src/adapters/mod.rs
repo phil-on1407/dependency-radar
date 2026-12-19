@@ -10,6 +10,7 @@ use std::collections::{BTreeMap, BTreeSet};
 mod cargo;
 mod composer;
 mod go;
+pub use go::go_workspace_members;
 mod jvm;
 mod nuget;
 mod python;
