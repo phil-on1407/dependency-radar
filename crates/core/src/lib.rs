@@ -1,8 +1,15 @@
+pub mod advisory;
 pub mod brand;
+pub mod fixtures;
 pub mod model;
 pub mod protocol;
 
+pub use advisory::{AdvisoryLookup, LookupError, LookupKey, LookupResult};
 pub use brand::{app_info, app_info_with_brand, AppInfo, BrandIdentity};
+pub use fixtures::{
+    reject_fixture_for_mode, DemoCaseId, DemoModeToken, FixtureCaseData, FixtureCaseReader,
+    FixtureError, FixtureSourceFile, FixtureTransport, FIXTURE_DATE_PLACEHOLDER, FIXTURE_SIGNPOST,
+};
 pub use model::*;
 pub use protocol::*;
 

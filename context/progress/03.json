@@ -1,0 +1,19 @@
+{
+  "id": "03",
+  "status": "done",
+  "summary": "Implemented the injectable AdvisoryLookup interface, deterministic FixtureCaseReader (reading only package.json, package-lock.json, source.json, and advisory.json — never expected.json), DemoModeToken guard rejecting fixtures outside DemoFixture mode, synthetic provenance signpost/date placeholder, and single-tuple retry for case D.",
+  "changed": [
+    "crates/core/src/advisory.rs",
+    "crates/core/src/fixtures.rs",
+    "crates/core/src/lib.rs",
+    "crates/core/tests/offline_cases.rs"
+  ],
+  "checks": [
+    "macOS 15.7.7 arm64: cargo test --offline -p philon-radar-core — PASS (6 unit tests + 2 integration tests in offline_cases.rs covering A/B/C/D lookup keys, case D single-tuple retry, synthetic fixture provenance signpost, and rejection outside DemoFixture mode)."
+  ],
+  "gaps": [
+    "Path-level assertions against expected.json are completed once npm v3 parsing and CLI comparison are wired in steps 04 and 05."
+  ],
+  "next": "Begin step 04 (prompts/04-npm-v3.md) to implement the pure data npm v3 lockfile parser preserving physical copies, hoisted diamonds, cycles, and reverse edges.",
+  "blocker": ""
+}
