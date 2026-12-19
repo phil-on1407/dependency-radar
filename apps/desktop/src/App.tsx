@@ -17,16 +17,20 @@ import {
   DependencyTree,
   EmptyState,
   FindingsIcon,
+  FindingsTable,
   InfoIcon,
   OverviewIcon,
   PackageIcon,
   ReportsIcon,
+  RiskInspector,
   SearchInput,
   SettingsIcon,
   StatusBadge,
   UpgradeIcon,
   WhyInstalledGraph,
+  type FindingTableRow,
   type NavItem,
+  type RiskInspectorDetail,
   type ThemeMode,
 } from "@philon-radar/ui";
 import {
@@ -106,6 +110,7 @@ export function App({ bridge = tauriBridge }: AppProps) {
     () => parseInitialDevFlag("why"),
   );
   const [whyMaxPaths, setWhyMaxPaths] = useState<number>(6);
+  const [selectedFindingId, setSelectedFindingId] = useState<string | null>(null);
   const requestGenRef = useRef<number>(0);
 
   const hasOpenProject = sampleOpen || activeProjectKey !== null;
@@ -285,6 +290,108 @@ export function App({ bridge = tauriBridge }: AppProps) {
         : null,
     [scanEnvelope, whyTargetOccId, whyMaxPaths],
   );
+
+  const findingRows: readonly FindingTableRow[] = useMemo(() => {
+    if (!scanEnvelope) return [];
+    const advById = new Map(scanEnvelope.payload.advisories.map((a) => [a.id, a]));
+    return scanEnvelope.payload.findings.map((f) => {
+      const adv = advById.get(f.advisoryId);
+      const sevLabel =
+        f.severity.state === "known"
+          ? (f.severity.label ?? `${f.severity.scheme} ${f.severity.score ?? ""}`.trim())
+          : "Unavailable";
+      const sevRank =
+        f.severity.state === "known"
+          ? (f.severity.score ?? (sevLabel.toLowerCase() === "critical" ? 9 : sevLabel.toLowerCase() === "high" ? 7 : 5))
+          : -1;
+      const parents = Array.from(
+        new Set([...f.affectedPaths, ...f.unknownPaths].map((p) => p.directParent)),
+      );
+      const scopes = new Set(
+        [...f.affectedPaths, ...f.unknownPaths].map((p) => p.effectiveScope),
+      );
+      const scope: FindingTableRow["scope"] =
+        scopes.has("runtime") && scopes.has("dev")
+          ? "Mixed"
+          : scopes.has("runtime")
+            ? "Runtime"
+            : scopes.has("optional")
+              ? "Optional"
+              : "Dev / CI";
+      const fixedVersion =
+        adv?.affected
+          .flatMap((a) => a.ranges)
+          .flatMap((r) => r.events)
+          .map((e) => e.fixed)
+          .find((v): v is string => Boolean(v)) ?? null;
+      return {
+        id: f.id,
+        packageName: f.canonicalPackage,
+        version: f.affectedVersions[0] ?? "unknown",
+        advisoryId: f.advisoryId,
+        aliases: f.aliases,
+        workspace: ".",
+        impact: f.evidenceState,
+        severityLabel: sevLabel,
+        severityRank: sevRank,
+        pathCount: f.affectedPaths.length + f.unknownPaths.length,
+        fixedVersion,
+        scope,
+        kevListed: false,
+        coverageComplete: scanEnvelope.coverage.complete,
+        directParents: parents,
+        summary: adv?.summary ?? "No upstream summary recorded.",
+      };
+    });
+  }, [scanEnvelope]);
+
+  const activeFindingDetail: RiskInspectorDetail | null = useMemo(() => {
+    if (!scanEnvelope || activeNav !== "findings" || findingRows.length === 0) return null;
+    const row = findingRows.find((r) => r.id === selectedFindingId) ?? findingRows[0];
+    if (!row) return null;
+    const f = scanEnvelope.payload.findings.find((item) => item.id === row.id);
+    const adv = f ? scanEnvelope.payload.advisories.find((a) => a.id === f.advisoryId) : undefined;
+    const hasCve =
+      row.advisoryId.toUpperCase().startsWith("CVE-") ||
+      row.aliases.some((a) => a.toUpperCase().startsWith("CVE-"));
+    const firstPath = f?.affectedPaths[0] ?? f?.unknownPaths[0];
+    return {
+      packageName: row.packageName,
+      version: row.version,
+      primaryId: row.advisoryId,
+      isNonCve: !hasCve,
+      status: row.impact,
+      severityLabel: row.severityLabel,
+      selectedPath: firstPath ? firstPath.steps.join(" → ") : row.packageName,
+      installedVersionLabel:
+        f?.localInstallationState === "drift_detected"
+          ? "Installed copy differs from lockfile"
+          : f?.localInstallationState === "matches_lockfile"
+            ? "Matches lockfile"
+            : "Not checked (lockfile-only evidence)",
+      affectedRange: row.fixedVersion ? `Fixed in ${row.fixedVersion}` : "Not specified by source",
+      conditions: row.summary,
+      affectedProcess: row.scope === "Runtime" || row.scope === "Mixed" ? "Runtime dependency path" : "Dev / CI path only in this lockfile",
+      remainingUnknowns: [
+        ...(f?.unknowns ?? []),
+        ...(!scanEnvelope.coverage.complete
+          ? [`Incomplete coverage (${scanEnvelope.coverage.checkedCount} of ${scanEnvelope.coverage.denominator} checked).`]
+          : []),
+        "Runtime call-path reachability has not been established.",
+      ],
+      datedIntelligence: [],
+      nextReviewAction:
+        row.impact === "unverified"
+          ? "Retry the missing lookup before closing this finding."
+          : row.fixedVersion
+            ? `Review the direct parent path (${row.directParents.join(", ") || "direct dependency"}) in Upgrade plan.`
+            : "No verified fix recorded; inspect the upstream advisory.",
+      validatedReferences: adv?.references.map((r) => r.url) ?? [],
+      localOnlyEquivalentNote: "Generated locally by deterministic rules with zero AI or outbound calls.",
+      severityVsUseNote:
+        "Source severity rates theoretical impact only. Lockfile presence or version mismatch does NOT prove runtime reachability, active exploitation, or machine compromise.",
+    };
+  }, [scanEnvelope, activeNav, findingRows, selectedFindingId]);
 
   const filteredTreeRows = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -568,6 +675,10 @@ export function App({ bridge = tauriBridge }: AppProps) {
           {loading ? "Loading sample snapshot…" : "Select a dependency path to inspect evidence."}
         </p>
       );
+    }
+
+    if (activeFindingDetail) {
+      return <RiskInspector detail={activeFindingDetail} />;
     }
 
     const isUnverifiedView =
@@ -919,7 +1030,7 @@ export function App({ bridge = tauriBridge }: AppProps) {
           onReviewFindings={() => {
             if (sampleOpen) setSelectedRowKey("path:report-builder:lodash");
             setStatusFilter("all");
-            setActiveNav("findings");
+            setActiveNav(sampleOpen ? "dependencies" : "findings");
             setInspectorOpen(true);
           }}
           onViewDependencies={() => {
@@ -952,6 +1063,25 @@ export function App({ bridge = tauriBridge }: AppProps) {
               onSelectPath={(p) => setSelectedTreePathId(p.pathId)}
               onReturnToTree={() => setWhyTargetOccId(null)}
               onExpandMorePaths={() => setWhyMaxPaths((n) => n + 10)}
+            />
+          </div>
+        );
+      }
+
+      if (activeNav === "findings" && scanEnvelope) {
+        return (
+          <div style={{ maxWidth: "960px" }}>
+            <h1 className="demo-heading">Findings</h1>
+            <p className="demo-subtitle">
+              Sortable advisory matches and unverified lookups. Severity is kept separate from evidence of actual use.
+            </p>
+            <FindingsTable
+              rows={findingRows}
+              selectedId={selectedFindingId ?? findingRows[0]?.id ?? null}
+              onSelect={(row) => {
+                setSelectedFindingId(row.id);
+                setInspectorOpen(true);
+              }}
             />
           </div>
         );

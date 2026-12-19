@@ -3,6 +3,7 @@ pub mod brand;
 pub mod clock;
 pub mod compare;
 pub mod consent;
+pub mod explain;
 pub mod fixtures;
 pub mod graph;
 pub mod model;
@@ -19,6 +20,7 @@ pub use consent::{
     ProjectConsentPolicy, APPROVED_ADVISORY_DESTINATIONS, CISA_KEV_DESTINATION,
     EPSS_CSV_DESTINATION, FIRST_EPSS_DESTINATION, OSV_API_DESTINATION,
 };
+pub use explain::{build_risk_explanation, filter_safe_https_references, RiskExplanation};
 pub use fixtures::{
     reject_fixture_for_mode, DemoCaseId, DemoModeToken, FixtureCaseData, FixtureCaseReader,
     FixtureError, FixtureSourceFile, FixtureTransport, FIXTURE_DATE_PLACEHOLDER, FIXTURE_SIGNPOST,

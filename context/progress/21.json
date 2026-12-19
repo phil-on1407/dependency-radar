@@ -1,0 +1,26 @@
+{
+  "id": "21",
+  "status": "done",
+  "summary": "Built Findings table, Risk Inspector, and deterministic non-AI English risk explanations: added crates/core/src/explain.rs (build_risk_explanation and filter_safe_https_references separating source severity from runtime usage/compromise, supporting non-CVE primary IDs, locked-only/drift/incomplete-evidence states, and strict https:// URL filtering), created packages/ui/src/findings/FindingsTable.tsx (sortable columns + workspace/environment/severity/fix/KEV/coverage filters) and packages/ui/src/inspector/RiskInspector.tsx (inert text rendering for untrusted payloads), wired both into apps/desktop/src/App.tsx, and added apps/desktop/src/FindingsInspector.test.tsx.",
+  "changed": [
+    "crates/core/src/explain.rs",
+    "crates/core/src/lib.rs",
+    "packages/ui/src/findings/FindingsTable.tsx",
+    "packages/ui/src/inspector/RiskInspector.tsx",
+    "packages/ui/src/index.ts",
+    "apps/desktop/src/App.tsx",
+    "apps/desktop/src/FindingsInspector.test.tsx"
+  ],
+  "checks": [
+    "cargo test --workspace --offline: PASS (all 8 Rust crates pass, including philon-radar-core explain tests for non-CVE RUSTSEC, drift, incomplete coverage, and unsafe URL rejection)",
+    "NPM_CONFIG_USERCONFIG=/dev/null pnpm check:contracts && pnpm typecheck && pnpm lint:js && pnpm test:js && pnpm build:web: PASS (contracts 4/4, desktop 13/13 including FindingsInspector and DemoWorkflow)",
+    "Visual review via headless Chrome (.local-review/step-21/): inspected findings-1440x900-light.png and findings-1024x768-dark.png — clean light/dark contrast, compact sortable table, multi-facet filters, and full evidence-first Risk Inspector with zero clipping or overlap."
+  ],
+  "gaps": [
+    "cargo-clippy is not installed on this macOS host.",
+    "Workspace manifest emits one benign unused_workspace_dependencies warning for philon-radar-advisory until Step 26 wires it back into crates/engine.",
+    "Live KEV/EPSS dated intelligence enrichment values are not yet plumbed into the sample FindingTableRow UI (kevListed defaults to false until live enriched scans are wired)."
+  ],
+  "next": "Begin Step 22 (prompts/22-upgrade-planner.md): Implement the read-only upgrade planner grouped by direct parent in crates/core, CLI, and Desktop.",
+  "blocker": ""
+}
