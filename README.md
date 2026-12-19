@@ -136,6 +136,15 @@ Choose the mode that matches what you want to verify.
 - **Portfolio** searches saved projects by package or advisory. **Copy totals** excludes project names and paths.
 - **Reports** previews redacted Markdown and JSON. You can also generate a CycloneDX 1.6 inventory or compare a build SBOM with the same artifact name.
 
+### Read the results
+
+- **Unknown** means the scanner lacks a supported severity score or label. A CVE identifies an advisory. Its identifier alone supplies no score. For OSV, the scanner reads the first recorded severity and calculates the base score from CVSS 3.0, 3.1 or 4.0 vectors locally. A score of zero is **None**. Open a saved snapshot to recover scores from retained vectors without another request.
+- **+** marks a lower bound. Select **Unchecked** and expand **Unresolved** or **Excluded**. A missing lockfile reference affects inventory coverage even when all approved queries succeeded. Review the corresponding manifest and lockfile together. An excluded origin needs provenance before it is eligible for public lookup.
+- **KEV only** requires a local Known Exploited Vulnerabilities catalog. Load one in **Portfolio → Local KEV catalog**. It stays in memory for the session. The filter checks the advisory ID and its aliases. A stale catalog is labeled.
+- **Review fixes** shows a candidate only when the affected package, ecosystem and version interval support it. Check the parent constraints and rescan after updating. If a version remains locked or a check is incomplete, a missing match alone cannot verify remediation.
+
+To compare installed npm packages with the lockfile, enable **Check installed npm versions locally** on the project screen before scanning. Expand **Installed npm metadata** in Overview. It checks expected package manifests under `node_modules`. A missing file applies only to the inspected location. The toggle stays active for rescans of the open project and resets when switching projects. Portfolio refreshes skip installed metadata.
+
 ### Enable advisory checks
 
 **Offline** — in **Settings → Offline advisory index**, enter the path to a trusted JSON or gzip feed. Select **Review file**, check its source, date, license, size and SHA-256 digest, then select **Import reviewed file**. Open the project in **Offline OSV index** mode. Only the latest imported ecosystem is active. Feeds older than seven days are stale. The [feed format and limits](docs/SUPPORT.md#optional-local-evidence) describe the required envelope.

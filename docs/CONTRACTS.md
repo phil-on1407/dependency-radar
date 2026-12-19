@@ -27,11 +27,13 @@ Keep domain models independent of GUI, network and storage. Use interfaces for c
 - Exception — technical identity, workspace or scope, rationale, owner, expiry, decision history. Keep review decisions separate from technical results.
 - Comparison — A, B, effective evidence revisions, equivalent-scope flag, paths remaining, changes, unknowns, source changes and local drift.
 
-Count advisory groups, distinct affected versions, physical occurrences and logical routes independently. Only deduplicate outbound lookups by approved ecosystem, normalized public name and exact version under the same source policy. Avoid collisions between two registries. Do not put absolute paths into portable IDs. Mark capped path counts as lower bounds.
+Count advisory groups, distinct affected versions keyed by ecosystem, canonical package and exact version, physical occurrences and logical routes independently. Only deduplicate outbound lookups by approved ecosystem, normalized public name and exact version under the same source policy. Avoid collisions between two registries. Do not put absolute paths into portable IDs. Mark capped path counts as lower bounds.
+
+The primary severity follows source order. Preserve every supplied vector. When a CVSS 3.0, 3.1 or 4.0 vector is available without a numeric score, derive its base score locally on ingestion and snapshot reads. Zero has its own band. Unsupported vectors remain unscored. Recompute eligible SEMVER patch candidates from the matching ecosystem, package and affected interval.
 
 ## Coverage and comparison
 
-For each query key record one of checked, excluded, unsupported, unresolved, stale or failed, plus the exact reason. Retain last-known evidence separately. Explain denominator and scope. Distinguish missing enrichment from a missing primary match. Advisory absence needs successful complete matching. A failed details call keeps the hit pending. Unsupported or missing data is never a verified negative.
+For each query key record one of checked, excluded, unsupported, unresolved, stale or failed, plus the exact reason. Retain last-known evidence separately. The lookup denominator includes checked, failed and pending public keys. Track inventory gaps and excluded origins separately. Incomplete pagination preserves known matches with a failed key and partial coverage. Distinguish missing enrichment from a missing primary match. Advisory absence needs successful complete matching. A failed details call keeps the hit pending. Unsupported or missing data is never a verified negative.
 
 Compare like-for-like identities across scans before comparing locations. Version moves or alias changes must not close an ongoing issue. If the source changed, re-evaluate A and B against a common revision when possible. Separate newly disclosed, withdrawn and changed-scope results. Declare resolved in lockfile only when every relevant path is accounted for and current checks support that conclusion. Preserve installation drift separately.
 

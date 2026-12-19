@@ -13,20 +13,20 @@ Each row links the assignment and its evidence record including implementation f
 | [07](../prompts/07-desktop-demo.md) | Deliver the first end-to-end demo | – | W | – | U | Historical desktop demo retired. Integration tests cover stored scans · [evidence](../context/progress/07.json) |
 | [08](../prompts/08-discovery.md) | Bound repository discovery | W | W | W | U | Discovery boundary tests · [evidence](../context/progress/08.json) |
 | [09](../prompts/09-npm-resolution.md) | Complete npm v2/v3 resolution | W | W | P | U | npm_resolution. Editor inventory view is narrower · [evidence](../context/progress/09.json) |
-| [10](../prompts/10-local-drift.md) | Check installed package drift | P | W | – | U | Local drift opt-in via CLI · [evidence](../context/progress/10.json) |
+| [10](../prompts/10-local-drift.md) | Check installed package drift | W | W | – | U | Optional npm metadata on desktop and CLI · [evidence](../context/progress/10.json) |
 | [11](../prompts/11-storage.md) | Persist projects and atomic snapshots | W | W | – | U | SQLite migration and restart tests · [evidence](../context/progress/11.json) |
 | [12](../prompts/12-scan-modes.md) | Build the local scan and consent workflow | W | W | P | U | Local-only scans, project consent checks. No editor online lookup · [evidence](../context/progress/12.json) |
-| [13](../prompts/13-osv-batch.md) | Implement OSV batch lookups | P | P | – | U | OSV batch replay. Live refresh only after desktop project approval · [evidence](../context/progress/13.json) |
-| [14](../prompts/14-advisory-details.md) | Resolve records and normalize advisory identity | P | P | – | U | Alias and range tests. No universal advisory merge across feeds · [evidence](../context/progress/14.json) |
+| [13](../prompts/13-osv-batch.md) | Implement OSV batch lookups | P | P | – | U | OSV batch and partial-hit replay. Live refresh only after desktop project approval · [evidence](../context/progress/13.json) |
+| [14](../prompts/14-advisory-details.md) | Resolve records and normalize advisory identity | P | P | – | U | CVSS 3.0/3.1/4.0 bases, alias and branch tests. No universal advisory merge across feeds · [evidence](../context/progress/14.json) |
 | [15](../prompts/15-cache.md) | Add freshness, cache and manual refresh | P | P | – | U | Cache unit tests. Manual refresh and index age · [evidence](../context/progress/15.json) |
-| [16](../prompts/16-prioritization.md) | Enrich with CISA KEV and FIRST EPSS | P | P | – | U | Local KEV and EPSS parsers. Portfolio supports manual KEV only · [evidence](../context/progress/16.json) |
+| [16](../prompts/16-prioritization.md) | Enrich with CISA KEV and FIRST EPSS | P | P | – | U | Local KEV and EPSS parsers. Session KEV in Portfolio and Findings. No live EPSS · [evidence](../context/progress/16.json) |
 | [17](../prompts/17-production-cli.md) | Complete the real CLI and source status | P | W | P | U | Production CLI integration and editor handshake · [evidence](../context/progress/17.json) |
 | [18](../prompts/18-projects.md) | Create Projects and Overview | W | W | – | U | Project lifecycle, saved history and filters · [evidence](../context/progress/18.json) |
 | [19](../prompts/19-dependency-tree.md) | Build the dependency explorer | W | W | P | U | Tree adapter and explain. Editor locks grouped where locators carry file IDs · [evidence](../context/progress/19.json) |
 | [20](../prompts/20-why-installed.md) | Add a focused dependency graph | W | W | P | U | Why installed graph and CLI paths. Editor shows selected locator · [evidence](../context/progress/20.json) |
 | [21](../prompts/21-risk-inspector.md) | Build Findings and Risk Inspector | W | W | P | U | Findings inspector and typed scan fields · [evidence](../context/progress/21.json) |
 | [22](../prompts/22-upgrade-planner.md) | Implement the upgrade planner | P | W | – | U | Read-only preview. No automated upgrade or upstream verification · [evidence](../context/progress/22.json) |
-| [23](../prompts/23-compare.md) | Compare real scans and verify fixes | W | W | P | U | Saved baseline comparison. Editor directs users to desktop history · [evidence](../context/progress/23.json) |
+| [23](../prompts/23-compare.md) | Compare real scans and verify fixes | W | W | P | U | Saved baselines with route and coverage checks. Editor directs users to desktop history · [evidence](../context/progress/23.json) |
 | [24](../prompts/24-review-decisions.md) | Add local risk review decisions | P | P | – | U | SQLite decisions and policy exceptions. React panel decisions remain session-local · [evidence](../context/progress/24.json) |
 | [25](../prompts/25-report-export.md) | Export portable JSON and Markdown | P | W | – | U | Portable preview and CLI exports · [evidence](../context/progress/25.json) |
 | [26](../prompts/26-monitor.md) | Watch open projects and new advisories | P | – | – | U | Watcher and scheduler tests only. Background monitoring disabled · [evidence](../context/progress/26.json) |
@@ -64,6 +64,8 @@ Each row links the assignment and its evidence record including implementation f
 ## Project-only desktop update
 
 Desktop scans, trends and comparisons use the selected local project and its SQLite history. No demo command is registered in the desktop app. Historic A–D checks are isolated CLI or test evidence. The editor directs comparisons to desktop history. Real scans use ordered protocol v1 progress channels and retain the measured file checksums. Inventory results are available before advisory consent.
+
+See the [post-plan audit](../PROJECT_AUDIT.md) for regression cases and outstanding verification. The ledger records work performed on each prompt. Completion of a receipt does not imply full feature parity or release approval.
 
 ## Recovery drill
 
