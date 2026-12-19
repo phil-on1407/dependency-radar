@@ -94,11 +94,17 @@ export function buildPlanPreviewFromEnvelope(envelope: ProtocolEnvelope<ScanRepo
 
 export interface UpgradePlanViewProps {
   envelope: ProtocolEnvelope<ScanReport>;
+  findingId?: string | null;
   onOpenCompare: () => void;
 }
 
-export function UpgradePlanView({ envelope, onOpenCompare }: UpgradePlanViewProps) {
-  const groups = useMemo(() => buildPlanPreviewFromEnvelope(envelope), [envelope]);
+export function UpgradePlanView({ envelope, findingId, onOpenCompare }: UpgradePlanViewProps) {
+  const groups = useMemo(() => {
+    const selected = envelope.payload.findings.find(f=>f.id===findingId);
+    return buildPlanPreviewFromEnvelope(selected
+      ? {...envelope, payload:{...envelope.payload, findings:[selected]}}
+      : envelope);
+  }, [envelope,findingId]);
 
   return (
     <div style={{ maxWidth: "900px", display: "flex", flexDirection: "column", gap: "16px" }}>

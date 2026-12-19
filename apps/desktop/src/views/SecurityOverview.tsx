@@ -126,7 +126,9 @@ export function SecurityOverview({envelope,onPick,onSeeAll,onDependencies,onGaps
       {visible.length ? <div className="v2-table-wrap"><table className="v2-table priority">
         <thead><tr><th>Package</th><th>Severity</th><th>Scope</th><th>Action</th></tr></thead>
         <tbody>{visible.slice(0,6).map(({f,level,scope,fix})=><tr key={f.id} onClick={()=>onPick(f)}>
-          <td>{f.canonicalPackage} {f.affectedVersions.join(", ")}</td>
+          <td>{f.canonicalPackage} {f.affectedVersions.join(", ")}
+            <br/><small>{f.aliases.find(a=>a.startsWith("CVE-"))??f.advisoryId}</small>
+          </td>
           <td><i style={{background:`var(--severity-${levels.indexOf(level)})`}}/>{level}</td>
           <td>{scope}</td><td><button className="v2-link" onClick={e=>{e.stopPropagation();onPick(f);}}>{fix ? "Review fix "+fix:"Review finding"} →</button></td>
         </tr>)}</tbody>

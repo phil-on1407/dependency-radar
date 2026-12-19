@@ -515,7 +515,8 @@ export function App({ bridge = tauriBridge }: AppProps) {
       if (!selectedNode) return <p>Select a package in the network to inspect its paths.</p>;
       const occ=scanEnvelope.payload.occurrences.find(o=>o.id===selectedNode.occurrenceId);
       return <NetworkInspector scan={scanEnvelope} node={selectedNode} nodes={liveTreeSlice.nodes}
-        onUpgrade={()=>setActiveNav("upgrade")} onSettings={()=>setActiveNav("settings")}>
+        selectedFindingId={selectedFindingId} onFinding={setSelectedFindingId}
+        onUpgrade={id=>{setSelectedFindingId(id);setActiveNav("upgrade");}} onSettings={()=>setActiveNav("settings")}>
         {activeProjectKey && occ?.ecosystem==="npm" && occ.relativeLocator &&
           <Usage key={selectedNode.pathId} projectKey={activeProjectKey} name={selectedNode.alias??selectedNode.canonicalName}/>}
       </NetworkInspector>;
@@ -665,9 +666,10 @@ export function App({ bridge = tauriBridge }: AppProps) {
           onRescan={rescan}
           scanning={scanning}
           onPick={finding=>{
+            setSelectedFindingId(finding.id);
             const node=liveTreeSlice?.nodes.find(n=>finding.affectedOccurrenceIds.includes(n.occurrenceId));
             if(node) openGraph(finding.canonicalPackage,node.pathId);
-            else {setSelectedFindingId(finding.id);setActiveNav("findings");setInspectorOpen(true);}
+            else {setActiveNav("findings");setInspectorOpen(true);}
           }}
           onInspectPackage={name=>openGraph(name)}
           onSeeAll={()=>{setActiveNav("findings");setInspectorOpen(true);}}
@@ -720,7 +722,7 @@ export function App({ bridge = tauriBridge }: AppProps) {
               </p>
             </div>
             {activeRow?.impact === "affected" && (
-              <div><Button variant="secondary" onClick={()=>setActiveNav("upgrade")}>Review fixes</Button></div>
+              <div><Button variant="secondary" onClick={()=>{setSelectedFindingId(activeRow.id);setActiveNav("upgrade");}}>Review fixes</Button></div>
             )}
             <FindingsTable
               rows={findingRows}
@@ -819,6 +821,7 @@ export function App({ bridge = tauriBridge }: AppProps) {
       return (
         <UpgradePlanView
           envelope={scanEnvelope}
+          findingId={selectedFindingId}
           onOpenCompare={() => setActiveNav("compare")}
         />
       );

@@ -161,11 +161,12 @@ export function DependencyNetwork({envelope,nodes,selected,query,onQuery,searchR
   </div>;
 }
 
-export function NetworkInspector({scan,node,nodes,onUpgrade,onSettings,children}:{
-  scan:Scan;node:Row;nodes:readonly Row[];onUpgrade:()=>void;onSettings:()=>void;children?:React.ReactNode;
+export function NetworkInspector({scan,node,nodes,selectedFindingId,onFinding,onUpgrade,onSettings,children}:{
+  scan:Scan;node:Row;nodes:readonly Row[];selectedFindingId:string|null;onFinding:(id:string)=>void;onUpgrade:(id:string)=>void;onSettings:()=>void;children?:React.ReactNode;
 }) {
   const occ=scan.payload.occurrences.find(o=>o.id===node.occurrenceId);
-  const finding=scan.payload.findings.find(f=>f.affectedOccurrenceIds.includes(node.occurrenceId));
+  const matches=scan.payload.findings.filter(f=>f.affectedOccurrenceIds.includes(node.occurrenceId));
+  const finding=matches.find(f=>f.id===selectedFindingId)??matches[0];
   const adv=scan.payload.advisories.find(a=>a.id===finding?.advisoryId);
   const status=state(scan,node);
   const parent=nodes.find(n=>n.pathId===node.parentPathId);
@@ -174,6 +175,10 @@ export function NetworkInspector({scan,node,nodes,onUpgrade,onSettings,children}
   return <div className="net-detail">
     <h2>{node.canonicalName}{node.version!=="unresolved" && "@"+node.version}</h2>
     <div className="net-state"><strong data-state={status}>{status}</strong>{id && <b>{id}</b>}</div>
+    {matches.length>1 && <select className="radar-select" aria-label="Advisory for this version"
+      value={finding?.id} onChange={event=>onFinding(event.target.value)}>
+      {matches.map(f=><option key={f.id} value={f.id}>{f.aliases.find(a=>a.startsWith("CVE-"))??f.advisoryId} · {severity(f)}</option>)}
+    </select>}
     <dl>
       {finding && <><dt>Severity</dt><dd>{severityDetail(finding)}</dd></>}
       {node.alias && <><dt>Alias</dt><dd>{node.alias}</dd></>}
@@ -190,7 +195,7 @@ export function NetworkInspector({scan,node,nodes,onUpgrade,onSettings,children}
       <p>{adv?.summary??"Check the dependency path and advisory coverage. This scan cannot establish runtime exposure."}</p>
       <strong>Suggested action</strong>
       <p>{fix ? `Review ${parent?.canonicalName??node.canonicalName} against ${fix} and repeat the ${node.scope} checks after updating.` : "Verify the selected version and its source before changing dependencies."}</p>
-      {finding && <button className="radar-btn radar-btn-primary" onClick={onUpgrade}>Review fix</button>}
+      {finding && <button className="radar-btn radar-btn-primary" onClick={()=>onUpgrade(finding.id)}>Review fix</button>}
     </div>
     {occ?.relativeLocator && <details><summary>Package locator</summary><code>{occ.relativeLocator}</code></details>}
     {children}

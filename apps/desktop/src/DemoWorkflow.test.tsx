@@ -461,3 +461,26 @@ it("uses the same CVSS band in overview, the findings filter and the inspector",
   expect(screen.getByRole("table")).toHaveTextContent("lodash@4.17.20");
   expect(screen.getByRole("complementary")).toHaveTextContent("High · CVSS 3.1 · 7.5");
 });
+
+it("keeps the selected advisory when several findings share one package version", async () => {
+  const base=testScan("B");
+  const first=base.payload.findings[0]!;
+  const second={...first,id:"second",advisoryId:"GHSA-0000-0000-0002",aliases:["CVE-2026-0002"]};
+  const scan={...base,payload:{...base.payload,findings:[first,second]}};
+  render(<App bridge={{
+    getAppInfo:async()=>({brand:DEFAULT_BRAND,version:"0.1.0",protocolMajor:1,protocolSchemaVersion:"1.0.0",localOnlyDefault:true}),
+    openProject:async()=>scan,
+  }}/>);
+  fireEvent.click(screen.getByRole("button",{name:"Open project"}));
+  fireEvent.change(screen.getByLabelText("Local repository path"),{target:{value:"/test/scan"}});
+  fireEvent.click(screen.getByRole("button",{name:"Scan locally"}));
+  fireEvent.click(await screen.findByText("CVE-2026-0002"));
+  expect(screen.getByRole("complementary")).toHaveTextContent("CVE-2026-0002");
+  const select=screen.getByLabelText("Advisory for this version");
+  expect(select).toHaveValue("second");
+  fireEvent.change(select,{target:{value:first.id}});
+  expect(select).toHaveValue(first.id);
+  fireEvent.click(screen.getByRole("button",{name:"Review fix"}));
+  expect(screen.getByText(first.advisoryId)).toBeTruthy();
+  expect(screen.queryByText(second.advisoryId)).toBeNull();
+});
