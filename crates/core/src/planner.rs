@@ -1,5 +1,5 @@
 mod package;
-pub use package::{package_reviews, PackageReview, ReleaseReview};
+pub use package::{package_reviews, Compatibility, PackageReview, ParentCheck, ReleaseReview};
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -9,9 +9,7 @@ use serde::{Deserialize, Serialize};
 use crate::advisory::{AdvisoryLookup, LookupKey, LookupResult};
 use crate::consent::ProjectConsentPolicy;
 use crate::explain::filter_safe_https_references;
-use crate::model::{
-    Advisory, DependencyEdge, EdgeKind, EdgeTarget, EvidenceState, Occurrence, ScanReport,
-};
+use crate::model::{DependencyEdge, EdgeKind, EdgeTarget, EvidenceState, ScanReport};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -21,6 +19,7 @@ pub enum ChangeKind {
     ManifestMajor,
     UpstreamNoFix,
     ParentBlocked,
+    NeedsReview,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -89,7 +88,13 @@ fn range_allows_version(ecosystem: &str, range: &str, version_str: &str) -> Opti
         if let Ok(pin) = Version::parse(range) {
             return Some(pin.cmp_precedence(&ver).is_eq());
         }
-        if !range.starts_with(['=', '^', '~', '<', '>', '*']) { return None; }
+        if !range.starts_with(['=', '^', '~', '<', '>', '*']) {
+            if !range.split('.').any(|part| matches!(part, "x" | "X" | "*")) {
+                return None;
+            }
+            let wildcard = range.replace(['X', 'x'], "*");
+            return Some(VersionReq::parse(&wildcard).ok()?.matches(&ver));
+        }
     } else if ecosystem != "crates.io" {
         return None;
     }
@@ -116,11 +121,25 @@ impl ScanReport {
         let reviews = package_reviews(self);
         for finding in &mut self.findings {
             finding.patch_candidates.clear();
-            if finding.evidence_state != EvidenceState::Affected {continue;}
-            let Some(review)=reviews.iter().find(|p|p.ecosystem==finding.ecosystem && p.package==finding.canonical_package) else {continue};
-            let Some(targets)=review.targets_for(&finding.affected_versions) else { continue };
-            if targets.len()!=1 {continue;}
-            let parents:BTreeSet<_>=finding.affected_paths.iter().map(|p|p.direct_parent.clone()).collect();
+            if finding.evidence_state != EvidenceState::Affected {
+                continue;
+            }
+            let Some(review) = reviews.iter().find(|p| {
+                p.ecosystem == finding.ecosystem && p.package == finding.canonical_package
+            }) else {
+                continue;
+            };
+            let Some(targets) = review.targets_for(&finding.affected_versions) else {
+                continue;
+            };
+            if targets.len() != 1 {
+                continue;
+            }
+            let parents: BTreeSet<_> = finding
+                .affected_paths
+                .iter()
+                .map(|p| p.direct_parent.clone())
+                .collect();
             for parent in parents {
                 finding.patch_candidates.push(crate::PatchCandidate {
                     direct_parent:parent,package_name:finding.canonical_package.clone(),
@@ -153,7 +172,10 @@ fn recheck_candidate(
             };
         }
         if !policy.approved_keys.contains(&key_str)
-            && !policy.approved_keys.iter().any(|k| k.starts_with(&format!("{ecosystem}/{pkg}@")))
+            && !policy
+                .approved_keys
+                .iter()
+                .any(|k| k.starts_with(&format!("{ecosystem}/{pkg}@")))
         {
             return CandidateRecheckStatus::Unavailable {
                 reason: format!("Candidate {key_str} requires explicit consent before recheck."),
@@ -181,7 +203,9 @@ fn recheck_candidate(
                 }
             }
         }
-        Some(LookupResult::Partial { reason, .. } | LookupResult::Failed { reason, .. }) => CandidateRecheckStatus::Unavailable { reason },
+        Some(LookupResult::Partial { reason, .. } | LookupResult::Failed { reason, .. }) => {
+            CandidateRecheckStatus::Unavailable { reason }
+        }
         Some(LookupResult::OutOfScope { reason }) => CandidateRecheckStatus::Unavailable { reason },
         None => CandidateRecheckStatus::Unavailable {
             reason: "Lookup returned no response for candidate.".to_string(),
@@ -196,251 +220,153 @@ pub fn build_upgrade_plan(
     lookup: Option<&dyn AdvisoryLookup>,
     consent: Option<&ProjectConsentPolicy>,
 ) -> UpgradePlan {
-    let reviews=package_reviews(report);
-    let occ_by_id: BTreeMap<&str, &Occurrence> = report
-        .occurrences
-        .iter()
-        .map(|o| (o.id.as_str(), o))
-        .collect();
-    let adv_by_id: BTreeMap<&str, &Advisory> = report
-        .advisories
-        .iter()
-        .map(|a| (a.id.as_str(), a))
-        .collect();
-
-    let mut incoming_by_target: BTreeMap<&str, Vec<&DependencyEdge>> = BTreeMap::new();
-    for edge in &report.edges {
-        if let EdgeTarget::Occurrence { id } = &edge.target {
-            incoming_by_target
-                .entry(id.as_str())
-                .or_default()
-                .push(edge);
-        }
-    }
-
+    let occurrences: BTreeMap<_, _> = report.occurrences.iter().map(|o| (&o.id, o)).collect();
     let mut assumptions = vec![
-        "Candidates are derived only from observed advisory fixed versions; no parent release version is ever invented.".to_string(),
-        "Lockfile-only estimates assume registry availability and passing project tests after upgrading.".to_string(),
+        "Candidates cover the recorded package ranges. No parent release version is invented."
+            .into(),
+        "Check registry availability and run project tests before applying an upgrade.".into(),
     ];
     let mut unavailable_checks = Vec::new();
-    if lookup.is_none() {
-        unavailable_checks.push(
-            "Candidate advisory recheck was skipped because no advisory source is configured in this mode.".to_string(),
-        );
-    }
-
-    // Group remediation entries by (direct_parent, ecosystem, target_package).
-    let mut grouped: BTreeMap<(String, String, String), DirectParentRemediation> = BTreeMap::new();
-
-    for finding in report.findings.iter().filter(|f| f.evidence_state == EvidenceState::Affected) {
-        let adv = adv_by_id.get(finding.advisory_id.as_str()).copied();
-        let fixed_versions = reviews.iter()
-            .find(|p| p.ecosystem==finding.ecosystem && p.package==finding.canonical_package)
-            .and_then(|p|p.targets_for(&finding.affected_versions)).unwrap_or_default();
-        let upstream_links = adv
-            .map(|a| filter_safe_https_references(&a.references.iter().map(|r| r.url.clone()).collect::<Vec<_>>()))
-            .unwrap_or_default();
-
-        // Collect all affected direct parents from affected paths (or package itself if direct).
-        let mut parent_paths: BTreeMap<String, Vec<&crate::model::DependencyPath>> = BTreeMap::new();
-        for p in &finding.affected_paths {
-            let parent = if p.direct_parent.is_empty() {
-                finding.canonical_package.clone()
-            } else {
-                p.direct_parent.clone()
-            };
-            parent_paths.entry(parent).or_default().push(p);
-        }
-        if parent_paths.is_empty() {
-            parent_paths.insert(finding.canonical_package.clone(), vec![]);
-        }
-
-        for (direct_parent, paths) in parent_paths {
-            let mut touched_ws = BTreeSet::new();
-            let mut peer_constraints = BTreeSet::new();
-            let mut runtime_notes = BTreeSet::new();
-            let mut regression_areas = BTreeSet::new();
-            let mut path_edges: Vec<&DependencyEdge> = Vec::new();
-            let mut is_direct = false;
-
-            for p in &paths {
-                if p.steps.len() <= 2 {
-                    is_direct = true;
-                }
-                if let Some(leaf_id) = p.occurrence_ids.last() {
-                    if let Some(occ) = occ_by_id.get(leaf_id.as_str()) {
-                        touched_ws.insert(occ.workspace.clone());
-                    }
-                    if let Some(inc) = incoming_by_target.get(leaf_id.as_str()) {
-                        for e in inc {
-                            if p.occurrence_ids.iter().rev().nth(1) != Some(&e.parent_id) { continue; }
-                            if e.kind == EdgeKind::Peer {
-                                peer_constraints.insert(format!(
-                                    "Peer requirement {} {} from {}",
-                                    e.requested_name,
-                                    e.requested_range,
-                                    occ_by_id.get(e.parent_id.as_str()).map(|o| o.canonical_name.as_str()).unwrap_or("parent")
-                                ));
-                            }
-                            if e.kind == EdgeKind::Runtime {
-                                runtime_notes.insert("Touches Runtime dependency path.".to_string());
-                            }
-                            path_edges.push(*e);
-                        }
-                    }
-                }
-                if matches!(p.effective_scope, EdgeKind::Dev | EdgeKind::Build) {
-                    regression_areas.insert(format!("CI / build tooling via '{direct_parent}'"));
-                } else {
-                    regression_areas.insert(format!("Runtime behavior via '{direct_parent}'"));
-                }
-            }
-            if touched_ws.is_empty() {
-                touched_ws.insert(".".to_string());
-            }
-
-            let key = (
-                direct_parent.clone(),
-                finding.ecosystem.clone(),
-                finding.canonical_package.clone(),
-            );
-            let entry = grouped.entry(key).or_insert_with(|| DirectParentRemediation {
-                direct_parent: direct_parent.clone(),
-                target_package: finding.canonical_package.clone(),
-                ecosystem: finding.ecosystem.clone(),
-                current_versions: vec![],
-                advisory_ids: vec![],
-                candidates: vec![],
-                peer_constraints: vec![],
-                runtime_notes: vec![],
-                touched_workspaces: vec![],
-                regression_areas: vec![],
-                upstream_links: vec![],
-                is_estimate: true,
-                recommended_parent_release: None,
-            });
-
-            for v in &finding.affected_versions {
-                if !entry.current_versions.contains(v) {
-                    entry.current_versions.push(v.clone());
-                }
-            }
-            if !entry.advisory_ids.contains(&finding.advisory_id) {
-                entry.advisory_ids.push(finding.advisory_id.clone());
-            }
-            for ws in touched_ws {
-                if !entry.touched_workspaces.contains(&ws) {
-                    entry.touched_workspaces.push(ws);
-                }
-            }
-            for pc in peer_constraints {
-                if !entry.peer_constraints.contains(&pc) {
-                    entry.peer_constraints.push(pc);
-                }
-            }
-            for rn in runtime_notes {
-                if !entry.runtime_notes.contains(&rn) {
-                    entry.runtime_notes.push(rn);
-                }
-            }
-            for ra in regression_areas {
-                if !entry.regression_areas.contains(&ra) {
-                    entry.regression_areas.push(ra);
-                }
-            }
-            for url in &upstream_links {
-                if !entry.upstream_links.contains(url) {
-                    entry.upstream_links.push(url.clone());
-                }
-            }
-
-            if fixed_versions.is_empty() {
-                if !entry.candidates.iter().any(|c| c.change_kind == ChangeKind::UpstreamNoFix) {
-                    entry.candidates.push(UpgradeCandidate {
-                        target_version: "none".to_string(),
-                        is_major: false,
-                        change_kind: ChangeKind::UpstreamNoFix,
-                        blockers: vec![],
-                        recheck_status: CandidateRecheckStatus::Unavailable {
-                            reason: "No fixed version established by this advisory source.".to_string(),
-                        },
-                    });
-                }
-            } else {
-                for cand in &fixed_versions {
-                    if entry.candidates.iter().any(|c| c.target_version == *cand) {
+    let mut grouped = Vec::new();
+    for package in package_reviews(report) {
+        for release in &package.releases {
+            let mut parents = BTreeSet::new();
+            let mut workspaces = BTreeSet::new();
+            let mut areas = BTreeSet::new();
+            for f in report.findings.iter().filter(|f| {
+                f.ecosystem == package.ecosystem
+                    && f.canonical_package == package.package
+                    && release.advisory_ids.contains(&f.advisory_id)
+            }) {
+                for path in &f.affected_paths {
+                    if path
+                        .occurrence_ids
+                        .last()
+                        .and_then(|id| occurrences.get(id))
+                        .and_then(|o| o.version.exact_value())
+                        != Some(&release.current)
+                    {
                         continue;
                     }
-                    let major = is_major_bump(&finding.affected_versions, cand);
-                    let mut blockers = Vec::new();
-                    let mut all_allow = !path_edges.is_empty();
-                    for edge in &path_edges {
-                        let parent_name = occ_by_id
-                            .get(edge.parent_id.as_str())
-                            .map(|o| o.canonical_name.as_str())
-                            .unwrap_or(&direct_parent);
-                        let allowed = range_allows_version(&finding.ecosystem, &edge.requested_range, cand);
-                        if allowed != Some(true) {
-                            all_allow = false;
-                            blockers.push(BlockingConstraint {
-                                parent_package: parent_name.to_string(),
-                                requested_range: edge.requested_range.clone(),
-                                reason: if allowed.is_none() {
-                                    "Unsupported range syntax. Confirm compatibility with the package manager.".into()
-                                } else { format!(
-                                    "Parent '{parent_name}' constrains {} to '{}', which excludes {cand}.",
-                                    finding.canonical_package, edge.requested_range
-                                ) },
-                            });
-                        }
+                    parents.insert(path.direct_parent.clone());
+                    if let Some(root) = path
+                        .occurrence_ids
+                        .first()
+                        .and_then(|id| occurrences.get(id))
+                    {
+                        workspaces.insert(root.workspace.clone());
                     }
-
-                    let change_kind = if !blockers.is_empty() && !is_direct {
-                        ChangeKind::ParentBlocked
-                    } else if all_allow && !major {
-                        ChangeKind::LockfileOnly
-                    } else if major {
-                        ChangeKind::ManifestMajor
-                    } else {
-                        ChangeKind::ManifestMinorOrPatch
-                    };
-
-                    let recheck_status = recheck_candidate(
-                        &finding.ecosystem,
-                        &finding.canonical_package,
-                        cand,
-                        &finding.advisory_id,
-                        lookup,
-                        consent,
-                    );
-                    if let CandidateRecheckStatus::Unavailable { reason } = &recheck_status {
-                        if !unavailable_checks.contains(reason) {
-                            unavailable_checks.push(reason.clone());
-                        }
-                    }
-
-                    entry.candidates.push(UpgradeCandidate {
-                        target_version: cand.clone(),
-                        is_major: major,
-                        change_kind,
-                        blockers,
-                        recheck_status,
-                    });
+                    areas.insert(format!(
+                        "{:?} via {}",
+                        path.effective_scope, path.direct_parent
+                    ));
                 }
+            }
+            if parents.is_empty() {
+                parents.insert(package.package.clone());
+            }
+            let links = filter_safe_https_references(
+                &report
+                    .advisories
+                    .iter()
+                    .filter(|a| release.advisory_ids.contains(&a.id))
+                    .flat_map(|a| a.references.iter().map(|r| r.url.clone()))
+                    .collect::<Vec<_>>(),
+            );
+            let blockers: Vec<_> = release
+                .parents
+                .iter()
+                .filter(|p| p.status != Compatibility::Allowed)
+                .map(|p| BlockingConstraint {
+                    parent_package: p.parent.clone(),
+                    requested_range: p.range.clone(),
+                    reason: match p.status {
+                        Compatibility::Blocked => {
+                            format!("{} excludes the target in {}.", p.range, p.file)
+                        }
+                        _ => format!(
+                            "Verify the constraint in {} with the package manager.",
+                            p.file
+                        ),
+                    },
+                })
+                .collect();
+            let status = match &release.target {
+                Some(v) if release.public => recheck_candidate(
+                    &package.ecosystem,
+                    &package.package,
+                    v,
+                    release.advisory_ids.first().unwrap(),
+                    lookup,
+                    consent,
+                ),
+                _ => CandidateRecheckStatus::Unavailable {
+                    reason: "No supported public target for this release line.".into(),
+                },
+            };
+            if let CandidateRecheckStatus::Unavailable { reason } = &status {
+                if !unavailable_checks.contains(reason) {
+                    unavailable_checks.push(reason.clone());
+                }
+            }
+            for parent in parents {
+                let change_kind = match release.compatibility {
+                    _ if release.target.is_none() => ChangeKind::UpstreamNoFix,
+                    Compatibility::Unknown => ChangeKind::NeedsReview,
+                    Compatibility::Blocked if parent != package.package => {
+                        ChangeKind::ParentBlocked
+                    }
+                    _ if release.major => ChangeKind::ManifestMajor,
+                    Compatibility::Blocked => ChangeKind::ManifestMinorOrPatch,
+                    Compatibility::Allowed => ChangeKind::LockfileOnly,
+                };
+                grouped.push(DirectParentRemediation {
+                    direct_parent: parent,
+                    target_package: package.package.clone(),
+                    ecosystem: package.ecosystem.clone(),
+                    current_versions: vec![release.current.clone()],
+                    advisory_ids: release.advisory_ids.iter().cloned().collect(),
+                    candidates: vec![UpgradeCandidate {
+                        target_version: release.target.clone().unwrap_or_else(|| "none".into()),
+                        is_major: release.major,
+                        change_kind,
+                        blockers: blockers.clone(),
+                        recheck_status: status.clone(),
+                    }],
+                    peer_constraints: release
+                        .parents
+                        .iter()
+                        .filter(|p| p.kind == EdgeKind::Peer)
+                        .map(|p| format!("{} requires {}", p.parent, p.range))
+                        .collect(),
+                    runtime_notes: release
+                        .parents
+                        .iter()
+                        .filter(|p| p.kind == EdgeKind::Runtime)
+                        .map(|p| format!("{} requires {}", p.parent, p.range))
+                        .collect(),
+                    touched_workspaces: workspaces.iter().cloned().collect(),
+                    regression_areas: areas.iter().cloned().collect(),
+                    upstream_links: links.clone(),
+                    is_estimate: true,
+                    recommended_parent_release: None,
+                });
             }
         }
     }
 
     if grouped.is_empty() {
-        assumptions.push("No affected findings require upgrade planning in this snapshot.".to_string());
+        assumptions
+            .push("No affected findings require upgrade planning in this snapshot.".to_string());
     }
 
     UpgradePlan {
         project_key: report.scan.project_key.clone(),
-        groups: grouped.into_values().collect(),
+        groups: grouped,
         assumptions,
         unavailable_checks,
-        read_only_guarantee: "Upgrade plan is read-only; no project files or dependencies were modified.".to_string(),
+        read_only_guarantee:
+            "Upgrade plan is read-only; no project files or dependencies were modified.".to_string(),
     }
 }
 
@@ -449,7 +375,7 @@ mod tests {
     use super::*;
     use crate::advisory::LookupError;
     use crate::model::{
-        AdvisoryAffected, AdvisoryProvenance, AdvisoryRange, AdvisoryRangeEvent, AdvisoryReference,
+        Advisory, Occurrence, AdvisoryAffected, AdvisoryProvenance, AdvisoryRange, AdvisoryRangeEvent, AdvisoryReference,
         DependencyPath, EdgeConfidence, Finding, LocalInstallationState, ResolvedVersion,
         ReviewStatus, ScanCounts, ScanMetadata, ScanMode, SeverityValue, SourceClassification,
         SourceFreshness, SourceStatus,

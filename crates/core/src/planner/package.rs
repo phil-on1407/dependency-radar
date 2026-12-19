@@ -1,5 +1,24 @@
 use super::*;
-use crate::Finding;
+use crate::{EdgeConfidence, Finding, SourceClassification};
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Compatibility {
+    Allowed,
+    Unknown,
+    Blocked,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ParentCheck {
+    pub parent: String,
+    pub range: String,
+    pub kind: EdgeKind,
+    pub file: String,
+    pub workspace: String,
+    pub status: Compatibility,
+}
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -16,11 +35,26 @@ pub struct PackageReview {
 pub struct ReleaseReview {
     pub current: String,
     pub target: Option<String>,
+    pub parents: BTreeSet<ParentCheck>,
+    pub compatibility: Compatibility,
+    pub public: bool,
+    pub major: bool,
     pub advisory_ids: BTreeSet<String>,
 }
 
 /// A package can have several affected release lines, each with different evidence.
 pub fn package_reviews(report: &ScanReport) -> Vec<PackageReview> {
+    let mut incoming: BTreeMap<&str, Vec<&DependencyEdge>> = BTreeMap::new();
+    for edge in &report.edges {
+        if let EdgeTarget::Occurrence { id } = &edge.target {
+            incoming.entry(id).or_default().push(edge);
+        }
+    }
+    let occurrences: BTreeMap<_, _> = report
+        .occurrences
+        .iter()
+        .map(|o| (o.id.as_str(), o))
+        .collect();
     let mut groups: BTreeMap<(&str, &str), Vec<&Finding>> = BTreeMap::new();
     for f in &report.findings {
         if matches!(
@@ -57,12 +91,93 @@ pub fn package_reviews(report: &ScanReport) -> Vec<PackageReview> {
             let ranges = intervals(report, ecosystem, package, &findings);
             let releases = versions
                 .into_iter()
-                .map(|(current, advisory_ids)| ReleaseReview {
-                    current: current.into(),
-                    target: ranges
+                .map(|(current, advisory_ids)| {
+                    let target = ranges
                         .as_ref()
-                        .and_then(|rules| joint_target(current, &advisory_ids, rules)),
-                    advisory_ids,
+                        .and_then(|rules| joint_target(current, &advisory_ids, rules));
+                    let major = target
+                        .as_ref()
+                        .is_some_and(|v| is_major_bump(&[current.into()], v));
+                    let mut parents = BTreeSet::new();
+                    let mut public = false;
+                    let mut incomplete = false;
+                    let mut visited = BTreeSet::new();
+                    for finding in findings
+                        .iter()
+                        .filter(|f| advisory_ids.contains(&f.advisory_id))
+                    {
+                        incomplete |= finding.path_count_is_lower_bound
+                            || finding.affected_paths.is_empty()
+                            || !finding.unknown_paths.is_empty()
+                            || finding.affected_paths.iter().any(|p| p.truncated);
+                        for id in &finding.affected_occurrence_ids {
+                            if !visited.insert(id) {
+                                continue;
+                            }
+                            let Some(leaf) = occurrences.get(id.as_str()) else {
+                                incomplete = true;
+                                continue;
+                            };
+                            if leaf.version.exact_value() != Some(current) {
+                                continue;
+                            }
+                            if leaf.ecosystem != ecosystem
+                                || leaf.canonical_name != package
+                                || leaf.source_classification
+                                    != SourceClassification::PublicRegistry
+                            {
+                                incomplete = true;
+                                continue;
+                            }
+                            public = true;
+                            let Some(edges) = incoming.get(id.as_str()) else {
+                                incomplete = true;
+                                continue;
+                            };
+                            for edge in edges {
+                                let Some(parent) = occurrences.get(edge.parent_id.as_str()) else {
+                                    incomplete = true;
+                                    continue;
+                                };
+                                let status = match target.as_ref().and_then(|v| {
+                                    range_allows_version(ecosystem, &edge.requested_range, v)
+                                }) {
+                                    _ if edge.confidence != EdgeConfidence::Exact => {
+                                        Compatibility::Unknown
+                                    }
+                                    Some(true) => Compatibility::Allowed,
+                                    Some(false) => Compatibility::Blocked,
+                                    None => Compatibility::Unknown,
+                                };
+                                parents.insert(ParentCheck {
+                                    parent: parent.canonical_name.clone(),
+                                    range: edge.requested_range.clone(),
+                                    kind: edge.kind,
+                                    file: edge.source_location.file.clone(),
+                                    workspace: leaf.workspace.clone(),
+                                    status,
+                                });
+                            }
+                        }
+                    }
+                    let initial = if incomplete || parents.is_empty() {
+                        Compatibility::Unknown
+                    } else {
+                        Compatibility::Allowed
+                    };
+                    let compatibility = parents
+                        .iter()
+                        .map(|p| p.status)
+                        .fold(initial, std::cmp::max);
+                    ReleaseReview {
+                        current: current.into(),
+                        target,
+                        major,
+                        advisory_ids,
+                        parents,
+                        compatibility,
+                        public,
+                    }
                 })
                 .collect();
             PackageReview {

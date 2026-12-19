@@ -97,3 +97,27 @@ fn unrelated_release_lines_stay_separate_and_never_suggest_a_downgrade() {
     report.derive_patch_candidates();
     assert!(report.findings[0].patch_candidates.is_empty());
 }
+
+#[test]
+fn checks_every_incoming_edge_including_unlisted_peer_paths_and_unknown_ranges() {
+    use philon_radar_core::{planner::Compatibility, EdgeKind};
+    let mut report = sample();
+    let mut peer = report.edges.last().unwrap().clone();
+    peer.parent_id = report.occurrences[0].id.clone();
+    peer.requested_range = "~1.2.1".into();
+    peer.kind = EdgeKind::Peer;
+    report.edges.push(peer);
+    let review = |report: &ScanReport| package_reviews(report).remove(0).releases.remove(0);
+    let row = review(&report);
+    assert_eq!(row.parents.len(), 2);
+    assert_eq!(row.compatibility, Compatibility::Allowed);
+    let last = report.edges.len() - 1;
+    report.edges[last].requested_range = "workspace:*".into();
+    assert_eq!(review(&report).compatibility, Compatibility::Unknown);
+    report.edges[last].requested_range = "1.2.3".into();
+    assert_eq!(review(&report).compatibility, Compatibility::Blocked);
+    report.edges[last].requested_range = "1.2.x".into();
+    assert_eq!(review(&report).compatibility, Compatibility::Allowed);
+    report.findings[0].path_count_is_lower_bound = true;
+    assert_eq!(review(&report).compatibility, Compatibility::Unknown);
+}
