@@ -27,7 +27,15 @@ import {
   type NavItem,
   type ThemeMode,
 } from "@philon-radar/ui";
-import { tauriBridge, type DemoCaseId, type DesktopBridge } from "./bridge.js";
+import {
+  tauriBridge,
+  type DemoCaseId,
+  type DesktopBridge,
+  type ProjectListItem,
+  type ScanModeKey,
+} from "./bridge.js";
+import { ProjectsHome } from "./views/ProjectsHome.js";
+import { OverviewView } from "./views/OverviewView.js";
 import {
   buildDemoTreeRows,
   CASE_LABELS,
@@ -77,6 +85,18 @@ export function App({ bridge = tauriBridge }: AppProps) {
   const [sampleOpen, setSampleOpen] = useState<boolean>(
     () => parseInitialDevFlag("sample") === "1",
   );
+  const [recentProjects, setRecentProjects] = useState<ProjectListItem[]>([]);
+  const [activeProjectKey, setActiveProjectKey] = useState<string | null>(null);
+  const [activeProjectName, setActiveProjectName] = useState<string | null>(null);
+  const [activeRootExists, setActiveRootExists] = useState<boolean>(true);
+  const [scanMode, setScanMode] = useState<ScanModeKey>("local_only");
+  const [scanning, setScanning] = useState<boolean>(false);
+  const [activeJobId, setActiveJobId] = useState<string | null>(null);
+  const [projectError, setProjectError] = useState<string | null>(null);
+  const [statusFilter, setStatusFilter] = useState<"all" | "unresolved" | "excluded">("all");
+  const requestGenRef = useRef<number>(0);
+
+  const hasOpenProject = sampleOpen || activeProjectKey !== null;
   const [activeNav, setActiveNav] = useState<NavViewId>(() => {
     const view = parseInitialDevFlag("view");
     if (
@@ -191,10 +211,31 @@ export function App({ bridge = tauriBridge }: AppProps) {
     [bridge],
   );
 
+  const refreshProjects = useCallback(async () => {
+    if (!bridge.listProjects) return;
+    try {
+      const items = await bridge.listProjects();
+      setRecentProjects(items);
+    } catch {
+      // Keep UI usable offline if project history cannot be queried yet.
+    }
+  }, [bridge]);
+
+  useEffect(() => {
+    void refreshProjects();
+  }, [refreshProjects]);
+
   useEffect(() => {
     if (!sampleOpen || showGallery) return;
     void loadSampleData(activeCase, compareFrom, compareTo);
   }, [sampleOpen, showGallery, activeCase, compareFrom, compareTo, loadSampleData]);
+
+  // Persist filters per real project whenever search/scope/mode changes.
+  useEffect(() => {
+    if (!activeProjectKey || sampleOpen || !bridge.saveProjectFilters) return;
+    const filtersJson = JSON.stringify({ searchQuery, scopeFilter, statusFilter });
+    void bridge.saveProjectFilters(activeProjectKey, scanMode, filtersJson);
+  }, [activeProjectKey, sampleOpen, scanMode, searchQuery, scopeFilter, statusFilter, bridge]);
 
   // Platform Find shortcut (Cmd/Ctrl+F) focuses search inside Dependencies view.
   useEffect(() => {
@@ -278,13 +319,155 @@ export function App({ bridge = tauriBridge }: AppProps) {
   );
 
   const handleOpenSample = () => {
+    requestGenRef.current += 1;
+    setActiveProjectKey(null);
+    setActiveProjectName(null);
+    setActiveRootExists(true);
+    setProjectError(null);
     setSampleOpen(true);
     setActiveCase("B");
     setCompareFrom("A");
     setCompareTo("B");
+    setSearchQuery("");
+    setScopeFilter("all");
+    setStatusFilter("all");
     setSelectedRowKey("path:report-builder:lodash");
     setActiveNav("overview");
     setInspectorOpen(true);
+  };
+
+  const handleOpenRealProject = async (rootPath: string) => {
+    if (!bridge.openProject) return;
+    const gen = ++requestGenRef.current;
+    const jobId = `job-${Date.now()}-${gen}`;
+    setScanning(true);
+    setActiveJobId(jobId);
+    setProjectError(null);
+    setAnnouncement("Scanning project locally…");
+    try {
+      const env = await bridge.openProject(rootPath, scanMode, false, jobId);
+      if (gen !== requestGenRef.current) return; // Stale response after project switch or cancel.
+      setSampleOpen(false);
+      setActiveProjectKey(env.payload.scan.projectKey);
+      setActiveProjectName(env.payload.scan.projectName);
+      setActiveRootExists(true);
+      setScanEnvelope(env);
+      setBaselineEnvelope(null);
+      setCompareEnvelope(null);
+      setSearchQuery("");
+      setScopeFilter("all");
+      setStatusFilter("all");
+      setSelectedRowKey("");
+      setActiveNav("overview");
+      setAnnouncement(
+        env.coverage.complete
+          ? `Scanned ${env.payload.scan.projectName}.`
+          : `Scanned ${env.payload.scan.projectName}. Advisory data has not been fully checked.`,
+      );
+      void refreshProjects();
+    } catch (err: unknown) {
+      if (gen !== requestGenRef.current) return;
+      setProjectError(err instanceof Error ? err.message : "Failed to open project.");
+    } finally {
+      if (gen === requestGenRef.current) {
+        setScanning(false);
+        setActiveJobId(null);
+      }
+    }
+  };
+
+  const handleSelectRealProject = async (projectKey: string) => {
+    if (!bridge.loadProjectSnapshot) return;
+    const gen = ++requestGenRef.current;
+    setScanning(false);
+    setActiveJobId(null);
+    setProjectError(null);
+    setSelectedRowKey("");
+    try {
+      const loaded = await bridge.loadProjectSnapshot(projectKey);
+      if (gen !== requestGenRef.current) return;
+      setSampleOpen(false);
+      setActiveProjectKey(loaded.projectKey);
+      setActiveProjectName(loaded.displayName);
+      setActiveRootExists(loaded.rootExists);
+      setScanMode(
+        loaded.scanMode === "authorized_online" ? "authorized_online" : "local_only",
+      );
+      setScanEnvelope(loaded.snapshot);
+      setBaselineEnvelope(null);
+      setCompareEnvelope(null);
+      try {
+        const parsed = JSON.parse(loaded.filtersJson) as {
+          searchQuery?: string;
+          scopeFilter?: "all" | "Runtime" | "Dev / CI";
+          statusFilter?: "all" | "unresolved" | "excluded";
+        };
+        setSearchQuery(typeof parsed.searchQuery === "string" ? parsed.searchQuery : "");
+        setScopeFilter(
+          parsed.scopeFilter === "Runtime" || parsed.scopeFilter === "Dev / CI"
+            ? parsed.scopeFilter
+            : "all",
+        );
+        setStatusFilter(
+          parsed.statusFilter === "unresolved" || parsed.statusFilter === "excluded"
+            ? parsed.statusFilter
+            : "all",
+        );
+      } catch {
+        setSearchQuery("");
+        setScopeFilter("all");
+        setStatusFilter("all");
+      }
+      setActiveNav("overview");
+      setAnnouncement(`Opened project ${loaded.displayName}.`);
+    } catch (err: unknown) {
+      if (gen !== requestGenRef.current) return;
+      setProjectError(err instanceof Error ? err.message : "Failed to load project snapshot.");
+    }
+  };
+
+  const handleRelocateProject = async (projectKey: string, newRootPath: string) => {
+    if (!bridge.relocateProject) return;
+    setProjectError(null);
+    try {
+      await bridge.relocateProject(projectKey, newRootPath);
+      if (activeProjectKey === projectKey) {
+        setActiveRootExists(true);
+      }
+      setAnnouncement("Project root relocated and validated.");
+      void refreshProjects();
+    } catch (err: unknown) {
+      setProjectError(err instanceof Error ? err.message : "Failed to relocate project root.");
+    }
+  };
+
+  const handleRemoveProject = async (projectKey: string) => {
+    if (!bridge.removeProject) return;
+    setProjectError(null);
+    try {
+      await bridge.removeProject(projectKey);
+      if (activeProjectKey === projectKey) {
+        requestGenRef.current += 1;
+        setActiveProjectKey(null);
+        setActiveProjectName(null);
+        setScanEnvelope(null);
+        setSelectedRowKey("");
+      }
+      setAnnouncement("Project removed from local history. Target files were not touched.");
+      void refreshProjects();
+    } catch (err: unknown) {
+      setProjectError(err instanceof Error ? err.message : "Failed to remove project.");
+    }
+  };
+
+  const handleCancelScan = () => {
+    requestGenRef.current += 1;
+    if (activeJobId && bridge.cancelScan) {
+      void bridge.cancelScan(activeJobId);
+    }
+    setScanning(false);
+    setActiveJobId(null);
+    setAnnouncement("Scan canceled. Previous snapshot was preserved.");
   };
 
   const handleRetryLookup = () => {
@@ -326,12 +509,12 @@ export function App({ bridge = tauriBridge }: AppProps) {
 
   // Inspector follows docs/design/UI.md ordering strictly.
   const inspectorContent = (() => {
-    if (!sampleOpen) {
+    if (!hasOpenProject) {
       return (
         <div style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
           <p style={{ margin: 0, fontSize: "13px", color: "var(--radar-subtle)" }}>
-            Open the isolated offline sample to inspect dependency paths, advisory evidence, and
-            snapshot comparisons.
+            Open a local project or launch the isolated offline sample to inspect dependency paths,
+            advisory evidence, and snapshot comparisons.
           </p>
           {info && (
             <dl className="demo-inspector-dl radar-mono" style={{ fontSize: "12px" }}>
@@ -499,7 +682,11 @@ export function App({ bridge = tauriBridge }: AppProps) {
     );
   })();
 
-  const toolbarPrimary = showGallery ? undefined : !sampleOpen ? (
+  const toolbarPrimary = showGallery ? undefined : scanning ? (
+    <Button variant="secondary" onClick={handleCancelScan}>
+      Cancel scan
+    </Button>
+  ) : !hasOpenProject ? (
     <Button variant="primary" onClick={handleOpenSample}>
       Open sample
     </Button>
@@ -510,14 +697,20 @@ export function App({ bridge = tauriBridge }: AppProps) {
   ) : (
     <Button
       variant="primary"
-      onClick={() => void loadSampleData(activeCase, compareFrom, compareTo)}
+      onClick={() => {
+        if (sampleOpen) {
+          void loadSampleData(activeCase, compareFrom, compareTo);
+        } else {
+          setAnnouncement("Rescan requires an active local repository root.");
+        }
+      }}
       disabled={loading}
     >
       Rescan
     </Button>
   );
 
-  const statusLeft = !sampleOpen ? (
+  const statusLeft = !hasOpenProject ? (
     <span>Local-only mode · No outbound requests</span>
   ) : !scanEnvelope?.coverage.complete ||
     (activeNav === "compare" && compareEnvelope && !compareEnvelope.coverage.complete) ? (
@@ -592,24 +785,21 @@ export function App({ bridge = tauriBridge }: AppProps) {
       );
     }
 
-    if (!sampleOpen) {
+    if (!hasOpenProject) {
       return (
-        <div style={{ maxWidth: "680px" }}>
-          <h1 className="demo-heading">Dependency Radar</h1>
-          <p className="demo-subtitle">
-            Follow a transitive finding to the direct parent you control, review the evidence, and
-            verify the next snapshot locally.
-          </p>
-          <EmptyState
-            title="No project open"
-            description="Start with the deterministic offline sample (A, B, C, D) to walk through remaining paths, lockfile resolution, and incomplete lookup handling. Real repository scanning begins in step 08."
-            action={
-              <Button variant="primary" onClick={handleOpenSample}>
-                Open sample
-              </Button>
-            }
-          />
-        </div>
+        <ProjectsHome
+          recentProjects={recentProjects}
+          scanMode={scanMode}
+          scanning={scanning}
+          error={projectError}
+          onScanModeChange={setScanMode}
+          onOpenProject={(path) => void handleOpenRealProject(path)}
+          onOpenSample={handleOpenSample}
+          onSelectProject={(key) => void handleSelectRealProject(key)}
+          onRelocateProject={(key, newPath) => void handleRelocateProject(key, newPath)}
+          onRemoveProject={(key) => void handleRemoveProject(key)}
+          onCancelScan={handleCancelScan}
+        />
       );
     }
 
@@ -672,87 +862,54 @@ export function App({ bridge = tauriBridge }: AppProps) {
     );
 
     if (activeNav === "overview") {
-      const isIncomplete = scanEnvelope ? !scanEnvelope.coverage.complete : false;
+      if (!scanEnvelope) {
+        return (
+          <EmptyState
+            title="No snapshot loaded"
+            description="Run a scan or select another project to inspect coverage and findings."
+            action={
+              <Button variant="secondary" onClick={handleOpenSample}>
+                Open sample
+              </Button>
+            }
+          />
+        );
+      }
       return (
-        <div style={{ maxWidth: "820px" }}>
-          <h1 className="demo-heading">Overview</h1>
-          <p className="demo-subtitle">
-            Synthetic offline sample for <code>shop-demo</code> · Snapshot {CASE_LABELS[activeCase]}.
-          </p>
-
-          <div className="demo-toolbar-controls">{snapshotPicker}</div>
-
-          {isIncomplete ? (
-            <Callout
-              tone="warning"
-              icon={<AlertTriangleIcon size={16} />}
-              title="1 version could not be checked. The previous finding remains unverified."
-              description={`Lookup timed out for ${retryableKey ?? "npm/lodash@4.17.21"}. Both paths remain unknown until the lookup completes.`}
-              action={
-                <Button variant="secondary" onClick={handleRetryLookup}>
-                  Retry lookup
-                </Button>
-              }
-            />
-          ) : affectedRouteCount > 0 ? (
-            <Callout
-              tone="critical"
-              title={`${affectedRouteCount} of 2 paths still uses an affected version`}
-              description="Inspect the remaining parent path in Dependencies or compare snapshots."
-              action={
-                <Button
-                  variant="primary"
-                  onClick={() => {
-                    setSelectedRowKey("path:report-builder:lodash");
-                    setActiveNav("dependencies");
-                    setInspectorOpen(true);
-                  }}
-                >
-                  Review findings
-                </Button>
-              }
-            />
-          ) : (
-            <Callout
-              tone="success"
-              icon={<CheckCircleIcon size={16} />}
-              title="No matches in the checked packages"
-              description="Resolved in this lockfile. Installed copies have not been checked."
-              action={
-                <Button variant="secondary" onClick={() => setActiveNav("dependencies")}>
-                  View coverage
-                </Button>
-              }
-            />
-          )}
-
-          <div className="demo-overview-grid">
-            <div className="demo-stat">
-              <div className="demo-stat-label">Advisory groups</div>
-              <div className="demo-stat-value">
-                {scanEnvelope?.payload.counts.advisoryGroups === null
-                  ? "Unknown"
-                  : (scanEnvelope?.payload.counts.advisoryGroups ?? "—")}
-              </div>
-            </div>
-            <div className="demo-stat">
-              <div className="demo-stat-label">Affected paths</div>
-              <div className="demo-stat-value">{affectedRouteCount}</div>
-            </div>
-            <div className="demo-stat">
-              <div className="demo-stat-label">Unknown paths</div>
-              <div className="demo-stat-value">{unknownRouteCount}</div>
-            </div>
-            <div className="demo-stat">
-              <div className="demo-stat-label">Physical copies</div>
-              <div className="demo-stat-value">
-                {scanEnvelope?.payload.counts.physicalOccurrences ?? "—"}
-              </div>
-            </div>
-          </div>
-
-          {walkthrough}
-        </div>
+        <OverviewView
+          envelope={scanEnvelope}
+          title="Overview"
+          subtitle={
+            sampleOpen
+              ? `Synthetic offline sample for shop-demo · Snapshot ${CASE_LABELS[activeCase]}.`
+              : `${activeProjectName ?? scanEnvelope.payload.scan.projectName} · ${scanEnvelope.payload.scan.mode === "authorized_online" ? "Authorized online" : "Local only"}.`
+          }
+          isSample={sampleOpen}
+          rootExists={activeRootExists}
+          scanning={scanning}
+          controls={sampleOpen ? snapshotPicker : undefined}
+          walkthrough={sampleOpen ? walkthrough : undefined}
+          onRetryLookup={activeRetryKey ? handleRetryLookup : undefined}
+          onCancelScan={handleCancelScan}
+          onReviewFindings={() => {
+            if (sampleOpen) setSelectedRowKey("path:report-builder:lodash");
+            setStatusFilter("all");
+            setActiveNav("findings");
+            setInspectorOpen(true);
+          }}
+          onViewDependencies={() => {
+            setStatusFilter("all");
+            setActiveNav("dependencies");
+          }}
+          onDrillDownUnresolved={() => {
+            setStatusFilter("unresolved");
+            setActiveNav("dependencies");
+          }}
+          onDrillDownExcluded={() => {
+            setStatusFilter("excluded");
+            setActiveNav("dependencies");
+          }}
+        />
       );
     }
 
@@ -1123,7 +1280,7 @@ export function App({ bridge = tauriBridge }: AppProps) {
   return (
     <AppShell
       brandName={info ? info.brand.displayName : "Dependency Radar"}
-      projectName={sampleOpen ? "shop-demo" : undefined}
+      projectName={sampleOpen ? "shop-demo" : (activeProjectName ?? undefined)}
       navItems={navItems}
       activeNavId={activeNav}
       onSelectNav={(id) => setActiveNav(id as NavViewId)}
@@ -1132,11 +1289,21 @@ export function App({ bridge = tauriBridge }: AppProps) {
           ? "Component gallery (dev only)"
           : sampleOpen
             ? "shop-demo / package-lock.json"
-            : "Dependency Radar"
+            : activeProjectName
+              ? `${activeProjectName} / package-lock.json`
+              : "Dependency Radar"
       }
       toolbarMeta={
         sampleOpen ? (
           <StatusBadge tone="sample">Sample project</StatusBadge>
+        ) : activeProjectKey ? (
+          <StatusBadge tone={activeRootExists ? "unknown" : "warning"}>
+            {activeRootExists
+              ? scanMode === "authorized_online"
+                ? "Authorized online"
+                : "Local only"
+              : "Root missing"}
+          </StatusBadge>
         ) : (
           <StatusBadge tone="unknown">Local-only</StatusBadge>
         )

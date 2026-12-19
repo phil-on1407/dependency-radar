@@ -2,7 +2,7 @@ use rusqlite::Connection;
 
 use crate::StorageError;
 
-pub const CURRENT_SCHEMA_VERSION: i64 = 1;
+pub const CURRENT_SCHEMA_VERSION: i64 = 2;
 
 const MIGRATION_0001_INITIAL: &str = r#"
 CREATE TABLE IF NOT EXISTS projects (
@@ -101,5 +101,24 @@ pub fn apply_migrations(conn: &mut Connection, now_iso: &str) -> Result<i64, Sto
         tx.commit()?;
     }
 
+    if current < 2 {
+        let tx = conn.transaction()?;
+        tx.execute_batch(MIGRATION_0002_PROJECT_PREFS)?;
+        tx.execute(
+            "INSERT INTO schema_migrations (version, name, applied_at) VALUES (2, '0002_project_prefs', ?1)",
+            [now_iso],
+        )?;
+        tx.commit()?;
+    }
+
     Ok(CURRENT_SCHEMA_VERSION)
 }
+
+const MIGRATION_0002_PROJECT_PREFS: &str = r#"
+CREATE TABLE IF NOT EXISTS project_preferences (
+    project_key TEXT PRIMARY KEY REFERENCES projects(project_key) ON DELETE CASCADE,
+    scan_mode TEXT NOT NULL DEFAULT 'local_only',
+    filters_json TEXT NOT NULL DEFAULT '{}',
+    updated_at TEXT NOT NULL
+);
+"#;

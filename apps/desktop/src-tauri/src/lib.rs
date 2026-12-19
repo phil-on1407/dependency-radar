@@ -1,5 +1,7 @@
-use std::path::PathBuf;
+use std::collections::HashMap;
+use std::path::{Path, PathBuf};
 use std::str::FromStr;
+use std::sync::{Arc, Mutex};
 
 use philon_radar_core::{
     app_info, build_outbound_preview, AppInfo, ComparisonReport, DemoCaseId, OutboundPreview,
@@ -9,10 +11,12 @@ use philon_radar_engine::{
     run_demo_compare, run_demo_scan, run_repository_scan, RepositoryScanOptions,
 };
 use philon_radar_local::{discover_repository, CancellationFlag, DiscoveryLimits, DiscoveryPreview};
+use philon_radar_storage::{Storage, StoredProjectPreferences, StoredScanSummary};
+use serde::{Deserialize, Serialize};
 
 fn resolve_fixtures_dir() -> Result<PathBuf, String> {
-    // Development workspace location (relative to apps/desktop/src-tauri).
-    let dev_candidate = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../../examples/scan-cases");
+    let dev_candidate =
+        PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../../examples/scan-cases");
     if dev_candidate.is_dir() {
         return Ok(dev_candidate);
     }
@@ -21,6 +25,311 @@ fn resolve_fixtures_dir() -> Result<PathBuf, String> {
         return Ok(cwd_candidate);
     }
     Err("Sample fixture directory (examples/scan-cases) was not found.".to_string())
+}
+
+fn default_db_path() -> PathBuf {
+    if let Ok(explicit) = std::env::var("PHILON_RADAR_DB_PATH") {
+        let trimmed = explicit.trim();
+        if !trimmed.is_empty() {
+            return PathBuf::from(trimmed);
+        }
+    }
+    #[cfg(target_os = "macos")]
+    if let Ok(home) = std::env::var("HOME") {
+        return PathBuf::from(home)
+            .join("Library")
+            .join("Application Support")
+            .join("philon-radar")
+            .join("radar.sqlite3");
+    }
+    #[cfg(target_os = "windows")]
+    if let Ok(appdata) = std::env::var("APPDATA") {
+        return PathBuf::from(appdata)
+            .join("philon-radar")
+            .join("radar.sqlite3");
+    }
+    #[cfg(all(unix, not(target_os = "macos")))]
+    {
+        if let Ok(xdg) = std::env::var("XDG_DATA_HOME") {
+            return PathBuf::from(xdg).join("philon-radar").join("radar.sqlite3");
+        }
+        if let Ok(home) = std::env::var("HOME") {
+            return PathBuf::from(home)
+                .join(".local")
+                .join("share")
+                .join("philon-radar")
+                .join("radar.sqlite3");
+        }
+    }
+    std::env::temp_dir()
+        .join("philon-radar")
+        .join("radar.sqlite3")
+}
+
+#[derive(Debug, Clone)]
+pub struct DesktopState {
+    pub db_path: PathBuf,
+    pub active_jobs: Arc<Mutex<HashMap<String, CancellationFlag>>>,
+}
+
+impl Default for DesktopState {
+    fn default() -> Self {
+        Self {
+            db_path: default_db_path(),
+            active_jobs: Arc::new(Mutex::new(HashMap::new())),
+        }
+    }
+}
+
+impl DesktopState {
+    pub fn with_db_path(db_path: PathBuf) -> Self {
+        Self {
+            db_path,
+            active_jobs: Arc::new(Mutex::new(HashMap::new())),
+        }
+    }
+
+    fn open_storage(&self) -> Result<Storage, String> {
+        Storage::open(&self.db_path).map_err(|e| e.to_string())
+    }
+
+    fn register_job(&self, job_id: &str) -> CancellationFlag {
+        let flag = CancellationFlag::new();
+        if let Ok(mut map) = self.active_jobs.lock() {
+            map.insert(job_id.to_string(), flag.clone());
+        }
+        flag
+    }
+
+    fn finish_job(&self, job_id: &str) {
+        if let Ok(mut map) = self.active_jobs.lock() {
+            map.remove(job_id);
+        }
+    }
+
+    pub fn cancel_job(&self, job_id: &str) -> bool {
+        if let Ok(map) = self.active_jobs.lock() {
+            if let Some(flag) = map.get(job_id) {
+                flag.cancel();
+                return true;
+            }
+        }
+        false
+    }
+}
+
+/// Summary row shown in the Recent Projects list. Excludes raw host paths.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ProjectListItem {
+    pub project_key: String,
+    pub display_name: String,
+    pub root_exists: bool,
+    pub scan_mode: String,
+    pub last_scan: Option<StoredScanSummary>,
+    pub updated_at: String,
+}
+
+/// Local-only snapshot wrapper returning both portable evidence and root validity.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct LoadedProjectSnapshot {
+    pub project_key: String,
+    pub display_name: String,
+    pub root_exists: bool,
+    pub scan_mode: String,
+    pub filters_json: String,
+    pub snapshot: Option<ProtocolEnvelope<ScanReport>>,
+}
+
+fn parse_scan_mode(mode: &str) -> Result<ScanMode, String> {
+    match mode {
+        "local_only" | "local-only" => Ok(ScanMode::LocalOnly),
+        "authorized_online" | "online" => Ok(ScanMode::AuthorizedOnline),
+        other => Err(format!("Invalid scan mode '{other}'.")),
+    }
+}
+
+fn mode_to_key(mode: ScanMode) -> &'static str {
+    match mode {
+        ScanMode::LocalOnly => "local_only",
+        ScanMode::AuthorizedOnline => "authorized_online",
+        ScanMode::OfflineIndex => "offline_index",
+        ScanMode::DemoFixture => "demo_fixture",
+        ScanMode::Unknown => "local_only",
+    }
+}
+
+pub fn list_projects_with_state(state: &DesktopState) -> Result<Vec<ProjectListItem>, String> {
+    let store = state.open_storage()?;
+    let projects = store.list_projects().map_err(|e| e.to_string())?;
+    let mut items = Vec::with_capacity(projects.len());
+    for proj in projects {
+        let root_exists = store
+            .get_local_root(&proj.project_key)
+            .map_err(|e| e.to_string())?
+            .map(|p| Path::new(&p).is_dir())
+            .unwrap_or(false);
+        let prefs = store
+            .get_project_preferences(&proj.project_key)
+            .map_err(|e| e.to_string())?;
+        let scans = store
+            .list_scans(&proj.project_key)
+            .map_err(|e| e.to_string())?;
+        let last_scan = scans
+            .iter()
+            .find(|s| s.is_latest_good)
+            .cloned()
+            .or_else(|| scans.into_iter().next());
+        items.push(ProjectListItem {
+            project_key: proj.project_key,
+            display_name: proj.display_name,
+            root_exists,
+            scan_mode: prefs
+                .map(|p| p.scan_mode)
+                .unwrap_or_else(|| "local_only".to_string()),
+            last_scan,
+            updated_at: proj.updated_at,
+        });
+    }
+    Ok(items)
+}
+
+pub fn open_project_with_state(
+    state: &DesktopState,
+    root_path: &str,
+    mode: &str,
+    check_installed: bool,
+    job_id: Option<&str>,
+) -> Result<ProtocolEnvelope<ScanReport>, String> {
+    let root = Path::new(root_path);
+    if !root.is_dir() {
+        return Err("Selected project folder does not exist or is not readable.".to_string());
+    }
+    let scan_mode = parse_scan_mode(mode)?;
+    let cancel = match job_id {
+        Some(id) => state.register_job(id),
+        None => CancellationFlag::new(),
+    };
+
+    let mut store = state.open_storage()?;
+    let result = run_repository_scan(RepositoryScanOptions {
+        root,
+        mode: scan_mode,
+        check_installed,
+        destination: OSV_API_DESTINATION,
+        consent_policy: None,
+        lookup: None,
+        storage: Some(&mut store),
+        cancel: &cancel,
+    });
+    if let Some(id) = job_id {
+        state.finish_job(id);
+    }
+
+    let envelope = result.map_err(|e| e.to_string())?;
+    let existing_filters = store
+        .get_project_preferences(&envelope.payload.scan.project_key)
+        .map_err(|e| e.to_string())?
+        .map(|p| p.filters_json)
+        .unwrap_or_else(|| "{}".to_string());
+    store
+        .save_project_preferences(
+            &envelope.payload.scan.project_key,
+            mode_to_key(scan_mode),
+            &existing_filters,
+        )
+        .map_err(|e| e.to_string())?;
+
+    Ok(envelope)
+}
+
+pub fn load_project_snapshot_with_state(
+    state: &DesktopState,
+    project_key: &str,
+) -> Result<LoadedProjectSnapshot, String> {
+    let store = state.open_storage()?;
+    let projects = store.list_projects().map_err(|e| e.to_string())?;
+    let project = projects
+        .into_iter()
+        .find(|p| p.project_key == project_key)
+        .ok_or_else(|| format!("Project '{project_key}' was not found."))?;
+    let root_exists = store
+        .get_local_root(project_key)
+        .map_err(|e| e.to_string())?
+        .map(|p| Path::new(&p).is_dir())
+        .unwrap_or(false);
+    let prefs = store
+        .get_project_preferences(project_key)
+        .map_err(|e| e.to_string())?;
+    let snapshot = store
+        .latest_good_scan(project_key)
+        .map_err(|e| e.to_string())?;
+    Ok(LoadedProjectSnapshot {
+        project_key: project.project_key,
+        display_name: project.display_name,
+        root_exists,
+        scan_mode: prefs
+            .as_ref()
+            .map(|p| p.scan_mode.clone())
+            .unwrap_or_else(|| "local_only".to_string()),
+        filters_json: prefs
+            .map(|p| p.filters_json)
+            .unwrap_or_else(|| "{}".to_string()),
+        snapshot,
+    })
+}
+
+pub fn relocate_project_with_state(
+    state: &DesktopState,
+    project_key: &str,
+    new_root_path: &str,
+) -> Result<DiscoveryPreview, String> {
+    let new_root = Path::new(new_root_path);
+    if !new_root.is_dir() {
+        return Err("New project folder does not exist or is not a directory.".to_string());
+    }
+    let preview = discover_repository(new_root, DiscoveryLimits::default(), &CancellationFlag::new())
+        .map_err(|e| e.to_string())?;
+    let mut store = state.open_storage()?;
+    let updated = store
+        .relocate_project_root(project_key, new_root_path)
+        .map_err(|e| e.to_string())?;
+    if !updated {
+        return Err(format!("Project '{project_key}' was not found."));
+    }
+    Ok(preview)
+}
+
+pub fn remove_project_with_state(state: &DesktopState, project_key: &str) -> Result<bool, String> {
+    let mut store = state.open_storage()?;
+    store.delete_project(project_key).map_err(|e| e.to_string())
+}
+
+pub fn save_project_filters_with_state(
+    state: &DesktopState,
+    project_key: &str,
+    scan_mode: &str,
+    filters_json: &str,
+) -> Result<(), String> {
+    let _ = parse_scan_mode(scan_mode)?;
+    // Validate JSON payload before storing.
+    serde_json::from_str::<serde_json::Value>(filters_json)
+        .map_err(|e| format!("Invalid filters JSON: {e}"))?;
+    let mut store = state.open_storage()?;
+    store
+        .save_project_preferences(project_key, scan_mode, filters_json)
+        .map_err(|e| e.to_string())
+}
+
+pub fn get_project_filters_with_state(
+    state: &DesktopState,
+    project_key: &str,
+) -> Result<Option<StoredProjectPreferences>, String> {
+    let store = state.open_storage()?;
+    store
+        .get_project_preferences(project_key)
+        .map_err(|e| e.to_string())
 }
 
 mod commands {
@@ -55,11 +364,12 @@ mod commands {
         let dir = resolve_fixtures_dir()?;
         run_demo_compare(&dir, from_id, to_id).map_err(|e| e.to_string())
     }
+
     /// Runs bounded read-only repository discovery on an explicitly selected folder handle.
     #[tauri::command]
     pub fn discover_project(root_path: String) -> Result<DiscoveryPreview, String> {
         discover_repository(
-            std::path::Path::new(&root_path),
+            Path::new(&root_path),
             DiscoveryLimits::default(),
             &CancellationFlag::new(),
         )
@@ -73,14 +383,10 @@ mod commands {
         mode: String,
         check_installed: bool,
     ) -> Result<ProtocolEnvelope<ScanReport>, String> {
-        let scan_mode = match mode.as_str() {
-            "local_only" | "local-only" => ScanMode::LocalOnly,
-            "authorized_online" | "online" => ScanMode::AuthorizedOnline,
-            other => return Err(format!("Invalid scan mode '{other}'.")),
-        };
+        let scan_mode = parse_scan_mode(&mode)?;
         let cancel = CancellationFlag::new();
         run_repository_scan(RepositoryScanOptions {
-            root: std::path::Path::new(&root_path),
+            root: Path::new(&root_path),
             mode: scan_mode,
             check_installed,
             destination: OSV_API_DESTINATION,
@@ -100,7 +406,7 @@ mod commands {
     ) -> Result<OutboundPreview, String> {
         let cancel = CancellationFlag::new();
         let envelope = run_repository_scan(RepositoryScanOptions {
-            root: std::path::Path::new(&root_path),
+            root: Path::new(&root_path),
             mode: ScanMode::LocalOnly,
             check_installed: false,
             destination: OSV_API_DESTINATION,
@@ -114,23 +420,98 @@ mod commands {
         build_outbound_preview(target_dest, &envelope.payload.occurrences, None)
             .map_err(|e| e.to_string())
     }
+
+    #[tauri::command]
+    pub fn list_projects(state: tauri::State<'_, DesktopState>) -> Result<Vec<ProjectListItem>, String> {
+        list_projects_with_state(&state)
+    }
+
+    #[tauri::command]
+    pub fn open_project(
+        state: tauri::State<'_, DesktopState>,
+        root_path: String,
+        mode: String,
+        check_installed: bool,
+        job_id: Option<String>,
+    ) -> Result<ProtocolEnvelope<ScanReport>, String> {
+        open_project_with_state(&state, &root_path, &mode, check_installed, job_id.as_deref())
+    }
+
+    #[tauri::command]
+    pub fn load_project_snapshot(
+        state: tauri::State<'_, DesktopState>,
+        project_key: String,
+    ) -> Result<LoadedProjectSnapshot, String> {
+        load_project_snapshot_with_state(&state, &project_key)
+    }
+
+    #[tauri::command]
+    pub fn relocate_project(
+        state: tauri::State<'_, DesktopState>,
+        project_key: String,
+        new_root_path: String,
+    ) -> Result<DiscoveryPreview, String> {
+        relocate_project_with_state(&state, &project_key, &new_root_path)
+    }
+
+    #[tauri::command]
+    pub fn remove_project(
+        state: tauri::State<'_, DesktopState>,
+        project_key: String,
+    ) -> Result<bool, String> {
+        remove_project_with_state(&state, &project_key)
+    }
+
+    #[tauri::command]
+    pub fn cancel_scan(state: tauri::State<'_, DesktopState>, job_id: String) -> bool {
+        state.cancel_job(&job_id)
+    }
+
+    #[tauri::command]
+    pub fn save_project_filters(
+        state: tauri::State<'_, DesktopState>,
+        project_key: String,
+        scan_mode: String,
+        filters_json: String,
+    ) -> Result<(), String> {
+        save_project_filters_with_state(&state, &project_key, &scan_mode, &filters_json)
+    }
+
+    #[tauri::command]
+    pub fn get_project_filters(
+        state: tauri::State<'_, DesktopState>,
+        project_key: String,
+    ) -> Result<Option<StoredProjectPreferences>, String> {
+        get_project_filters_with_state(&state, &project_key)
+    }
 }
 
 pub use commands::{
-    demo_compare, demo_scan, discover_project, get_app_info, preview_outbound_consent, scan_project,
+    cancel_scan, demo_compare, demo_scan, discover_project, get_app_info, get_project_filters,
+    list_projects, load_project_snapshot, open_project, preview_outbound_consent, relocate_project,
+    remove_project, save_project_filters, scan_project,
 };
 
 /// Builds and runs the Tauri 2 desktop application.
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
+        .manage(DesktopState::default())
         .invoke_handler(tauri::generate_handler![
             commands::get_app_info,
             commands::demo_scan,
             commands::demo_compare,
             commands::discover_project,
             commands::scan_project,
-            commands::preview_outbound_consent
+            commands::preview_outbound_consent,
+            commands::list_projects,
+            commands::open_project,
+            commands::load_project_snapshot,
+            commands::relocate_project,
+            commands::remove_project,
+            commands::cancel_scan,
+            commands::save_project_filters,
+            commands::get_project_filters
         ])
         .run(tauri::generate_context!())
         .expect("error while running Dependency Radar desktop application");
@@ -139,6 +520,8 @@ pub fn run() {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::fs;
+    use tempfile::tempdir;
 
     #[test]
     fn get_app_info_command_matches_core() {
@@ -170,5 +553,71 @@ mod tests {
     fn demo_scan_rejects_unknown_case() {
         let err = demo_scan("Z".to_string(), None).unwrap_err();
         assert!(err.contains("Invalid demo case"));
+    }
+
+    #[test]
+    fn project_lifecycle_handles_open_vanished_root_relocate_filters_and_remove() {
+        let dir = tempdir().unwrap();
+        let db_path = dir.path().join("desktop.sqlite3");
+        let state = DesktopState::with_db_path(db_path);
+
+        let repo_a = dir.path().join("repo-alpha");
+        let repo_b = dir.path().join("repo-beta");
+        fs::create_dir_all(&repo_a).unwrap();
+        fs::write(
+            repo_a.join("package.json"),
+            r#"{"name":"alpha-app","dependencies":{"lodash":"4.17.20"}}"#,
+        )
+        .unwrap();
+        fs::write(
+            repo_a.join("package-lock.json"),
+            r#"{"name":"alpha-app","lockfileVersion":3,"packages":{"":{"name":"alpha-app","dependencies":{"lodash":"4.17.20"}},"node_modules/lodash":{"version":"4.17.20"}}}"#,
+        )
+        .unwrap();
+
+        let env = open_project_with_state(
+            &state,
+            repo_a.to_str().unwrap(),
+            "local_only",
+            false,
+            Some("job-1"),
+        )
+        .unwrap();
+        let key = env.payload.scan.project_key.clone();
+        assert_eq!(env.coverage.checked_count, 0);
+        assert!(env.coverage.not_requested_count > 0);
+        assert_eq!(env.payload.counts.advisory_groups, None);
+
+        save_project_filters_with_state(&state, &key, "local_only", r#"{"scope":"Runtime"}"#)
+            .unwrap();
+        let loaded = load_project_snapshot_with_state(&state, &key).unwrap();
+        assert!(loaded.root_exists);
+        assert_eq!(loaded.filters_json, r#"{"scope":"Runtime"}"#);
+
+        // Vanished root is surfaced honestly as root_exists = false.
+        fs::rename(&repo_a, &repo_b).unwrap();
+        let list = list_projects_with_state(&state).unwrap();
+        assert_eq!(list.len(), 1);
+        assert!(!list[0].root_exists);
+
+        // Relocate rejects missing folder and succeeds with valid replacement.
+        assert!(relocate_project_with_state(&state, &key, "/nonexistent/path/xyz").is_err());
+        let preview = relocate_project_with_state(&state, &key, repo_b.to_str().unwrap()).unwrap();
+        assert!(preview
+            .supported_files
+            .iter()
+            .any(|f| f.relative_path.ends_with("package-lock.json")));
+
+        let list_after = list_projects_with_state(&state).unwrap();
+        assert!(list_after[0].root_exists);
+
+        // Active job cancellation flips the registered CancellationFlag.
+        let flag = state.register_job("job-cancel");
+        assert!(state.cancel_job("job-cancel"));
+        assert!(flag.is_canceled());
+        state.finish_job("job-cancel");
+
+        assert!(remove_project_with_state(&state, &key).unwrap());
+        assert!(list_projects_with_state(&state).unwrap().is_empty());
     }
 }

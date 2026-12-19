@@ -64,6 +64,15 @@ pub struct StoredConsentPolicy {
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
+pub struct StoredProjectPreferences {
+    pub project_key: String,
+    pub scan_mode: String,
+    pub filters_json: String,
+    pub updated_at: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct CachedAdvisoryEntry {
     pub cache_key: String,
     pub source_id: String,
@@ -156,6 +165,80 @@ impl Storage {
                 "SELECT local_root_path FROM local_root_mappings WHERE project_key = ?1",
                 [project_key],
                 |row| row.get(0),
+            )
+            .optional()?)
+    }
+
+    /// Updates a project's local root path inside a transaction without touching portable scan history.
+    pub fn relocate_project_root(
+        &mut self,
+        project_key: &str,
+        new_local_root_path: &str,
+    ) -> Result<bool, StorageError> {
+        let now = Utc::now().to_rfc3339();
+        let tx = self.conn.transaction()?;
+        let exists: i64 = tx.query_row(
+            "SELECT COUNT(*) FROM projects WHERE project_key = ?1",
+            [project_key],
+            |row| row.get(0),
+        )?;
+        if exists == 0 {
+            return Ok(false);
+        }
+        tx.execute(
+            "INSERT INTO local_root_mappings (project_key, local_root_path, updated_at)
+             VALUES (?1, ?2, ?3)
+             ON CONFLICT(project_key) DO UPDATE SET
+               local_root_path = excluded.local_root_path,
+               updated_at = excluded.updated_at",
+            params![project_key, new_local_root_path, now],
+        )?;
+        tx.execute(
+            "UPDATE projects SET updated_at = ?2 WHERE project_key = ?1",
+            params![project_key, now],
+        )?;
+        tx.commit()?;
+        Ok(true)
+    }
+
+    /// Saves per-project scan mode and persisted UI filter state.
+    pub fn save_project_preferences(
+        &mut self,
+        project_key: &str,
+        scan_mode: &str,
+        filters_json: &str,
+    ) -> Result<(), StorageError> {
+        let now = Utc::now().to_rfc3339();
+        self.conn.execute(
+            "INSERT INTO project_preferences (project_key, scan_mode, filters_json, updated_at)
+             VALUES (?1, ?2, ?3, ?4)
+             ON CONFLICT(project_key) DO UPDATE SET
+               scan_mode = excluded.scan_mode,
+               filters_json = excluded.filters_json,
+               updated_at = excluded.updated_at",
+            params![project_key, scan_mode, filters_json, now],
+        )?;
+        Ok(())
+    }
+
+    pub fn get_project_preferences(
+        &self,
+        project_key: &str,
+    ) -> Result<Option<StoredProjectPreferences>, StorageError> {
+        Ok(self
+            .conn
+            .query_row(
+                "SELECT project_key, scan_mode, filters_json, updated_at
+                 FROM project_preferences WHERE project_key = ?1",
+                [project_key],
+                |row| {
+                    Ok(StoredProjectPreferences {
+                        project_key: row.get(0)?,
+                        scan_mode: row.get(1)?,
+                        filters_json: row.get(2)?,
+                        updated_at: row.get(3)?,
+                    })
+                },
             )
             .optional()?)
     }

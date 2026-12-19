@@ -1,0 +1,32 @@
+{
+  "id": "18",
+  "status": "done",
+  "summary": "Implemented project lifecycle persistence and the coverage-first Overview workflow: added SQLite migration 0002_project_prefs (per-project scan mode, filter JSON, root relocation with transaction safety and cascade delete), DesktopState and Tauri commands (list_projects, open_project, load_project_snapshot, relocate_project, remove_project, cancel_scan, save_project_filters, get_project_filters), ProjectsHome quiet first launch with recent projects and Root missing relocation flow, OverviewView preventing zero-findings/0%-coverage from appearing clean, request-generation stale-response guard, and responsive non-blocking navigation while scans run.",
+  "changed": [
+    "crates/storage/src/migrations.rs",
+    "crates/storage/src/lib.rs",
+    "crates/storage/MIGRATIONS.md",
+    "crates/storage/tests/storage.rs",
+    "apps/desktop/src-tauri/Cargo.toml",
+    "apps/desktop/src-tauri/src/lib.rs",
+    "apps/desktop/src/bridge.ts",
+    "apps/desktop/src/views/ProjectsHome.tsx",
+    "apps/desktop/src/views/OverviewView.tsx",
+    "apps/desktop/src/App.tsx",
+    "apps/desktop/src/ProjectsOverview.test.tsx",
+    "packages/ui/src/styles/tokens.css",
+    "Cargo.lock"
+  ],
+  "checks": [
+    "cargo test -p philon-radar-storage -p philon-radar-desktop --offline: PASS (storage 3/3 including migration v2, relocation, preferences, and cascade delete; desktop 4/4 unit + 1/1 CLI parity)",
+    "NPM_CONFIG_USERCONFIG=/dev/null pnpm typecheck && pnpm lint:js && pnpm test:js && pnpm build:web: PASS (contracts 4/4, desktop 8/8 including DemoWorkflow and ProjectsOverview)",
+    "Visual review via headless Chrome against live Vite dev server (.local-review/step-18/): inspected welcome-1440x900-light.png, overview-1440x900-light.png, overview-1440x900-dark.png, and welcome-1024x768-light.png — clean light/dark contrast, honest coverage readout, collapsed rail at 1024x768, zero clipping or overlap."
+  ],
+  "gaps": [
+    "Native OS folder picker dialog plugin and live WKWebView/WebView2/WebKitGTK window captures remain pending native host verification; path input form provides a keyboard-accessible fallback.",
+    "cargo-clippy is not installed on this macOS host.",
+    "Welcome toolbar retains Open sample alongside Try sample in the main section (minor duplicate CTA polish deferred to Step 28 usability pass)."
+  ],
+  "next": "Begin Step 19 (prompts/19-dependency-tree.md): Build the virtualized dependency explorer with stable path IDs, lazy expansion, incremental search revealing ancestors, native ARIA tree keyboard navigation, and bounded slice handling.",
+  "blocker": ""
+}

@@ -7,6 +7,36 @@ import type {
 } from "@philon-radar/contracts";
 
 export type DemoCaseId = "A" | "B" | "C" | "D";
+export type ScanModeKey = "local_only" | "authorized_online";
+
+export interface StoredScanSummaryDto {
+  scanId: string;
+  projectKey: string;
+  status: string;
+  mode: string;
+  complete: boolean;
+  isLatestGood: boolean;
+  startedAt: string;
+  endedAt: string;
+}
+
+export interface ProjectListItem {
+  projectKey: string;
+  displayName: string;
+  rootExists: boolean;
+  scanMode: string;
+  lastScan: StoredScanSummaryDto | null;
+  updatedAt: string;
+}
+
+export interface LoadedProjectSnapshot {
+  projectKey: string;
+  displayName: string;
+  rootExists: boolean;
+  scanMode: string;
+  filtersJson: string;
+  snapshot: ProtocolEnvelope<ScanReport> | null;
+}
 
 export interface DesktopBridge {
   getAppInfo(): Promise<AppInfo>;
@@ -15,6 +45,22 @@ export interface DesktopBridge {
     fromCase: DemoCaseId,
     toCase: DemoCaseId,
   ): Promise<ProtocolEnvelope<ComparisonReport>>;
+  listProjects?(): Promise<ProjectListItem[]>;
+  openProject?(
+    rootPath: string,
+    mode: ScanModeKey,
+    checkInstalled: boolean,
+    jobId?: string,
+  ): Promise<ProtocolEnvelope<ScanReport>>;
+  loadProjectSnapshot?(projectKey: string): Promise<LoadedProjectSnapshot>;
+  relocateProject?(projectKey: string, newRootPath: string): Promise<unknown>;
+  removeProject?(projectKey: string): Promise<boolean>;
+  cancelScan?(jobId: string): Promise<boolean>;
+  saveProjectFilters?(
+    projectKey: string,
+    scanMode: ScanModeKey,
+    filtersJson: string,
+  ): Promise<void>;
 }
 
 declare global {
@@ -79,5 +125,67 @@ export const tauriBridge: DesktopBridge = {
       return fetchDevJson<ProtocolEnvelope<ComparisonReport>>(`/api/demo/compare?${qs.toString()}`);
     }
     throw new Error("Native Tauri bridge is unavailable.");
+  },
+
+  async listProjects(): Promise<ProjectListItem[]> {
+    if (isTauriRuntime()) {
+      return invoke<ProjectListItem[]>("list_projects");
+    }
+    return [];
+  },
+
+  async openProject(
+    rootPath: string,
+    mode: ScanModeKey,
+    checkInstalled: boolean,
+    jobId?: string,
+  ): Promise<ProtocolEnvelope<ScanReport>> {
+    if (isTauriRuntime()) {
+      return invoke<ProtocolEnvelope<ScanReport>>("open_project", {
+        rootPath,
+        mode,
+        checkInstalled,
+        jobId: jobId ?? null,
+      });
+    }
+    throw new Error("Opening a local repository requires the desktop application.");
+  },
+
+  async loadProjectSnapshot(projectKey: string): Promise<LoadedProjectSnapshot> {
+    if (isTauriRuntime()) {
+      return invoke<LoadedProjectSnapshot>("load_project_snapshot", { projectKey });
+    }
+    throw new Error("Loading saved project snapshots requires the desktop application.");
+  },
+
+  async relocateProject(projectKey: string, newRootPath: string): Promise<unknown> {
+    if (isTauriRuntime()) {
+      return invoke("relocate_project", { projectKey, newRootPath });
+    }
+    throw new Error("Relocating a project root requires the desktop application.");
+  },
+
+  async removeProject(projectKey: string): Promise<boolean> {
+    if (isTauriRuntime()) {
+      return invoke<boolean>("remove_project", { projectKey });
+    }
+    return false;
+  },
+
+  async cancelScan(jobId: string): Promise<boolean> {
+    if (isTauriRuntime()) {
+      return invoke<boolean>("cancel_scan", { jobId });
+    }
+    return false;
+  },
+
+  async saveProjectFilters(
+    projectKey: string,
+    scanMode: ScanModeKey,
+    filtersJson: string,
+  ): Promise<void> {
+    if (isTauriRuntime()) {
+      await invoke("save_project_filters", { projectKey, scanMode, filtersJson });
+    }
   },
 };

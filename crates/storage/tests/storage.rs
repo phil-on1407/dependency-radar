@@ -72,7 +72,7 @@ fn preserves_latest_good_snapshot_across_canceled_and_failed_writes() {
     let dir = tempdir().unwrap();
     let db_path = dir.path().join("radar.sqlite3");
     let mut store = Storage::open(&db_path).unwrap();
-    assert_eq!(store.schema_version().unwrap(), 1);
+    assert_eq!(store.schema_version().unwrap(), 2);
 
     store.upsert_project("proj_a", "Alpha", "/tmp/alpha").unwrap();
     store.upsert_project("proj_b", "Beta", "/tmp/beta").unwrap();
@@ -180,4 +180,34 @@ fn supports_consent_policies_and_busy_contention_and_no_secret_leaks() {
 
     // Verify DB file exists on disk cleanly.
     assert!(fs::metadata(&db_path).unwrap().len() > 0);
+}
+
+#[test]
+fn relocates_root_and_persists_preferences_with_cascade_delete() {
+    let dir = tempdir().unwrap();
+    let db_path = dir.path().join("prefs.sqlite3");
+    let mut store = Storage::open(&db_path).unwrap();
+
+    // Unknown project cannot be relocated.
+    assert!(!store.relocate_project_root("missing", "/tmp/new").unwrap());
+
+    store.upsert_project("proj_x", "Project X", "/tmp/old-x").unwrap();
+    store
+        .save_project_preferences("proj_x", "local_only", "{\"scope\":\"Runtime\"}")
+        .unwrap();
+
+    let prefs = store.get_project_preferences("proj_x").unwrap().unwrap();
+    assert_eq!(prefs.scan_mode, "local_only");
+    assert_eq!(prefs.filters_json, "{\"scope\":\"Runtime\"}");
+
+    assert!(store.relocate_project_root("proj_x", "/tmp/new-x").unwrap());
+    assert_eq!(
+        store.get_local_root("proj_x").unwrap().as_deref(),
+        Some("/tmp/new-x")
+    );
+
+    // Delete cascades to preferences and local_root_mappings.
+    assert!(store.delete_project("proj_x").unwrap());
+    assert!(store.get_project_preferences("proj_x").unwrap().is_none());
+    assert!(store.get_local_root("proj_x").unwrap().is_none());
 }

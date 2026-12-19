@@ -14,6 +14,7 @@ Dependency Radar stores local state inside a single SQLite database in the OS ap
 | Version | Name | Summary |
 |---|---|---|
 | `1` | `0001_initial` | Creates `schema_migrations`, `projects`, `local_root_mappings`, `scans`, `source_provenance`, `consent_policies`, `advisory_cache`, and `settings` with foreign-key cascading deletes and WAL mode. |
+| `2` | `0002_project_prefs` | Creates `project_preferences` storing per-project scan mode and UI filter state with cascading delete on project removal. |
 
 ## Atomic snapshot promotion
 
