@@ -96,3 +96,24 @@ it("uses singular and plural counts for files and affected projects",async()=>{
   expect(screen.getByText(/^2 files ·/)).toBeTruthy();
   expect(screen.getByText(/1 affected project · 1 advisory path ·/)).toBeTruthy();
 });
+
+it("distinguishes unchecked, incomplete and fully checked projects in rows and totals",async()=>{
+  const rows=[
+    {name:"local",checked:0,partial:true,mode:"local_only"},
+    {name:"waiting",checked:0,partial:true,mode:"authorized_online"},
+    {name:"partial",checked:1,partial:true,mode:"authorized_online"},
+    {name:"verified",checked:2,partial:false,mode:"offline_index"},
+  ].map(row=>({...row,key:row.name,files:[],packages:[],alerts:[],unchecked:row.partial?1:0,ended:"2026-12-18T00:00:00Z"}));
+  vi.mocked(invoke).mockReset().mockResolvedValue(rows);
+  render(<ProjectList/>);
+  await screen.findByText("waiting");
+  expect(screen.getAllByText(/0 alerts/)).toHaveLength(1);
+  expect(screen.getAllByText(/Advisories not checked/)).toHaveLength(2);
+  expect(screen.getByText(/No matches in checked versions/)).toBeTruthy();
+  expect(screen.queryByText(/0 distinct advisories/)).toBeNull();
+  const search=screen.getByRole("searchbox");
+  fireEvent.change(search,{target:{value:"waiting"}});
+  expect(screen.queryByText(/0 alerts|0 distinct advisories/)).toBeNull();
+  fireEvent.change(search,{target:{value:"verified"}});
+  expect(screen.getByText(/0 distinct advisories/)).toBeTruthy();
+});

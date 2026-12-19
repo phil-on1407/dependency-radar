@@ -26,6 +26,7 @@ pub struct Row {
     pub partial: bool,
     pub stale: bool,
     pub missing: bool,
+    pub checked: u64,
     pub unchecked: u64,
     pub alerts: Vec<Alert>,
     pub packages: BTreeSet<String>,
@@ -173,6 +174,7 @@ pub fn rows(store: &Storage) -> Result<Vec<Row>, StorageError> {
             ended: last.ended_at.clone(),
             partial: !last.complete || latest.payload.scan.mode == ScanMode::LocalOnly,
             stale,
+            checked: c.checked_count,
             unchecked: c.unresolved_count
                 + c.failed_count
                 + c.not_requested_count

@@ -5,7 +5,18 @@ import { Button, ChevronRightIcon, ChevronDownIcon } from "@philon-radar/ui";
 import { tauriBridge, type ScanModeKey } from "../bridge.js";
 
 type Alert = { id:string; package:string; versions:string[]; paths:string[]; aliases:string[] };
-type Project = { files?:string[]; github?:boolean; key:string; name:string; status:string; ended:string; mode:ScanModeKey; missing:boolean; partial:boolean; stale:boolean; approved:boolean; candidates:string[]; unchecked:number; kev:number|null; alerts:Alert[]; packages:string[] };
+type Project = { files?:string[]; github?:boolean; key:string; name:string; status:string; ended:string; mode:ScanModeKey; missing:boolean; partial:boolean; stale:boolean; approved:boolean; candidates:string[]; checked:number; unchecked:number; kev:number|null; alerts:Alert[]; packages:string[] };
+
+function verified(row:Project){
+  return row.checked>0 && !row.partial && !row.stale && !row.unchecked && !row.missing;
+}
+
+function alertLabel(row:Project){
+  const count=new Set(row.alerts.map(a=>a.id)).size;
+  if(count)return count+(row.checked===0?" previous":"")+(count===1?" alert":" alerts");
+  if(!row.checked)return "Advisories not checked";
+  return verified(row) ? "0 alerts" : "No matches in checked versions";
+}
 
 export type EpssCatalog = {date:string;scores:Record<string,number>;stale:boolean};
 export type KevCatalog = {date:string; ids:string[]; stale:boolean};
@@ -78,8 +89,9 @@ export function Portfolio({branch,onGithub,onLocal,onOpen, onProjects, kev, setK
     advisories:new Set(alerts.map(a=>a.id)).size,
     paths:alerts.reduce((n,a)=>n+a.paths.length,0),
     unchecked:visible.reduce((n,r)=>n+r.unchecked,0),
-    incompleteProjects:visible.filter(r=>r.partial || r.stale || r.missing || failures[r.key]).length,
+    incompleteProjects:visible.filter(r=>!verified(r) || failures[r.key]).length,
   };
+  const noVerifiedTotal = summary.incompleteProjects>0 && !summary.advisories;
   const eligible = visible.filter(r=>!r.missing && (r.mode!=="authorized_online" || r.approved)).slice(0,25);
   async function refresh() {
     setPending(eligible.map(r=>r.key));
@@ -121,7 +133,7 @@ export function Portfolio({branch,onGithub,onLocal,onOpen, onProjects, kev, setK
       <Button variant="secondary" onClick={onProjects}>Manage projects</Button>
       <Button variant="ghost" disabled={!visible.length} onClick={()=>void navigator.clipboard.writeText(JSON.stringify(summary)).then(()=>setNotice("Copied totals without names or paths."),()=>setNotice("Clipboard unavailable."))}>Copy totals</Button>
     </div>
-    <p role="status">{notice || (visible.length ? `${summary.advisories} distinct ${summary.advisories === 1 ? "advisory" : "advisories"} · ${summary.affectedProjects} affected project${summary.affectedProjects===1?"":"s"} · ${summary.paths} advisory path${summary.paths===1?"":"s"} · ${summary.unchecked} unchecked` : "No matching projects.")}</p>
+    <p role="status">{notice || (noVerifiedTotal ? "Advisory coverage incomplete · "+summary.unchecked+" unchecked" : visible.length ? `${summary.advisories} distinct ${summary.advisories === 1 ? "advisory" : "advisories"} · ${summary.affectedProjects} affected project${summary.affectedProjects===1?"":"s"} · ${summary.paths} advisory path${summary.paths===1?"":"s"} · ${summary.unchecked} unchecked` : "No matching projects.")}</p>
     {[false,true].map(remote=>{
       const group=visible.filter(r=>!!r.github===remote);
       if(!group.length)return null;
@@ -141,7 +153,7 @@ export function Portfolio({branch,onGithub,onLocal,onOpen, onProjects, kev, setK
           <span><strong>{r.name}</strong><small>{files.length} {files.length===1?"file":"files"} · {new Date(r.ended).toLocaleDateString()}</small></span>
         </button>
         <span>{pending.includes(r.key) ? "Queued" : failures[r.key] ? "Failed" : r.missing ? "Root missing" : r.partial ? "Partial" : r.status}{r.stale ? " · Stale" : ""}</span>
-        <span>{new Set(r.alerts.map(a=>a.id)).size} {new Set(r.alerts.map(a=>a.id)).size === 1 ? "alert" : "alerts"} · KEV {kev ? new Set(r.alerts.flatMap(a=>[a.id,...a.aliases]).filter(id=>kev.ids.includes(id))).size + (kev.stale ? " (stale)" : "") : "unknown"}<br/>{r.unchecked} unchecked</span>
+        <span>{alertLabel(r)}{r.alerts.length>0 && <> · KEV {kev ? new Set(r.alerts.flatMap(a=>[a.id,...a.aliases]).filter(id=>kev.ids.includes(id))).size + (kev.stale ? " (stale)" : "") : "unknown"}</>}<br/>{r.unchecked} unchecked</span>
         <Button disabled={!!pending.length} variant="secondary" aria-label={`Open ${r.name}`} onClick={()=>onOpen(r.key)}>Open</Button>
       </div>
       {failures[r.key] && <p role="alert">{failures[r.key]}</p>}

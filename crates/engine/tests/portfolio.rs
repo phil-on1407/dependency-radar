@@ -19,6 +19,7 @@ fn projects_retain_last_checked_evidence_and_consent_is_isolated() {
     }
     e.status = EnvelopeStatus::Incomplete;
     e.coverage.complete = false;
+    e.coverage.checked_count = 0;
     e.payload.findings.clear();
     e.scan_id = "partial".into();
     store.save_scan_snapshot(&e).unwrap();
@@ -26,6 +27,8 @@ fn projects_retain_last_checked_evidence_and_consent_is_isolated() {
     assert_eq!(rows.len(), 3);
     let third = rows.iter().find(|r| r.key == "three").unwrap();
     assert!(third.partial);
+    assert_eq!(third.checked,0);
+    assert!(rows.iter().find(|r|r.key=="one").unwrap().checked>0);
     assert!(third.stale);
     assert_eq!(third.alerts[0].id, "CVE-2025-0001");
     assert_eq!(third.alerts[0].paths.len(), 1);
