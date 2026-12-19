@@ -79,14 +79,18 @@ fn parse_semver_loose(raw: &str) -> Option<Version> {
     Version::parse(trimmed).ok()
 }
 
-fn range_allows_version(range: &str, version_str: &str) -> bool {
-    let Ok(req) = VersionReq::parse(range.trim()) else {
-        return false;
-    };
-    let Some(ver) = parse_semver_loose(version_str) else {
-        return false;
-    };
-    req.matches(&ver)
+fn range_allows_version(ecosystem: &str, range: &str, version_str: &str) -> Option<bool> {
+    let range = range.trim();
+    let ver = parse_semver_loose(version_str)?;
+    if ecosystem == "npm" {
+        if let Ok(pin) = Version::parse(range) {
+            return Some(pin.cmp_precedence(&ver).is_eq());
+        }
+        if !range.starts_with(['=', '^', '~', '<', '>', '*']) { return None; }
+    } else if ecosystem != "crates.io" {
+        return None;
+    }
+    Some(VersionReq::parse(range).ok()?.matches(&ver))
 }
 
 fn is_major_bump(current_versions: &[String], candidate: &str) -> bool {
@@ -299,6 +303,7 @@ pub fn build_upgrade_plan(
                     }
                     if let Some(inc) = incoming_by_target.get(leaf_id.as_str()) {
                         for e in inc {
+                            if p.occurrence_ids.iter().rev().nth(1) != Some(&e.parent_id) { continue; }
                             if e.kind == EdgeKind::Peer {
                                 peer_constraints.insert(format!(
                                     "Peer requirement {} {} from {}",
@@ -404,15 +409,18 @@ pub fn build_upgrade_plan(
                             .get(edge.parent_id.as_str())
                             .map(|o| o.canonical_name.as_str())
                             .unwrap_or(&direct_parent);
-                        if !range_allows_version(&edge.requested_range, cand) {
+                        let allowed = range_allows_version(&finding.ecosystem, &edge.requested_range, cand);
+                        if allowed != Some(true) {
                             all_allow = false;
                             blockers.push(BlockingConstraint {
                                 parent_package: parent_name.to_string(),
                                 requested_range: edge.requested_range.clone(),
-                                reason: format!(
+                                reason: if allowed.is_none() {
+                                    "Unsupported range syntax. Confirm compatibility with the package manager.".into()
+                                } else { format!(
                                     "Parent '{parent_name}' constrains {} to '{}', which excludes {cand}.",
                                     finding.canonical_package, edge.requested_range
-                                ),
+                                ) },
                             });
                         }
                     }
@@ -526,6 +534,14 @@ mod tests {
             is_dev: false,
             is_optional: false,
         }
+    }
+
+    #[test]
+    fn npm_pins_and_unverified_syntax_are_never_treated_as_caret_ranges() {
+        assert_eq!(range_allows_version("npm","1.2.3","1.2.4"),Some(false));
+        assert_eq!(range_allows_version("npm","^1.2.3","1.2.4"),Some(true));
+        assert_eq!(range_allows_version("npm","workspace:*","1.2.4"),None);
+        assert_eq!(range_allows_version("Maven","1.2.3","1.2.4"),None);
     }
 
     #[test]

@@ -101,3 +101,13 @@ describe("UpgradePlanView (Step 22)", () => {
     expect(screen.getByText(/no parent release version is invented/i)).toBeInTheDocument();
   });
 });
+
+it("shows only the immediate constraint on the chosen route and avoids guessing an unsupported range",()=>{
+  const scan=makeScanWithFinding();
+  const edge=scan.payload.edges[0];
+  if(!edge) throw new Error("Missing edge");
+  const envelope={...scan,payload:{...scan.payload,edges:[edge,{...edge,parentId:"r",requestedRange:"=4.0.0"}].map((e,i)=>i?e:{...e,requestedRange:"workspace:*"})}};
+  render(<UpgradePlanView envelope={envelope} onOpenCompare={vi.fn()}/>);
+  expect(screen.getByText(/report-builder requests lodash workspace:/)).toBeTruthy();
+  expect(screen.queryByText(/4\.0\.0|Lockfile-only estimate|Blocked by parent range/)).toBeNull();
+});

@@ -9,7 +9,8 @@ export interface UpgradePlanGroupItem {
   currentVersions: string[];
   advisoryIds: string[];
   fixedVersion: string | null;
-  changeKind: "lockfile_only" | "manifest_minor_or_patch" | "manifest_major" | "parent_blocked" | "upstream_no_fix";
+  changeKind: "review_range" | "manifest_minor_or_patch" | "manifest_major" | "parent_blocked" | "upstream_no_fix";
+  constraints: string[];
   blockers: string[];
   recheckNote: string;
   regressionAreas: string[];
@@ -42,9 +43,10 @@ export function buildPlanPreviewFromEnvelope(envelope: ProtocolEnvelope<ScanRepo
         currentVersions: [],
         advisoryIds: [],
         fixedVersion,
-        changeKind: fixedVersion ? "lockfile_only" : "upstream_no_fix",
+        changeKind: fixedVersion ? "review_range" : "upstream_no_fix",
+        constraints: [],
         blockers: [],
-        recheckNote: "Candidate advisory recheck unavailable in offline preview mode.",
+        recheckNote: "Estimate only. Check parent constraints and rescan after updating. The candidate has not been checked for other advisories.",
         regressionAreas: [],
         upstreamLinks: links,
         touchedWorkspaces: [],
@@ -64,15 +66,20 @@ export function buildPlanPreviewFromEnvelope(envelope: ProtocolEnvelope<ScanRepo
 
       for (const p of paths.filter((item) => item.directParent === parent)) {
         const leafId = p.occurrenceIds[p.occurrenceIds.length - 1];
-        const ws = (leafId ? occById.get(leafId)?.workspace : undefined) ?? ".";
+        const parentId = p.occurrenceIds.at(-2);
+        const ws = occById.get(p.occurrenceIds[0] ?? "")?.workspace ?? ".";
         if (!existing.touchedWorkspaces.includes(ws)) existing.touchedWorkspaces.push(ws);
         const area = p.effectiveScope === "dev" || p.effectiveScope === "build"
           ? `CI / build tooling via '${parent}'`
           : `Runtime behavior via '${parent}'`;
         if (!existing.regressionAreas.includes(area)) existing.regressionAreas.push(area);
         for (const edge of report.edges) {
-          if (edge.target.kind === "occurrence" && edge.target.id === leafId && fixedVersion) {
-            if (edge.requestedRange.startsWith("=")) {
+          if (edge.target.kind === "occurrence" && edge.target.id === leafId && edge.parentId === parentId) {
+            const issuer = occById.get(edge.parentId)?.canonicalName ?? parent;
+            const constraint = `${issuer} requests ${edge.requestedName} ${edge.requestedRange} (${edge.kind}, ${edge.sourceLocation.file})`;
+            if (!existing.constraints.includes(constraint)) existing.constraints.push(constraint);
+            const pin = f.ecosystem === "npm" && edge.requestedRange.match(/^=?(\d+\.\d+\.\d+)$/)?.[1];
+            if (fixedVersion && pin && pin !== fixedVersion) {
               existing.changeKind = "parent_blocked";
               const msg = `Pinned range '${edge.requestedRange}' excludes ${fixedVersion}.`;
               if (!existing.blockers.includes(msg)) existing.blockers.push(msg);
@@ -157,15 +164,15 @@ export function UpgradePlanView({ envelope, findingId, onOpenCompare }: UpgradeP
                 </div>
                 <StatusBadge
                   tone={
-                    g.changeKind === "lockfile_only"
-                      ? "success"
+                    g.changeKind === "review_range"
+                      ? "unknown"
                       : g.changeKind === "upstream_no_fix" || g.changeKind === "parent_blocked"
                         ? "warning"
                         : "sample"
                   }
                 >
-                  {g.changeKind === "lockfile_only"
-                    ? "Lockfile-only estimate"
+                  {g.changeKind === "review_range"
+                    ? "Review parent constraints"
                     : g.changeKind === "manifest_major"
                       ? "Major change required"
                       : g.changeKind === "parent_blocked"
@@ -181,6 +188,7 @@ export function UpgradePlanView({ envelope, findingId, onOpenCompare }: UpgradeP
                 <strong>Advisory:</strong>{" "}
                 <span className="radar-mono">{g.advisoryIds.join(", ")}</span>
               </div>
+              {g.constraints.map(c=><div key={c} style={{overflowWrap:"anywhere"}}>{c}</div>)}
               {g.blockers.length > 0 && (
                 <ul style={{ margin: "2px 0", paddingLeft: "18px", fontSize: "12px", color: "var(--radar-warning)" }}>
                   {g.blockers.map((b, i) => (
