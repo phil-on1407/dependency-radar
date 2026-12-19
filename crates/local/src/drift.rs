@@ -84,8 +84,8 @@ pub fn observe_installed_npm(
         let candidate = canonical_root.join(&rel_pkg_json);
 
         // Verify existence and symlink containment strictly BEFORE reading.
-        let meta = match fs::symlink_metadata(&candidate) {
-            Ok(m) => m,
+        match fs::symlink_metadata(&candidate) {
+            Ok(_) => {}
             Err(_) => {
                 // Also verify the package directory itself is not an escaping symlink.
                 let pkg_dir = canonical_root.join(&occ.relative_locator);
@@ -133,9 +133,8 @@ pub fn observe_installed_npm(
             }
         };
 
-        let _ = meta;
         let canonical_file = match fs::canonicalize(&candidate) {
-            Ok(c) if c.starts_with(&canonical_root) => c,
+            Ok(c) if c.starts_with(&canonical_root) && c.is_file() => c,
             _ => {
                 summary.checked += 1;
                 summary.unreadable += 1;
@@ -148,7 +147,7 @@ pub fn observe_installed_npm(
                     observed_at: observed_at.to_string(),
                     source_location,
                     note: Some(
-                        "symlink_escape: Installed package.json resolves outside the selected project root."
+                        "symlink_escape: Expected a regular package.json within the selected project root."
                             .to_string(),
                     ),
                 });
@@ -177,9 +176,10 @@ pub fn observe_installed_npm(
             continue;
         }
 
-        let manifest: InstalledManifest = match serde_json::from_str(&raw) {
-            Ok(m) => m,
-            Err(_) => {
+        let manifest = match serde_json::from_str::<InstalledManifest>(&raw) {
+            Ok(m) if m.name.as_deref().is_some_and(|name| !name.is_empty())
+                && m.version.as_deref().is_some_and(|v| !v.is_empty()) => m,
+            _ => {
                 summary.checked += 1;
                 summary.unreadable += 1;
                 occ.observation = Some(LocalObservation {
@@ -190,7 +190,7 @@ pub fn observe_installed_npm(
                     observed_lookup_key: None,
                     observed_at: observed_at.to_string(),
                     source_location,
-                    note: Some("Installed package.json contains invalid JSON.".to_string()),
+                    note: Some("Installed package.json needs a readable name and version.".to_string()),
                 });
                 continue;
             }
@@ -200,10 +200,7 @@ pub fn observe_installed_npm(
         let obs_ver = manifest.version;
         let locked_ver = occ.version.exact_value();
 
-        let name_matches = obs_name
-            .as_deref()
-            .map(|n| n == occ.canonical_name)
-            .unwrap_or(true);
+        let name_matches = obs_name.as_deref() == Some(occ.canonical_name.as_str());
         let version_matches = match (locked_ver, obs_ver.as_deref()) {
             (Some(l), Some(o)) => l == o,
             _ => false,
@@ -225,7 +222,7 @@ pub fn observe_installed_npm(
         } else {
             summary.different += 1;
             // Create a separate lookup key ONLY when the package is proven public.
-            let observed_lookup_key = if occ.source_classification == SourceClassification::PublicRegistry {
+            let observed_lookup_key = if name_matches && occ.source_classification == SourceClassification::PublicRegistry {
                 obs_ver.as_deref().map(|v| {
                     let pkg = obs_name.as_deref().unwrap_or(&occ.canonical_name);
                     let key = format!("{}/{}@{v}", occ.ecosystem, pkg);

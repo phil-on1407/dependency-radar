@@ -226,3 +226,15 @@ fn detects_missing_mismatch_unreadable_alias_and_symlink_escape() {
         .iter()
         .any(|n| n.contains("4.17.21") && n.contains("4.17.20")));
 }
+
+#[test]
+fn missing_or_changed_identity_cannot_confirm_a_public_package() {
+    let root = TempDir::new("identity");
+    let mut copies = vec![make_occ("node_modules/a","a","a","1.0.0",SourceClassification::PublicRegistry)];
+    root.write("node_modules/a/package.json", r#"{"version":"1.0.0"}"#);
+    assert_eq!(observe_installed_npm(&root.0,&mut copies,"now").unreadable, 1);
+    root.write("node_modules/a/package.json", r#"{"name":"other","version":"1.0.0"}"#);
+    let summary = observe_installed_npm(&root.0,&mut copies,"now");
+    assert_eq!(summary.different, 1);
+    assert!(summary.observed_lookup_keys.is_empty());
+}

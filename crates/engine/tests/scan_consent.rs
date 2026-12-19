@@ -329,7 +329,7 @@ fn unresolved_references_do_not_inflate_advisory_query_totals() {
     let repo = TempRepo::new("inventory-gap");
     repo.write("pnpm-lock.yaml", "lockfileVersion: '9.0'\nimporters:\n  .:\n    dependencies:\n      lib: {specifier: 'workspace:*', version: 'link:missing'}");
     let env = run_repository_scan(RepositoryScanOptions {
-        root: &repo.0, mode: ScanMode::AuthorizedOnline, check_installed: false,
+        root: &repo.0, mode: ScanMode::AuthorizedOnline, check_installed: true,
         destination: OSV_API_DESTINATION, consent_policy: None, lookup: None,
         storage: None, cancel: &CancellationFlag::new(),
     }).unwrap();
@@ -357,12 +357,16 @@ fn partial_pages_keep_known_hits_and_share_details_across_versions() {
         approved_keys: ["npm/a@1.0.0","npm/a@2.0.0","npm/b@2.0.0"].map(String::from).into(),
         revoked: false,
     };
+    repo.write("node_modules/a/package.json", r#"{"name":"a","version":"0.9.0"}"#);
     let lookup = CapturingLookup { with_hits:true, ..Default::default() };
     let env = run_repository_scan(RepositoryScanOptions {
-        root: &repo.0, mode: ScanMode::AuthorizedOnline, check_installed: false,
+        root: &repo.0, mode: ScanMode::AuthorizedOnline, check_installed: true,
         destination: OSV_API_DESTINATION, consent_policy: Some(&policy), lookup: Some(&lookup),
         storage: None, cancel: &CancellationFlag::new(),
     }).unwrap();
+    assert_eq!(env.payload.findings[0].local_installation_state,
+        philon_radar_core::LocalInstallationState::DriftDetected);
+    assert!(!lookup.captured.borrow().iter().any(|key| key.contains("0.9.0")));
     assert_eq!(*lookup.details.borrow(), ["ADV"]);
     assert_eq!(env.payload.findings[0].affected_versions, ["1.0.0", "2.0.0"]);
     assert_eq!(env.coverage.failed_count, 1);

@@ -4,6 +4,8 @@ import type { ProjectListItem, ScanModeKey } from "../bridge.js";
 
 export interface ProjectsHomeProps {
   recentProjects: readonly ProjectListItem[];
+  checkInstalled: boolean;
+  onCheckInstalledChange: (checked:boolean)=>void;
   scanMode: ScanModeKey;
   scanning: boolean;
   error: string | null;
@@ -16,6 +18,8 @@ export interface ProjectsHomeProps {
 }
 
 export function ProjectsHome({
+  checkInstalled,
+  onCheckInstalledChange,
   recentProjects,
   scanMode,
   scanning,
@@ -106,6 +110,11 @@ export function ProjectsHome({
           </Button>
         </div>
 
+        <label>
+          <input type="checkbox" checked={checkInstalled} disabled={scanning}
+            onChange={e=>onCheckInstalledChange(e.target.checked)}/>
+          {" "}Check installed npm versions locally (package.json metadata only)
+        </label>
         <small>{scanMode==="authorized_online"
           ? "The first scan reads local files. Review public package versions to enable OSV lookup. No AI key is needed."
           : scanMode==="offline_index" ? "Import an OSV index in Settings first." : "Local inventory only. No advisory requests or AI calls."}</small>

@@ -6,7 +6,7 @@ use chrono::Utc;
 use philon_radar_core::{
     authorize_outbound_keys, stable_id, Advisory, AdvisoryLookup, CoverageSummary,
     DiagnosticIssue, DiagnosticLevel, EnvelopeStatus, EvidenceState, Finding,
-    LocalInstallationState, LookupCoverageStatus, LookupResult, ProjectConsentPolicy,
+    LocalInstallationState, LocalObservationStatus, LookupCoverageStatus, LookupResult, ProjectConsentPolicy,
     ProgressEvent, ProgressStage, ProtocolEnvelope, QueryCoverageEntry, ReviewStatus, ScanCounts, ScanMetadata, ScanMode,
     ScanReport, SeverityValue, SourceClassification, SourceFreshness, SourceStatus,
     OSV_API_DESTINATION,
@@ -516,9 +516,11 @@ pub fn scan_with_progress(
                     occ_ids.dedup();
                     let mut paths = Vec::new();
                     let mut versions = BTreeSet::new();
+                    let mut observations = Vec::new();
                     for oid in &occ_ids {
                         affected_occ_ids.insert(oid.clone());
                         if let Some(occ) = inventory.occurrence_by_id(oid) {
+                            observations.push(occ.observation.as_ref().and_then(|o| o.status));
                             if let Some(v) = occ.version.exact_value() {
                                 versions.insert(v.to_string());
                                 affected_versions.insert(v.to_string());
@@ -534,6 +536,17 @@ pub fn scan_with_progress(
                         }
                         paths.append(&mut p);
                     }
+                    let local_installation_state = if observations.contains(&Some(LocalObservationStatus::Different)) {
+                        LocalInstallationState::DriftDetected
+                    } else if observations.iter().all(|s| *s == Some(LocalObservationStatus::Matched)) {
+                        LocalInstallationState::MatchesLockfile
+                    } else if observations.iter().all(|s| *s == Some(LocalObservationStatus::NotFoundInScope)) {
+                        LocalInstallationState::Missing
+                    } else if observations.iter().all(|s| s.is_none() || *s == Some(LocalObservationStatus::Unchecked)) {
+                        LocalInstallationState::NotChecked
+                    } else {
+                        LocalInstallationState::Unknown
+                    };
                     let adv = advisories_map.get(&adv_id);
                     findings.push(Finding {
                         id: stable_id("fnd", &[&project_key, &ecosystem, &pkg, &adv_id]),
@@ -556,7 +569,7 @@ pub fn scan_with_progress(
                         patch_candidates: vec![],
                         unknowns: vec![],
                         review_status: ReviewStatus::Open,
-                        local_installation_state: LocalInstallationState::NotChecked,
+                        local_installation_state,
                     });
                 }
             }

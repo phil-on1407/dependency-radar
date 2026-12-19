@@ -96,6 +96,7 @@ export function App({ bridge = tauriBridge }: AppProps) {
   const [activeRootExists, setActiveRootExists] = useState<boolean>(true);
   const [kev, setKev] = useState<KevCatalog>();
   const [scanMode, setScanMode] = useState<ScanModeKey>("local_only");
+  const [checkInstalled, setCheckInstalled] = useState(false);
   const [scanning, setScanning] = useState<boolean>(false);
   const [activeJobId, setActiveJobId] = useState<string | null>(null);
   const [projectError, setProjectError] = useState<string | null>(null);
@@ -286,7 +287,9 @@ export function App({ bridge = tauriBridge }: AppProps) {
           ? "Installed copy differs from lockfile"
           : f?.localInstallationState === "matches_lockfile"
             ? "Matches lockfile"
-            : "Not checked (lockfile-only evidence)",
+            : f?.localInstallationState === "missing"
+              ? "Not found in the checked locations"
+              : f?.localInstallationState === "unknown" ? "Incomplete installation evidence" : "Not checked (lockfile-only evidence)",
       affectedRange: row.fixedVersion ? `Fixed in ${row.fixedVersion}` : "Not specified by source",
       conditions: row.summary,
       affectedProcess: row.scope === "Unknown" ? "Dependency scope is unknown" : row.scope + " dependency path",
@@ -362,8 +365,8 @@ export function App({ bridge = tauriBridge }: AppProps) {
     try {
       const opening = "path" in target;
       const env = opening
-        ? await bridge.openProject?.(target.path, scanMode, false, jobId, onProgress)
-        : await bridge.refreshProject?.(target.key, jobId, onProgress);
+        ? await bridge.openProject?.(target.path, scanMode, checkInstalled, jobId, onProgress)
+        : await bridge.refreshProject?.(target.key, jobId, onProgress, checkInstalled);
       if (gen !== requestGenRef.current) return;
       if (!env) throw new Error("Open the native desktop app to scan a local folder.");
       if (env.status === "canceled") return;
@@ -412,6 +415,7 @@ export function App({ bridge = tauriBridge }: AppProps) {
       if (gen !== requestGenRef.current) return;
       if (loaded.projectKey !== projectKey) throw new Error("Saved project identity does not match.");
       if (loaded.snapshot) assertRealScan(loaded.snapshot, projectKey);
+      setCheckInstalled(false);
       setSavedView(true);
       setActiveProjectKey(loaded.projectKey);
       setWhyTargetOccId(null);
@@ -474,6 +478,7 @@ export function App({ bridge = tauriBridge }: AppProps) {
       await bridge.removeProject(projectKey);
       if (activeProjectKey === projectKey) {
         requestGenRef.current += 1;
+        setCheckInstalled(false);
         setActiveProjectKey(null);
         setActiveProjectName(null);
         setScanEnvelope(null);
@@ -592,6 +597,8 @@ export function App({ bridge = tauriBridge }: AppProps) {
     if (activeNav === "portfolio") {
       return <Portfolio kev={kev} setKev={setKev} onOpen={key => void handleSelectRealProject(key)} onProjects={()=>{
         ++requestGenRef.current;
+        setCheckInstalled(false);
+        setScanMode("local_only");
         setActiveProjectKey(null);
         setActiveProjectName(null);
         setScanEnvelope(null);
@@ -645,6 +652,8 @@ export function App({ bridge = tauriBridge }: AppProps) {
           scanMode={scanMode}
           scanning={scanning}
           error={projectError}
+          checkInstalled={checkInstalled}
+          onCheckInstalledChange={setCheckInstalled}
           onScanModeChange={setScanMode}
           onOpenProject={(path) => void runScan({path})}
           onRescan={project => void runScan({key:project.projectKey,name:project.displayName})}

@@ -405,7 +405,7 @@ mod commands {
     }
     #[tauri::command]
     pub async fn refresh_project(
-        state:tauri::State<'_,DesktopState>, key:String, job_id:String,
+        state:tauri::State<'_,DesktopState>, key:String, job_id:String, check_installed:bool,
         on_progress:tauri::ipc::Channel<ProgressEvent>,
     )->Result<ProtocolEnvelope<ScanReport>,String>{
         run_job(&state,job_id,move |state,cancel|{
@@ -413,7 +413,7 @@ mod commands {
             let root=store.get_local_root(&key).map_err(|_|"Missing project.")?.ok_or("Missing project.")?;
             if philon_radar_engine::project_key_for_root(Path::new(&root)).map_err(|_|"Root unavailable.")?!=key{return Err("Project root changed. Open the new location first.".into())}
             let mode=store.get_project_preferences(&key).map_err(|_|"Missing project settings.")?.map_or("local_only".into(),|p|p.scan_mode);
-            scan_folder(state,&root,&mode,false,cancel,Some(on_progress))
+            scan_folder(state,&root,&mode,check_installed,cancel,Some(on_progress))
         }).await
     }
     #[tauri::command]

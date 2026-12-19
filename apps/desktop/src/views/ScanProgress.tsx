@@ -19,6 +19,7 @@ export function ScanEvidence({envelope, saved, onRescan, disabled}:{
   envelope:ProtocolEnvelope<ScanReport>; saved:boolean; onRescan:()=>void; disabled:boolean;
 }) {
   const {payload,coverage}=envelope;
+  const observed=payload.occurrences.filter(o=>o.observation);
   const files=Object.entries(payload.scan.lockfileHashes);
   const pending=coverage.entries.filter(entry=>entry.status==="unresolved").length;
   const [keys,setKeys]=useState<string[]>();
@@ -54,6 +55,13 @@ export function ScanEvidence({envelope, saved, onRescan, disabled}:{
       <summary>{files.length ? `${files.length} dependency file${files.length===1?"":"s"} · View files and checksums` : "No dependency file checksums recorded"}</summary>
       <ul>{files.map(([path,digest])=><li key={path}><span>{path}</span><code>{digest}</code></li>)}</ul>
     </details>
+    {observed.length>0 && <details>
+      <summary>Installed npm metadata · {observed.filter(o=>o.observation?.status==="different").length} different · {observed.length} locations reviewed</summary>
+      <ul>{observed.map(o=><li key={o.id}>
+        <span>{o.relativeLocator} · locked {o.version.kind==="exact" ? o.version.value : "unknown"}</span>
+        <code>{o.observation?.status?.replaceAll("_"," ")} {o.observation?.observedName} {o.observation?.installedVersion}</code>
+      </li>)}</ul>
+    </details>}
     {needsConsent && <div className="scan-consent">
       <strong>OSV approval required</strong>
       <p>{pending} public package versions are awaiting review. {coverage.checkedCount} checked. Your AI key is separate from advisory lookup.</p>

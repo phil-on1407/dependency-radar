@@ -292,3 +292,19 @@ it("separates unmatched references from attempted keys and shows why a package w
   fireEvent.click(screen.getByRole("button",{name:"Excluded (1)"}));
   expect(screen.getByText(/Private registry excluded/)).toBeInTheDocument();
 });
+
+it("checks installed metadata only on explicit opt-in and keeps it for the same project rescan",async()=>{
+  const snapshot=makeLocalOnlyZeroCoverageScan("real","repo");
+  const openProject=vi.fn().mockResolvedValue(snapshot);
+  const refreshProject=vi.fn().mockResolvedValue(snapshot);
+  render(<App bridge={{getAppInfo:async()=>mockInfo,openProject,refreshProject}}/>);
+  const opt=screen.getByRole("checkbox",{name:/Check installed npm/});
+  expect(opt).not.toBeChecked();
+  fireEvent.click(opt);
+  fireEvent.click(screen.getByRole("button",{name:"Open project"}));
+  fireEvent.change(screen.getByLabelText("Local repository path"),{target:{value:"/tmp/repo"}});
+  fireEvent.click(screen.getByRole("button",{name:"Scan locally"}));
+  fireEvent.click(await screen.findByRole("button",{name:"Rescan"}));
+  expect(openProject.mock.calls[0]?.[2]).toBe(true);
+  expect(refreshProject.mock.calls[0]?.[3]).toBe(true);
+});

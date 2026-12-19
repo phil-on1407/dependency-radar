@@ -39,7 +39,7 @@ export interface LoadedProjectSnapshot {
 
 export interface DesktopBridge {
   getAppInfo(): Promise<AppInfo>;
-  refreshProject?(key: string, jobId: string, onProgress?: (event: ProgressEvent) => void): Promise<ProtocolEnvelope<ScanReport>>;
+  refreshProject?(key: string, jobId: string, onProgress?: (event: ProgressEvent) => void, checkInstalled?: boolean): Promise<ProtocolEnvelope<ScanReport>>;
   listProjects?(): Promise<ProjectListItem[]>;
   openProject?(
     rootPath: string,
@@ -91,9 +91,9 @@ export const tauriBridge: DesktopBridge = {
     );
   },
 
-  async refreshProject(key, jobId, onProgress) {
+  async refreshProject(key, jobId, onProgress, checkInstalled = false) {
     return invoke<ProtocolEnvelope<ScanReport>>("refresh_project", {
-      key, jobId, onProgress: isTauriRuntime() ? new Channel<ProgressEvent>(onProgress) : undefined,
+      key, jobId, checkInstalled, onProgress: isTauriRuntime() ? new Channel<ProgressEvent>(onProgress) : undefined,
     });
   },
   async listProjects(): Promise<ProjectListItem[]> {
