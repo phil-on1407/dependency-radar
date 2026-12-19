@@ -4,10 +4,10 @@
 
 | Surface | Verified on macOS 15.7.7 arm64 | Open gate |
 |---|---|---|
-| Desktop | Embedded production web assets, local .app ZIP allowlist, extraction, strict ad hoc signature check, native SQLite and parity tests | Developer ID, notarization, DMG, full accessibility and clean OS install |
+| Desktop | Embedded production web assets, verified read-only DMG, local .app ZIP allowlist, extraction, strict ad hoc signature check, native SQLite and parity tests | Developer ID, notarization, full accessibility and clean OS install |
 | CLI | Release tarball, isolated binary, A/B/C/D, 13 local fixture inventories, offline OSV, SARIF, SBOM | Intel, Windows, Linux and real hosted provider verification |
 | Editor | CLI bytes identical, VSIX inventory and version, VS Code 1.151.1 isolated install/list/uninstall, macOS development host scan | Cursor and other target architectures |
-| Shared | 115 Rust and 54 JS/TS tests, strict Clippy, typecheck, ESLint, schema checks and workflow recovery | Independent privacy review, real pilot and measured line coverage |
+| Shared | 118 offline Rust tests, one separate GitHub network smoke and 56 JS/TS tests, strict Clippy, typecheck, ESLint, schema checks and workflow recovery | Independent privacy review, real pilot and measured line coverage |
 
 Candidate artifacts and SHA-256 values are recorded in the adjacent local checksum files and the [step 56 receipt](../context/progress/56.json). Each rebuild replaces local checksums. The scanner has no automatic updater. Rollback requires a verified previous binary and compatible database backup.
 
@@ -17,11 +17,16 @@ Same local version, new desktop and extension bytes. Dark default with light/sys
 
 | Project-only candidate | SHA-256 |
 |---|---|
-| `philon-radar-0.1.0-darwin-arm64.vsix` | `3d3b6fb89be0eebffaff85d777b0f77f39336c1d045d1fcad4a68e88bab5e794` |
-| `philon-radar-0.1.0-macos-arm64.tar.gz` | `393dca71f34f4e7521695622fb5f38c29837793aff2c019ef66a515533e9ea63` |
-| `philon-radar-desktop-0.1.0-macos-arm64.zip` | `8173c80a4e7b3863b832bdc922347558fb8bf67a653803b5a98427fc66ce21fb` |
+| `philon-radar-0.1.0-darwin-arm64.vsix` | `fe85ce5e45cd3e60688a20b41a7896ea7e10b16c3a2a5f15f521f64fd7f0ee74` |
+| `philon-radar-0.1.0-macos-arm64.tar.gz` | `06502a67bee0722831ce418d03e983cb1efaff0fc8577f10e23e7bedf664b4d7` |
+| `philon-radar-desktop-0.1.0-macos-arm64.dmg` | `910e5d045181b86cf4e1a675510cf15a94007f7d138a198f10febe4bf568ceb4` |
+| `philon-radar-desktop-0.1.0-macos-arm64.zip` | `24561c1046c3ff4ea4cc1789dd753fa4c3708a285414035cef779727bed16948` |
 
 The [post-plan audit](../PROJECT_AUDIT.md) covers the corrections in this build and the native saved-snapshot verification. These hashes supersede the earlier candidates. Developer ID and public distribution gates remain open.
+
+### Project tree and macOS refresh
+
+The local bundle build number is 2. AppKit loads the embedded three-ring ICNS when the application starts. The native app exposed Project, Local folder, Browse and GitHub URL. The Dock itself did not respond to accessibility inspection. Visual confirmation of the live Dock tile remains open. The default-branch reader passed a network smoke test on a public npm repository using temporary in-memory storage with no advisory or AI requests. See [GitHub tree API](https://docs.github.com/en/rest/git/trees) and [GitHub blob API](https://docs.github.com/en/rest/git/blobs).
 
 ### Owner actions before distribution
 

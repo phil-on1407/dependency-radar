@@ -1,7 +1,7 @@
 {
   "id": "56",
   "status": "done",
-  "summary": "Prepared matching 0.1.0 local macOS arm64 desktop ZIP, CLI archive and VSIX. Generated notices, reviewed bundle contents, verified checksums, isolated demo startup, editor installation and rollback guidance. Public distribution remains NO-GO. Applied the subsequent owner UI v2 request, removed Upgrade plan navigation, updated icons and rebuilt the local candidates. Follow-up real-scan update added live progress, visible OSV consent, saved-versus-fresh state, real-only desktop navigation, English installation and usage documentation, and a local cover image. Post-plan review corrected 12 confirmed defects and rebuilt the three local artifacts. See PROJECT_AUDIT.md.",
+  "summary": "Prepared matching 0.1.0 local macOS arm64 desktop ZIP, CLI archive and VSIX. Generated notices, reviewed bundle contents, verified checksums, isolated demo startup, editor installation and rollback guidance. Public distribution remains NO-GO. Applied the subsequent owner UI v2 request, removed Upgrade plan navigation, updated icons and rebuilt the local candidates. Follow-up real-scan update added live progress, visible OSV consent, saved-versus-fresh state, real-only desktop navigation, English installation and usage documentation, and a local cover image. Post-plan review corrected 12 confirmed defects and rebuilt the three local artifacts. See PROJECT_AUDIT.md. Added the Project tree, direct public GitHub dependency reads, runtime Dock icon and a local read-only DMG.",
   "changed": [
     "CHANGELOG.md",
     "README.md",
@@ -63,7 +63,15 @@
     "crates/core/src/planner.rs",
     "crates/engine/src/live.rs",
     "crates/local/src/drift.rs",
-    "packages/ui/src/findings/FindingsTable.tsx"
+    "packages/ui/src/findings/FindingsTable.tsx",
+    "apps/desktop/src-tauri/src/assistant.rs",
+    "apps/desktop/src/views/ProjectMonitor.tsx",
+    "crates/ai/src/vault.rs",
+    "crates/engine/src/github.rs",
+    "crates/engine/tests/github.rs",
+    "tools/notices/index.json",
+    "tools/package-dmg.mjs",
+    "docs/AI.md"
   ],
   "checks": [
     "pnpm build:web and cargo build --locked --offline --release for desktop with tauri/custom-protocol and CLI passed. Native strip and ad hoc signing removed debug paths. Strict codesign validation passed after extraction.",
@@ -74,11 +82,12 @@
     "Validated README internal links, command syntax, CLI scan, explain, persisted history, unverified comparison, Markdown/JSON export, SBOM and SARIF. Confirmed original cover byte equality and packaged copy. Rebuilt desktop, CLI and VSIX. See docs/RELEASE-MATRIX.md for current checksums.",
     "Post-plan audit through 00d02fb. 106 Rust and 47 JS/TS tests passed, along with strict Clippy, ESLint, typecheck, contracts, production build and recovery checks. The native app and release CLI classified all 88 recorded primary vectors without a new lookup. Extracted packages passed strict signature, checksums, byte parity, isolated A–D and 13 adapter checks. See PROJECT_AUDIT.md for methods and docs/RELEASE-MATRIX.md for updated hashes.",
     "Post-audit release-mode perf_hardening passed on macOS arm64. Ten trials per topology. Worst combined p95 511.20 ms. Results in docs/RELEASE-MATRIX.md.",
-    "Follow-up through eb1aa3a. Passed 115 Rust tests and 54 JS/TS tests, strict Clippy, lint, types, contracts, production builds, archive checks, isolated VS Code install and rollback, native AX checks and three release performance cases. See PROJECT_AUDIT.md for each remaining gate."
+    "Follow-up through eb1aa3a. Passed 115 Rust tests and 54 JS/TS tests, strict Clippy, lint, types, contracts, production builds, archive checks, isolated VS Code install and rollback, native AX checks and three release performance cases. See PROJECT_AUDIT.md for each remaining gate.",
+    "Project follow-up. cargo test --locked --offline --workspace passed 118 tests. Ran the ignored GitHub smoke separately with --test github -- --include-ignored. Verified one real default-branch package manifest and a saved snapshot. 56 JS/TS tests, strict Clippy, ESLint, type checking, contracts, web and native builds, test-flow and checksum checks passed. Desktop UI exposed the new entry points and a scan completed. Verified the ad hoc signature, ZIP allowlist, DMG checksum, CLI and editor byte parity with 13 adapters."
   ],
   "gaps": [
-    "No Developer ID, notarization, DMG or other OS verification. Cursor, hosted compatibility, licensing, accessibility and release name clearance pending. No publication."
+    "No Developer ID, notarization or other OS verification. Live Dock inspection timed out. Cursor, screen-reader, real vault, hosted AI generation, independent privacy, naming and license review remain open. No publication."
   ],
-  "next": "Finish the owner-requested Dock update and Project tree with public GitHub imports. Verify new local artifacts without publishing.",
+  "next": "Use docs/RELEASE-MATRIX.md to track remaining host and owner gates. Never publish without owner authorization.",
   "blocker": ""
 }

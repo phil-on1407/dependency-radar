@@ -116,7 +116,15 @@ Install the resulting file from `dist-local/` using the [VSIX instructions](#vs-
 4. Select **Dependencies → Graph**, search for a package your project uses and select a version. The inspector shows the parent, scope and source file. The cover illustrates two possible paths to Lodash. Your graph comes from your own files.
 5. After changing a dependency, click **Rescan** to read the files again. Choose **Compare** and select a saved baseline.
 
-**View saved** opens the previous snapshot without reading the repository. **Rescan** starts a new scan. Use **Portfolio → Manage projects** to choose another folder. The desktop app never falls back to sample data. The separate CLI `demo` command is an explicit offline diagnostic for contributors.
+**View saved** opens the previous snapshot without reading the repository. **Rescan** starts a new scan. Use **Project → Manage projects** to choose another folder. The desktop app never falls back to sample data. The separate CLI `demo` command is an explicit offline diagnostic for contributors.
+
+### Add multiple projects
+
+1. Open **Project → + Add project**. Choose **Local folder** to paste a path or use **Browse…** on macOS. Select the scan mode and start the scan.
+2. For a public repository, select **GitHub URL**, paste a repository URL such as `https://github.com/owner/repo` and select **Import from GitHub**. Use the repository root without credentials, branch or query parameters.
+3. Return to **Project** to add more. Expand **Local folders** or **GitHub repositories**, then expand a project to see its files, parent chains and lookup controls. **Open** reads the saved snapshot. **Refresh GitHub** fetches the latest default branch when requested.
+
+GitHub import is a separate network operation. It requests the public tree and only supported dependency files from `api.github.com`, using blob IDs from the same tree. No account, clone, local checkout or code execution is involved. The importer reads up to 50 files, 16 MiB each and 64 MiB total. A truncated tree, linked dependency file, rate limit or failed download stops import. Retry later or scan a local checkout. Project-specific OSV approval remains separate. GitHub projects skip automatic monitoring, installed metadata and local source review.
 
 ## Scan a project
 
@@ -133,23 +141,23 @@ Choose the mode that matches what you want to verify.
 - **Overview** shows open findings, unchecked dependencies and recent history. Select a severity or workspace cell to filter **Fix first**.
 - **Dependencies** offers a searchable tree and graph. Use **⌘ K** or **Ctrl K** to search from the toolbar. Select a node to see its version and parent paths in **Risk inspector**.
 - **Findings** groups advisory evidence. Use **Review fixes** to examine candidate versions and constraints. Make changes with your own package manager, then select **Rescan** and **Compare**.
-- **Portfolio** searches saved projects by package or advisory. **Copy totals** excludes project names and paths.
+- **Project** groups saved folders and GitHub repositories. Expand a project to see its dependency files by directory. Search by name, filename, package or advisory. **Copy totals** excludes project names and paths.
 - **Reports** previews redacted Markdown and JSON. You can also generate a CycloneDX 1.6 inventory or compare a build SBOM with the same artifact name.
 
 ### Read the results
 
 - **Unknown** means the scanner lacks a supported severity score or label. A CVE identifies an advisory. Its identifier alone supplies no score. For OSV, the scanner reads the first recorded severity and calculates the base score from CVSS 3.0, 3.1 or 4.0 vectors locally. A score of zero is **None**. Open a saved snapshot to recover scores from retained vectors without another request.
 - **+** marks a lower bound. Select **Unchecked** and expand **Unresolved** or **Excluded**. A missing lockfile reference affects inventory coverage even when all approved queries succeeded. Review the corresponding manifest and lockfile together. An excluded origin needs provenance before it is eligible for public lookup.
-- **KEV only** requires a local Known Exploited Vulnerabilities catalog. Load one in **Portfolio → Local KEV catalog**. It stays in memory for the session. The filter checks the advisory ID and its aliases. A stale catalog is labeled.
+- **KEV only** requires a local Known Exploited Vulnerabilities catalog. Load one in **Project → Local KEV catalog**. It stays in memory for the session. The filter checks the advisory ID and its aliases. A stale catalog is labeled.
 - **Review fixes** shows a candidate only when the affected package, ecosystem and version interval support it. Check the parent constraints and rescan after updating. If a version remains locked or a check is incomplete, a missing match alone cannot verify remediation.
 
-To compare installed npm packages with the lockfile, enable **Check installed npm versions locally** on the project screen before scanning. Expand **Installed npm metadata** in Overview. It checks expected package manifests under `node_modules`. A missing file applies only to the inspected location. The toggle stays active for rescans of the open project and resets when switching projects. Portfolio refreshes skip installed metadata.
+To compare installed npm packages with the lockfile, enable **Check installed npm versions locally** on the project screen before scanning. Expand **Installed npm metadata** in Overview. It checks expected package manifests under `node_modules`. A missing file applies only to the inspected location. The toggle stays active for rescans of the open project and resets when switching projects. Bulk refreshes skip installed metadata.
 
 ### Enable advisory checks
 
 **Offline** — in **Settings → Offline advisory index**, enter the path to a trusted JSON or gzip feed. Select **Review file**, check its source, date, license, size and SHA-256 digest, then select **Import reviewed file**. Open the project in **Offline OSV index** mode. Only the latest imported ecosystem is active. Feeds older than seven days are stale. The [feed format and limits](docs/SUPPORT.md#optional-local-evidence) describe the required envelope.
 
-**Online** — open the project in **Authorized online** mode. If **OSV approval required** appears, the local scan has finished but public queries are waiting for permission. Select **Review public lookups** in Overview. Check the exact ecosystem, name and version combinations for `https://api.osv.dev`. Choose **Approve and rescan** only if you agree to send those keys. Approval lasts 30 days and new keys need review. Revoke access in Settings or under **Portfolio → Manage OSV approval**.
+**Online** — open the project in **Authorized online** mode. If **OSV approval required** appears, the local scan has finished but public queries are waiting for permission. Select **Review public lookups** in Overview. Check the exact ecosystem, name and version combinations for `https://api.osv.dev`. Choose **Approve and rescan** only if you agree to send those keys. Approval lasts 30 days and new keys need review. Revoke access in Settings or under **Project → Manage OSV approval**.
 
 **AI settings** are independent of scans. Saving a DeepSeek or other provider key does not start a scan or approve an OSV lookup. Keys stay in memory by default. Set the provider, endpoint, model and key in Settings, then use **Save AI profile**. To persist a key explicitly, expand **Optional OS credential vault** and choose **Save session key to vault**. On restart, save the same provider, endpoint and model with an empty key, then choose **Load from vault**. Changing origin requires a new key. The session delete button and vault delete button have different scopes.
 
@@ -159,7 +167,7 @@ For optional assistance, select a confirmed public finding, open **Optional AI a
 
 - In **Findings**, select a specific workspace and locked version where available. Enter the decision owner, reason and expiry date. **Save local decision** writes to local SQLite. Review history, renew with the selected date, or revoke. A decision leaves technical evidence unchanged.
 - In **Settings**, enable monitoring for the open project. Two consecutive changed checks can refresh local inventory. Online projects require manual review when inputs change. Daily OSV refresh requires separate opt-in, connectivity and valid approval. Switching projects stops the previous monitor. File checks cover known inputs only. Use **Rescan** after adding new lockfiles.
-- Import a local FIRST EPSS JSON response under **Portfolio → Local EPSS forecast**. Findings displays the highest reported probability across CVE aliases separately from severity. An unavailable prediction is distinct from zero. Catalogs older than seven days are marked stale. Future dates are rejected.
+- Import a local FIRST EPSS JSON response under **Project → Local EPSS forecast**. Findings displays the highest reported probability across CVE aliases separately from severity. An unavailable prediction is distinct from zero. Catalogs older than seven days are marked stale. Future dates are rejected.
 
 The scanner reads dependency files as data. It does not install packages, run project scripts or edit the target. Private registries, local paths, Git sources and unverified origins are excluded from public lookups. Optional **Review local usage** reads JS/TS files only when requested. A static reference does not prove execution, exposure or compromise.
 

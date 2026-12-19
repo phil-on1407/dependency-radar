@@ -87,3 +87,7 @@ node tools/package-vsix.mjs
 ```
 
 Open the app bundle in dist-local. The ZIP contains the same application. The ad hoc signature only provides local integrity. Developer ID and notarization remain pending. No updater or marketplace publication runs. If macOS blocks a downloaded bundle, build locally or request a signed release. Do not disable OS protections. If an offline index is stale or missing, review a matching feed in Settings. A missing workspace or partial lock should be fixed in the source project by its owner. Restore the previous verified archive and a compatible database backup to roll back. Keep archive checksums separately. Automatic downgrade of a database schema is unsupported.
+
+### Local arm64 disk image
+
+After verifying the app produced by `node tools/package-macos.mjs`, run `node tools/package-dmg.mjs` on macOS. It stages the app and an Applications shortcut in a temporary folder, checks the app signature, creates a read-only disk image and verifies the image before writing its SHA-256 file. Run `(cd dist-local && shasum -a 256 -c *.sha256)`. The local ad hoc signature is for self-build testing. Public distribution remains disabled.

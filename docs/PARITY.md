@@ -57,7 +57,7 @@ Each row links the assignment and its evidence record including implementation f
 | [51](../prompts/51-sbom.md) | Add SBOM import and export | W | W | – | U | CycloneDX JSON 1.6 restricted profile · [evidence](../context/progress/51.json) |
 | [52](../prompts/52-usage-evidence.md) | Add optional local usage evidence | W | W | – | U | Explicit syntactic JS/TS review. No reachability claim · [evidence](../context/progress/52.json) |
 | [53](../prompts/53-ci.md) | Export SARIF and enforce a CI policy | – | W | – | U | Local SARIF and owner policy · [evidence](../context/progress/53.json) |
-| [54](../prompts/54-portfolio.md) | Build the multi-project dashboard | W | – | – | U | Portfolio, local KEV and bounded refresh · [evidence](../context/progress/54.json) |
+| [54](../prompts/54-portfolio.md) | Build the multi-project dashboard | W | – | – | U | Project tree, GitHub URL import, local KEV and EPSS, bounded refresh · [evidence](../context/progress/54.json) |
 | [55](../prompts/55-parity.md) | Check feature parity and handoff recovery | W | W | P | U | Isolated source transfer and interruption rehearsal · [evidence](../context/progress/55.json) |
 | [56](../prompts/56-release-candidate.md) | Prepare the release candidate | P | P | P | U | See release matrix for actual host and blockers · [evidence](../context/progress/56.json) |
 

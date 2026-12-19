@@ -45,3 +45,9 @@ Desktop open and refresh use a dedicated IPC channel for each scan. Events carry
 Review decisions persist in local SQLite and use project, workspace, ecosystem, package, exact version and advisory scope. They are excluded from AI requests. The open-project monitor reads bounded, previously observed input files only. New permissions cannot be granted by a timer. Changed inputs pause scheduled online refresh. Project switches stop the previous checks. Local EPSS and KEV imports stay in the current session.
 
 OS credential vault access is user initiated. Session-only storage is the default. Optional AI actions rebuild a minimal evidence request from a saved public occurrence, compare the reviewed preview to the current request, and discard canceled results. The request omits project names, parent names, paths, code, review notes and raw advisories. Once a request leaves the app, cancel cannot recall it.
+
+## Explicit public GitHub imports
+
+The GitHub tab is separate from the local folder workflow. Only a user-initiated import or manual refresh of a GitHub project can request its default-branch tree from api.github.com. The transport is anonymous, blocks redirects and builds blob requests from validated object IDs. It ignores repository-provided URLs. The same dependency filename allowlist and ignored directories apply. No checkout or target execution occurs. Tree responses are capped at 16 MiB and selected inputs at 50 files and 64 MiB total. Incomplete downloads fail before snapshot promotion.
+
+The stored mapping for a GitHub project holds its canonical public URL and uses a separate identity from local folders. Saved views remain offline. Refreshing an approved online scan can additionally send only previously approved keys to OSV. Automatic scheduled refresh, folder relocation and usage review are unavailable on this source.
