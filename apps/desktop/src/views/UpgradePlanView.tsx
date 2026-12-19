@@ -42,7 +42,7 @@ function ReleasePlan({release,review}:{release:Release;review:Review}){
     {parents.length>0 && <div className="v2-table-wrap">
       <table className="v2-table"><thead><tr><th>Immediate parent</th><th>Requires</th><th>Constraint</th><th>Source</th></tr></thead>
         <tbody>{parents.map((p,i)=><tr key={i}>
-          <td>{p.parent}</td><td className="radar-mono">{p.range}</td>
+          <td>{p.parent}{p.workspace!=="." && <small> · {p.workspace}</small>}</td><td className="radar-mono">{p.range}</td>
           <td style={{color:p.status==="blocked"?"var(--radar-critical)":undefined}}>{p.status}</td>
           <td>{p.kind} · {p.file}</td>
         </tr>)}</tbody>
@@ -100,6 +100,7 @@ export function UpgradePlanView({envelope,findingId,onOpenCompare}:UpgradePlanVi
     finally{if(job.current===jobId){job.current="";setBusy(false);}}
   }
 
+  const occurrences=new Map(payload.occurrences.map(o=>[o.id,o]));
   const findings=payload.findings.filter(f=>f.ecosystem===selected?.ecosystem && f.canonicalPackage===selected.canonicalPackage);
   const links=new Set(payload.advisories.filter(a=>findings.some(f=>f.advisoryId===a.id))
     .flatMap(a=>a.references.map(r=>filterSafeHttpsUrl(r.url))).filter((s):s is string=>!!s));
@@ -111,8 +112,9 @@ export function UpgradePlanView({envelope,findingId,onOpenCompare}:UpgradePlanVi
     {!review && !error && <p role="status">Checking saved ranges and parent constraints…</p>}
     {review && <>
       <section className="v2-panel">
-        <h2>{review.plan.cves.length} CVEs · {review.plan.advisoryIds.length} advisories</h2>
+        <h2>{review.plan.cves.length} {review.plan.cves.length===1?"CVE":"CVEs"} · {review.plan.advisoryIds.length} {review.plan.advisoryIds.length===1?"advisory":"advisories"}</h2>
         <p>{review.plan.cves.join(", ") || "No CVE aliases supplied."}</p>
+        {!envelope.coverage.complete && <small>Partial coverage · This plan covers the recorded evidence only.</small>}
         <details><summary>Advisories and severity</summary>
           {findings.map(f=><p key={f.id}>{f.advisoryId} · {f.affectedVersions.join(", ")} · {severityDetail(f)}</p>)}
           {[...links].map(link=><div key={link}><a href={link} target="_blank" rel="noreferrer">{link}</a></div>)}
@@ -131,8 +133,16 @@ export function UpgradePlanView({envelope,findingId,onOpenCompare}:UpgradePlanVi
       {review.plan.releases.map(r=>{
         const match=findings.find(f=>r.advisoryIds.includes(f.advisoryId) && f.affectedVersions.includes(r.current) && f.evidenceState==="affected");
         const checked=r.target && review.checks[r.target];
+        const paths=new Set(findings.flatMap(f=>f.affectedPaths.filter(path=>{
+          const leaf=occurrences.get(path.occurrenceIds.at(-1)??"");
+          return leaf?.version.kind==="exact" && leaf.version.value===r.current;
+        }).map(path=>path.steps.join(" → "))));
         return <div key={r.current}>
           <ReleasePlan release={r} review={review}/>
+          {paths.size>0 && <details className="v2-panel">
+            <summary>Dependency paths for {r.current} ({paths.size})</summary>
+            <ul>{[...paths].map(path=><li key={path}>{path}</li>)}</ul>
+          </details>}
           {match && r.public && checked && checked.state!=="unavailable" &&
             <FindingAssistant key={review.checkedAt} initialAction="suggest_upgrade"
               scanId={scanId} findingId={match.id} versions={[r.current]}/>}

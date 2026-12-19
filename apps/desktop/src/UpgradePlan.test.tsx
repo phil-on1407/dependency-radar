@@ -123,6 +123,7 @@ it.each(["blocked","unknown"])("does not recommend a target with %s constraints 
   vi.mocked(invoke).mockReset().mockResolvedValue(response(status,true));
   render(<UpgradePlanView envelope={makeScanWithFinding()} onOpenCompare={vi.fn()}/>);
   expect(await screen.findByText("report-builder")).toBeTruthy();
+  expect(screen.getByText("shop → report-builder → lodash")).toBeTruthy();
   expect(screen.getByText(status==="blocked"?"=4.17.20":"workspace:*")).toBeTruthy();
   expect(screen.queryByText("Recommended target")).toBeNull();
   expect(screen.getByText(status==="blocked"?"Blocked by parent range":"Constraint review required")).toBeTruthy();
