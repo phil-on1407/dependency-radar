@@ -279,7 +279,14 @@ pub fn preview_action(
 ) -> AiRequestPreview {
     let mut scoped = input.clone();
     scoped.action = action.slug().to_string();
-    build_redacted_preview(profile.kind, &profile.base_url, &profile.model_id, &scoped)
+    let base = &profile.base_url;
+    let url = match profile.kind {
+        ProviderKind::OpenAi => crate::providers::openai::resolve_responses_url(base),
+        ProviderKind::Anthropic => crate::providers::anthropic::resolve_messages_url(base),
+        ProviderKind::Gemini => crate::providers::gemini::resolve_gemini_url(base, &profile.model_id),
+        _ => crate::providers::compatible::normalize_chat_completions_url(base, profile.kind.is_local_loopback()),
+    };
+    build_redacted_preview(profile.kind, url.as_deref().unwrap_or("Invalid destination"), &profile.model_id, &scoped)
 }
 
 pub fn dispatch_completion(
@@ -331,5 +338,7 @@ pub fn execute_grounded_action(
     let completion = dispatch_completion(profile, &req, secrets, transport, cancel)?;
     let _parsed_check: Value = serde_json::from_str(extract_json_object(&completion.text))
         .map_err(|_| AiError::MalformedResponse("AI response is not valid JSON".to_string()))?;
-    validate_grounded_response(action, input, &completion.text)
+    let mut scoped = input.clone();
+    scoped.action = action.slug().into();
+    validate_grounded_response(action, &scoped, &completion.text)
 }

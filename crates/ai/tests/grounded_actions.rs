@@ -70,6 +70,8 @@ fn validates_all_seven_actions_and_blocks_hallucinations_and_injection() {
         assert!(preview.redacted_payload_json.contains("lodash"));
         let res = execute_grounded_action(&profile, action, &ev, &secrets, &ok_t, &CancellationHandle::new()).unwrap();
         assert_eq!(res.action, action);
+        assert_eq!(preview.evidence_fingerprint, res.evidence_fingerprint);
+        assert_eq!(preview.destination_url, "https://api.openai.com/v1/responses");
         assert!(res.is_local_draft_only);
         assert_eq!(res.missing_evidence_notes.len(), 2);
     }

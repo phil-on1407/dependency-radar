@@ -54,3 +54,21 @@ describe("AiAssistantPanel grounded actions (Step 36)", () => {
     expect(screen.queryByText(/Grounded result for draft_issue/)).toBeNull();
   });
 });
+
+it("requires a new preview for the selected action and drops canceled output",async()=>{
+  let finish!:(value:GroundedAiDraft)=>void;
+  const run=vi.fn(()=>new Promise<GroundedAiDraft>(resolve=>{finish=resolve;}));
+  const cancel=vi.fn();
+  render(<AiAssistantPanel currentFingerprint="fp" previewDestination="local" previewPayloadJson="{}"
+    onRunAction={run} onCancel={cancel} onSelectAction={vi.fn()}/>);
+  const send=screen.getByRole("button",{name:"Send request"});
+  expect(send).toBeDisabled();
+  fireEvent.click(screen.getByText("Preview payload"));
+  fireEvent.change(screen.getByLabelText("AI action"),{target:{value:"draft_issue"}});
+  expect(send).toBeDisabled();
+  fireEvent.click(screen.getByText("Preview payload"));
+  fireEvent.click(send);fireEvent.click(screen.getByText("Cancel"));
+  finish({summary:"stale output"} as GroundedAiDraft);
+  await waitFor(()=>expect(cancel).toHaveBeenCalledOnce());
+  expect(screen.queryByText(/stale output/)).toBeNull();
+});

@@ -1,3 +1,4 @@
+mod assistant;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::str::FromStr;
@@ -70,6 +71,7 @@ fn default_db_path() -> PathBuf {
 pub struct DesktopState {
     pub db_path: PathBuf,
     pub active_jobs: Arc<Mutex<HashMap<String, CancellationFlag>>>,
+    ai_jobs: Arc<Mutex<HashMap<String,CancellationHandle>>>,
     pub ai_registry: Arc<Mutex<ProviderRegistry>>,
     pub ai_secrets: Arc<SessionSecretStore>,
 }
@@ -79,6 +81,7 @@ impl Default for DesktopState {
         Self {
             db_path: default_db_path(),
             active_jobs: Arc::new(Mutex::new(HashMap::new())),
+            ai_jobs: Default::default(),
             ai_registry: Arc::new(Mutex::new(ProviderRegistry::new())),
             ai_secrets: Arc::new(SessionSecretStore::new()),
         }
@@ -90,6 +93,7 @@ impl DesktopState {
         Self {
             db_path,
             active_jobs: Arc::new(Mutex::new(HashMap::new())),
+            ai_jobs: Default::default(),
             ai_registry: Arc::new(Mutex::new(ProviderRegistry::new())),
             ai_secrets: Arc::new(SessionSecretStore::new()),
         }
@@ -893,47 +897,7 @@ mod commands {
             .map_err(|e| e.to_string())
     }
 
-    #[tauri::command]
-    pub fn preview_ai_action(
-        state: tauri::State<'_, DesktopState>,
-        profile_id: String,
-        action: AiActionKind,
-        evidence: AiEvidenceInput,
-    ) -> Result<AiRequestPreview, String> {
-        let reg = state
-            .ai_registry
-            .lock()
-            .map_err(|_| "AI registry unavailable".to_string())?;
-        let profile = reg.get_profile(&profile_id).map_err(|e| e.to_string())?;
-        Ok(preview_action(&profile, action, &evidence))
-    }
 
-    #[tauri::command]
-    pub fn run_ai_action(
-        state: tauri::State<'_, DesktopState>,
-        profile_id: String,
-        action: AiActionKind,
-        evidence: AiEvidenceInput,
-    ) -> Result<GroundedAiResponse, String> {
-        let profile = {
-            let reg = state
-                .ai_registry
-                .lock()
-                .map_err(|_| "AI registry unavailable".to_string())?;
-            reg.get_profile(&profile_id).map_err(|e| e.to_string())?
-        };
-        let transport = UreqAiTransport;
-        let cancel = CancellationHandle::new();
-        execute_grounded_action(
-            &profile,
-            action,
-            &evidence,
-            state.ai_secrets.as_ref(),
-            &transport,
-            &cancel,
-        )
-        .map_err(|e| e.to_string())
-    }
 }
 
 pub use commands::{
@@ -941,9 +905,9 @@ pub use commands::{
     compare_snapshots, delete_ai_secret, demo_compare, demo_scan, discover_project, get_app_info,
     get_monitor_settings, get_project_filters, list_ai_profiles, list_decision_audit,
     list_projects, list_review_decisions, load_project_snapshot, open_external_url, open_project,
-    preview_ai_action, preview_outbound_consent, preview_report_export, relocate_project,
+    preview_outbound_consent, preview_report_export, relocate_project,
     remove_project, renew_review_decision, reset_app_settings, revoke_review_decision,
-    run_ai_action, save_ai_profile, save_project_filters, save_review_decision, scan_project,
+    save_ai_profile, save_project_filters, save_review_decision, scan_project,
     set_ai_secret, test_ai_connection, update_monitor_settings, write_report_export,
 };
 
@@ -993,8 +957,8 @@ pub fn run() {
             commands::set_ai_secret,
             commands::delete_ai_secret,
             commands::test_ai_connection,
-            commands::preview_ai_action,
-            commands::run_ai_action
+            assistant::preview_ai_action,assistant::cancel_ai_action,
+            assistant::run_ai_action
         ])
         .run(tauri::generate_context!())
         .expect("error while running Dependency Radar desktop application");

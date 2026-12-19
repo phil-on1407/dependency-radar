@@ -39,6 +39,7 @@ import { ProjectsHome } from "./views/ProjectsHome.js";
 import { findingWorkspaces, fixFor, lookupCounts, severity, severityDetail } from "./views/evidence.js";
 import { OverviewView } from "./views/OverviewView.js";
 import { UpgradePlanView } from "./views/UpgradePlanView.js";
+import { FindingAssistant } from "./views/AiAssistantPanel.js";
 import { SavedReview } from "./views/ReviewDecisionPanel.js";
 import { HistoryCompare } from "./views/HistoryCompare.js";
 import { Portfolio, type KevCatalog } from "./views/Portfolio.js";
@@ -748,6 +749,9 @@ export function App({ bridge = tauriBridge }: AppProps) {
                 setInspectorOpen(true);
               }}
             />
+            {activeRow?.impact==="affected" && <FindingAssistant key={"ai:"+scanEnvelope.scanId+activeRow.id}
+              scanId={scanEnvelope.scanId} findingId={activeRow.id}
+              versions={scanEnvelope.payload.findings.find(f=>f.id===activeRow.id)?.affectedVersions??[]}/>}
             {activeRow && <SavedReview key={scanEnvelope.scanId + activeRow.id}
               report={scanEnvelope.payload} findingId={activeRow.id}/>}
           </div>
