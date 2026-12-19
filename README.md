@@ -151,7 +151,15 @@ To compare installed npm packages with the lockfile, enable **Check installed np
 
 **Online** — open the project in **Authorized online** mode. If **OSV approval required** appears, the local scan has finished but public queries are waiting for permission. Select **Review public lookups** in Overview. Check the exact ecosystem, name and version combinations for `https://api.osv.dev`. Choose **Approve and rescan** only if you agree to send those keys. Approval lasts 30 days and new keys need review. Revoke access in Settings or under **Portfolio → Manage OSV approval**.
 
-**AI settings** are independent of scans. Saving a DeepSeek or other provider key does not start a scan or approve an OSV lookup. Provider credentials are held in memory for the current session. Closing the app clears them.
+**AI settings** are independent of scans. Saving a DeepSeek or other provider key does not start a scan or approve an OSV lookup. Keys stay in memory by default. Set the provider, endpoint, model and key in Settings, then use **Save AI profile**. To persist a key explicitly, expand **Optional OS credential vault** and choose **Save session key to vault**. On restart, save the same provider, endpoint and model with an empty key, then choose **Load from vault**. Changing origin requires a new key. The session delete button and vault delete button have different scopes.
+
+For optional assistance, select a confirmed public finding, open **Optional AI actions**, choose a configured provider and review the version, action and payload. **Send request** may incur provider charges. Cancel discards a late response. Scanner results stay independent of drafts.
+
+### Review decisions, monitoring and dated evidence
+
+- In **Findings**, select a specific workspace and locked version where available. Enter the decision owner, reason and expiry date. **Save local decision** writes to local SQLite. Review history, renew with the selected date, or revoke. A decision leaves technical evidence unchanged.
+- In **Settings**, enable monitoring for the open project. Two consecutive changed checks can refresh local inventory. Online projects require manual review when inputs change. Daily OSV refresh requires separate opt-in, connectivity and valid approval. Switching projects stops the previous monitor. File checks cover known inputs only. Use **Rescan** after adding new lockfiles.
+- Import a local FIRST EPSS JSON response under **Portfolio → Local EPSS forecast**. Findings displays the highest reported probability across CVE aliases separately from severity. An unavailable prediction is distinct from zero. Catalogs older than seven days are marked stale. Future dates are rejected.
 
 The scanner reads dependency files as data. It does not install packages, run project scripts or edit the target. Private registries, local paths, Git sources and unverified origins are excluded from public lookups. Optional **Review local usage** reads JS/TS files only when requested. A static reference does not prove execution, exposure or compromise.
 

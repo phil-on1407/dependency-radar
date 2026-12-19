@@ -19,27 +19,27 @@ Each row links the assignment and its evidence record including implementation f
 | [13](../prompts/13-osv-batch.md) | Implement OSV batch lookups | P | P | – | U | OSV batch and partial-hit replay. Live refresh only after desktop project approval · [evidence](../context/progress/13.json) |
 | [14](../prompts/14-advisory-details.md) | Resolve records and normalize advisory identity | P | P | – | U | CVSS 3.0/3.1/4.0 bases, alias and branch tests. No universal advisory merge across feeds · [evidence](../context/progress/14.json) |
 | [15](../prompts/15-cache.md) | Add freshness, cache and manual refresh | P | P | – | U | Cache unit tests. Manual refresh and index age · [evidence](../context/progress/15.json) |
-| [16](../prompts/16-prioritization.md) | Enrich with CISA KEV and FIRST EPSS | P | P | – | U | Local KEV and EPSS parsers. Session KEV in Portfolio and Findings. No live EPSS · [evidence](../context/progress/16.json) |
+| [16](../prompts/16-prioritization.md) | Enrich with CISA KEV and FIRST EPSS | P | P | – | U | Local KEV and EPSS parsers. Session KEV and dated local EPSS JSON. No hosted downloads · [evidence](../context/progress/16.json) |
 | [17](../prompts/17-production-cli.md) | Complete the real CLI and source status | P | W | P | U | Production CLI integration and editor handshake · [evidence](../context/progress/17.json) |
 | [18](../prompts/18-projects.md) | Create Projects and Overview | W | W | – | U | Project lifecycle, saved history and filters · [evidence](../context/progress/18.json) |
 | [19](../prompts/19-dependency-tree.md) | Build the dependency explorer | W | W | P | U | Tree adapter and explain. Editor locks grouped where locators carry file IDs · [evidence](../context/progress/19.json) |
 | [20](../prompts/20-why-installed.md) | Add a focused dependency graph | W | W | P | U | Why installed graph and CLI paths. Editor shows selected locator · [evidence](../context/progress/20.json) |
 | [21](../prompts/21-risk-inspector.md) | Build Findings and Risk Inspector | W | W | P | U | Findings inspector and typed scan fields · [evidence](../context/progress/21.json) |
 | [22](../prompts/22-upgrade-planner.md) | Implement the upgrade planner | P | W | – | U | Read-only preview. No automated upgrade or upstream verification · [evidence](../context/progress/22.json) |
-| [23](../prompts/23-compare.md) | Compare real scans and verify fixes | W | W | P | U | Saved baselines with route and coverage checks. Editor directs users to desktop history · [evidence](../context/progress/23.json) |
-| [24](../prompts/24-review-decisions.md) | Add local risk review decisions | P | P | – | U | SQLite decisions and policy exceptions. React panel decisions remain session-local · [evidence](../context/progress/24.json) |
+| [23](../prompts/23-compare.md) | Compare real scans and verify fixes | W | W | P | U | Saved baselines with route and coverage checks. Editor compares its two latest local inventories · [evidence](../context/progress/23.json) |
+| [24](../prompts/24-review-decisions.md) | Add local risk review decisions | P | P | – | U | SQLite-backed scoped decisions, expiry, renewal, revocation and history · [evidence](../context/progress/24.json) |
 | [25](../prompts/25-report-export.md) | Export portable JSON and Markdown | P | W | – | U | Portable preview and CLI exports · [evidence](../context/progress/25.json) |
-| [26](../prompts/26-monitor.md) | Watch open projects and new advisories | P | – | – | U | Watcher and scheduler tests only. Background monitoring disabled · [evidence](../context/progress/26.json) |
+| [26](../prompts/26-monitor.md) | Watch open projects and new advisories | P | – | – | U | Opt-in polling and approved daily OSV refresh for the open project. In-app notices · [evidence](../context/progress/26.json) |
 | [27](../prompts/27-credits.md) | Finish settings, privacy and Credits | P | W | P | U | Project controls, session profile storage and credit links · [evidence](../context/progress/27.json) |
 | [28](../prompts/28-usability.md) | Run usability and accessibility review | P | – | P | U | Keyboard and viewport tests. Assistive technology pending · [evidence](../context/progress/28.json) |
 | [29](../prompts/29-hardening.md) | Harden the scanner and measure performance | P | P | – | U | Bounded reader and 5,000-node performance tests · [evidence](../context/progress/29.json) |
 | [30](../prompts/30-desktop-packages.md) | Package desktop and CLI beta builds | P | W | – | U | Native arm64 packaging only · [evidence](../context/progress/30.json) |
 | [31](../prompts/31-beta-gate.md) | Evaluate the no-account beta | P | P | P | U | Private candidate. No external beta or public release approval · [evidence](../context/progress/31.json) |
-| [32](../prompts/32-ai-credentials.md) | Create the AI boundary and secret storage | P | – | P | U | Session store and editor secret storage unit tests. No OS vault · [evidence](../context/progress/32.json) |
+| [32](../prompts/32-ai-credentials.md) | Create the AI boundary and secret storage | P | – | P | U | Session store, explicit OS vault transfers and mock tests. Native vault tests pending · [evidence](../context/progress/32.json) |
 | [33](../prompts/33-ai-native.md) | Add OpenAI and Anthropic adapters | P | – | – | U | OpenAI and Anthropic fake transport only · [evidence](../context/progress/33.json) |
 | [34](../prompts/34-ai-compatible.md) | Support DeepSeek, OpenRouter and compatible endpoints | P | – | – | U | DeepSeek, OpenRouter and compatible profile tests · [evidence](../context/progress/34.json) |
 | [35](../prompts/35-ai-more.md) | Add Gemini and local inference profiles | P | – | – | U | Gemini and loopback adapter tests · [evidence](../context/progress/35.json) |
-| [36](../prompts/36-ai-actions.md) | Deliver grounded AI actions | P | – | – | U | Grounded action component and core tests. No end-to-end live generation · [evidence](../context/progress/36.json) |
+| [36](../prompts/36-ai-actions.md) | Deliver grounded AI actions | P | – | – | U | Seven actions linked to public snapshot evidence. Hosted generation unverified · [evidence](../context/progress/36.json) |
 | [37](../prompts/37-editor-bridge.md) | Build the editor transport | – | W | W | U | CLI bridge cancellation and trust · [evidence](../context/progress/37.json) |
 | [38](../prompts/38-editor-views.md) | Create editor views and commands | – | – | P | U | Tree, diagnostics, isolated inspector and commands · [evidence](../context/progress/38.json) |
 | [39](../prompts/39-vsix.md) | Package and check VSIX distributions | – | – | P | U | VSIX extraction and activation on macOS. Manual installation pending · [evidence](../context/progress/39.json) |
@@ -49,7 +49,7 @@ Each row links the assignment and its evidence record including implementation f
 | [43](../prompts/43-composer.md) | Support Composer | W | W | P | U | Composer profile. Ambiguous providers remain unknown · [evidence](../context/progress/43.json) |
 | [44](../prompts/44-python.md) | Support Python with uv and Poetry | W | W | P | U | uv and Poetry. No environment evaluation · [evidence](../context/progress/44.json) |
 | [45](../prompts/45-cargo.md) | Support Cargo | W | W | P | U | Cargo. Feature activation unknown · [evidence](../context/progress/45.json) |
-| [46](../prompts/46-go.md) | Support Go modules | P | P | P | U | Go. Per-module build list, no full workspace solver · [evidence](../context/progress/46.json) |
+| [46](../prompts/46-go.md) | Support Go modules | P | P | P | U | Nested workspace members and replacements. Per-module lists without a full solver · [evidence](../context/progress/46.json) |
 | [47](../prompts/47-jvm.md) | Support JVM Maven and Gradle | P | P | P | U | Maven declarations and Gradle inventory. Saved graph needed · [evidence](../context/progress/47.json) |
 | [48](../prompts/48-nuget.md) | Support .NET NuGet | W | W | P | U | NuGet locks. Explicit restore assets command only in CLI · [evidence](../context/progress/48.json) |
 | [49](../prompts/49-pub.md) | Support Flutter and Dart | W | W | P | U | Dart inventory. Optional saved graph · [evidence](../context/progress/49.json) |
@@ -63,7 +63,7 @@ Each row links the assignment and its evidence record including implementation f
 
 ## Project-only desktop update
 
-Desktop scans, trends and comparisons use the selected local project and its SQLite history. No demo command is registered in the desktop app. Historic A–D checks are isolated CLI or test evidence. The editor directs comparisons to desktop history. Real scans use ordered protocol v1 progress channels and retain the measured file checksums. Inventory results are available before advisory consent.
+Desktop scans, trends and comparisons use the selected local project and its SQLite history. No demo command is registered in the desktop app. Historic A–D checks are isolated CLI or test evidence. The editor compares two in-memory inventories. Desktop history supports advisory comparison. Real scans use ordered protocol v1 progress channels and retain the measured file checksums. Inventory results are available before advisory consent.
 
 See the [post-plan audit](../PROJECT_AUDIT.md) for regression cases and outstanding verification. The ledger records work performed on each prompt. Completion of a receipt does not imply full feature parity or release approval.
 

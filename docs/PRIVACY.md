@@ -39,3 +39,9 @@ Local JS/TS review runs only through the Usage command or explicit inspector act
 ## Project scan progress
 
 Desktop open and refresh use a dedicated IPC channel for each scan. Events carry only stable request and scan IDs, sequence, stage, numeric counts and a fixed status message. UI selection, saved history and live results reject sample data or a mismatched project. A real project scan has no demo fallback. OSV permission is scoped to a reviewed list for the selected project. Saving a provider key cannot authorize public advisory lookup or trigger a scan.
+
+## Post-audit integrations
+
+Review decisions persist in local SQLite and use project, workspace, ecosystem, package, exact version and advisory scope. They are excluded from AI requests. The open-project monitor reads bounded, previously observed input files only. New permissions cannot be granted by a timer. Changed inputs pause scheduled online refresh. Project switches stop the previous checks. Local EPSS and KEV imports stay in the current session.
+
+OS credential vault access is user initiated. Session-only storage is the default. Optional AI actions rebuild a minimal evidence request from a saved public occurrence, compare the reviewed preview to the current request, and discard canceled results. The request omits project names, parent names, paths, code, review notes and raw advisories. Once a request leaves the app, cancel cannot recall it.

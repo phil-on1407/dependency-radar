@@ -20,7 +20,7 @@ Use platform secret storage or an explicit in-memory session. Never log credenti
 
 - `ProviderRegistry` initializes all 8 provider presets **disabled** by default with zero network calls on startup.
 - `SecretStore` trait enforces origin-bound credential lookup (`normalize_origin`): changing a profile's endpoint origin immediately blocks reuse of the old key (`AiError::OriginMismatch`).
-- `SessionSecretStore` stores keys in process memory wrapped in `zeroize::Zeroizing`, wiped on delete/replace/drop. External OS `keyring` integration is deferred until online Cargo fetch is authorized (recorded in `context/DECISIONS.md` Decision 10). `SimulatedVaultStore` covers locked and unavailable vault states in CI.
+- `SessionSecretStore` stores keys in process memory wrapped in `zeroize::Zeroizing`, wiped on delete/replace/drop. The desktop exposes explicit save, load and delete operations through `keyring`. No vault access occurs on startup. One entry per provider includes the normalized origin. A mismatched origin cannot load a credential. Session settings and model IDs are not automatically persisted. Only the in-memory mock was exercised for OS storage. `SimulatedVaultStore` covers locked and unavailable vault states in CI.
 - `build_redacted_preview` strips secrets (`sk-*`, `AIza*`, `ghp_*`, `Bearer *`), absolute host paths, private package names, and non-HTTPS sources prior to user review.
 - `UreqAiTransport` sets `redirects(0)` and explicit timeouts so credential-bearing redirects are blocked.
 - Tauri commands (`list_ai_profiles`, `save_ai_profile`, `set_ai_secret`, `delete_ai_secret`, `test_ai_connection`) expose `AiProfileSummary` only — never raw API keys.

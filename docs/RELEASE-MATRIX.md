@@ -7,7 +7,7 @@
 | Desktop | Embedded production web assets, local .app ZIP allowlist, extraction, strict ad hoc signature check, native SQLite and parity tests | Developer ID, notarization, DMG, full accessibility and clean OS install |
 | CLI | Release tarball, isolated binary, A/B/C/D, 13 local fixture inventories, offline OSV, SARIF, SBOM | Intel, Windows, Linux and real hosted provider verification |
 | Editor | CLI bytes identical, VSIX inventory and version, VS Code 1.151.1 isolated install/list/uninstall, macOS development host scan | Cursor and other target architectures |
-| Shared | 106 Rust and 47 JS/TS tests, strict Clippy, typecheck, ESLint, schema checks and workflow recovery | Independent privacy review, real pilot and measured line coverage |
+| Shared | 115 Rust and 54 JS/TS tests, strict Clippy, typecheck, ESLint, schema checks and workflow recovery | Independent privacy review, real pilot and measured line coverage |
 
 Candidate artifacts and SHA-256 values are recorded in the adjacent local checksum files and the [step 56 receipt](../context/progress/56.json). Each rebuild replaces local checksums. The scanner has no automatic updater. Rollback requires a verified previous binary and compatible database backup.
 
@@ -17,18 +17,18 @@ Same local version, new desktop and extension bytes. Dark default with light/sys
 
 | Project-only candidate | SHA-256 |
 |---|---|
-| `philon-radar-0.1.0-darwin-arm64.vsix` | `4f8446ce0ac518c7507a71a29a9565946d3d16e29b0b291c3eacdbe142e8c66c` |
-| `philon-radar-0.1.0-macos-arm64.tar.gz` | `78aa8280918337a21cf0a3b51efaa6c99089bda7eb0ca6b4203e0a19dc9b64ba` |
-| `philon-radar-desktop-0.1.0-macos-arm64.zip` | `480e47e29b331e6d8b0c13b4d5f86c7da11a43a8cb485ec736073ddfeb0c9ab8` |
+| `philon-radar-0.1.0-darwin-arm64.vsix` | `3d3b6fb89be0eebffaff85d777b0f77f39336c1d045d1fcad4a68e88bab5e794` |
+| `philon-radar-0.1.0-macos-arm64.tar.gz` | `393dca71f34f4e7521695622fb5f38c29837793aff2c019ef66a515533e9ea63` |
+| `philon-radar-desktop-0.1.0-macos-arm64.zip` | `8173c80a4e7b3863b832bdc922347558fb8bf67a653803b5a98427fc66ce21fb` |
 
 The [post-plan audit](../PROJECT_AUDIT.md) covers the corrections in this build and the native saved-snapshot verification. These hashes supersede the earlier candidates. Developer ID and public distribution gates remain open.
 
 ### Owner actions before distribution
 
-- [ ] Confirm unique public branding, ownership, full license text and third-party redistribution rights. Generated notices inventory 289 resolved dependencies including build tools. Seventeen entries need manual notice collection.
+- [ ] Confirm unique public branding, ownership, full license text and third-party redistribution rights. Generated notices inventory 293 resolved dependencies including build tools. All 17 earlier gaps have texts. Verify rights for SDK-derived bindings before distribution.
 - [ ] Verify Intel macOS, Windows, Linux and Cursor in isolated environments. Confirm install, rollback and upgrade paths and screen-reader operation.
-- [ ] Review consent, authenticated data sources, session-only AI and supported comparator limits. No paid provider calls or external submissions were tested.
-- [ ] Pin hosted workflow dependencies and review hosted signing procedures. Obtain signing credentials outside repository and pull-request contexts. No releases, tags, uploads or submissions were made.
+- [ ] Review consent, authenticated data sources, opt-in AI and vault behavior and supported comparator limits. No paid provider calls or external submissions were tested.
+- [ ] Review pinned workflow revisions and hosted signing procedures. Obtain signing credentials outside repository and pull-request contexts. No releases, tags, uploads or submissions were made.
 
 ## Historical beta record
 
