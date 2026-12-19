@@ -1,7 +1,10 @@
+pub mod cache;
 pub mod normalize;
 pub mod osv;
 pub mod ranges;
 pub mod transport;
+
+pub use cache::{resolve_with_cache, CachePolicy, CachedKeyOutcome, RefreshMode, DEFAULT_CACHE_TTL_SECS};
 
 pub use normalize::{normalize_advisories_for_package, NormalizedAdvisoryGroup};
 pub use osv::{

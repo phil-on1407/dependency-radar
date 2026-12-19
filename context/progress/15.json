@@ -1,0 +1,20 @@
+{
+  "id": "15",
+  "status": "done",
+  "summary": "Added injected Clock/FixedClock/SystemClock abstractions in crates/core and freshness-aware SQLite advisory caching in crates/advisory/src/cache.rs with configurable 24h TTL, positive and empty response caching, parser-version/source-revision invalidation, OfflineOnly zero-egress reads returning Stale or ColdUnavailable, ForceRefresh discovering new advisories on unchanged lockfiles, and strict refusal to cache timeouts as misses.",
+  "changed": [
+    "crates/core/src/clock.rs",
+    "crates/core/src/lib.rs",
+    "crates/advisory/src/cache.rs",
+    "crates/advisory/src/lib.rs",
+    "crates/advisory/tests/cache_freshness.rs"
+  ],
+  "checks": [
+    "macOS 15.7.7 arm64: cargo test --offline -p philon-radar-advisory — PASS with zero crate warnings (6/6 tests including cache_freshness.rs: offline cold start zero calls, positive + empty caching, 24h FixedClock expiry, stale offline fallback, newly disclosed advisory on refresh, timeout retaining last_known_hits and never cached as miss)."
+  ],
+  "gaps": [
+    "Desktop UI Refresh now button wiring onto real non-demo repositories is completed in step 18+."
+  ],
+  "next": "Begin step 16 (prompts/16-prioritization.md) to add consented CISA KEV and FIRST EPSS enrichment parsers and explainable deterministic finding ranking.",
+  "blocker": ""
+}
