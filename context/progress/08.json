@@ -1,0 +1,26 @@
+{
+  "id": "08",
+  "status": "done",
+  "summary": "Implemented bounded read-only repository discovery in crates/local with canonical root containment, symlink escape rejection, default ignores for VCS/build/vendor/secret files, depth/file/size limits, duplicate canonical-file deduplication, cancellation flag, portable relative display paths, recognized supported/future lockfile formats, and bounded containment-revalidated file reads. Exposed via `philon-radar discover` CLI subcommand and restricted `discover_project` Tauri command.",
+  "changed": [
+    "Cargo.toml",
+    "Cargo.lock",
+    "crates/local/Cargo.toml",
+    "crates/local/src/lib.rs",
+    "crates/local/src/discovery.rs",
+    "crates/local/tests/discovery.rs",
+    "crates/cli/Cargo.toml",
+    "crates/cli/src/main.rs",
+    "apps/desktop/src-tauri/Cargo.toml",
+    "apps/desktop/src-tauri/src/lib.rs"
+  ],
+  "checks": [
+    "macOS 15.7.7 arm64: cargo test --workspace --offline — PASS with zero warnings (23/23 tests including 3 new discovery tests: nested project discovery + secret exclusion + zero mutation before/after snapshot + zero canary/path leaks, symlink escape + chmod 000 permission denied gap, file-size limit + cancellation)."
+  ],
+  "gaps": [
+    "Windows NTFS junction escape and UNC path cases are deferred to Windows CI runs.",
+    "Native OS folder-picker dialog UI wiring into the desktop Project Setup screen is completed alongside step 12."
+  ],
+  "next": "Begin step 09 (prompts/09-npm-resolution.md) to complete npm v2/v3 resolution including aliases, workspaces, overlapping peers, mixed scopes, public/private collisions, manifest-only warnings, and source line spans.",
+  "blocker": ""
+}

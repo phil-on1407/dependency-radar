@@ -6,10 +6,12 @@ use std::str::FromStr;
 use clap::{Parser, Subcommand, ValueEnum};
 use philon_radar_core::{app_info, ComparisonOutcome, DemoCaseId, EnvelopeStatus, EvidenceState};
 use philon_radar_engine::{reject_normal_scan_fixture_fallback, run_demo_compare, run_demo_scan};
+use philon_radar_local::{discover_repository, CancellationFlag, DiscoveryLimits};
 
 const EXIT_OK: u8 = 0;
 const EXIT_ERROR: u8 = 1;
 const EXIT_INCOMPLETE: u8 = 3;
+const EXIT_CANCELED: u8 = 130;
 
 #[derive(Debug, Clone, Copy, ValueEnum)]
 enum OutputFormat {
@@ -35,6 +37,15 @@ enum Commands {
         /// Emit version metadata as JSON on stdout.
         #[arg(long)]
         json: bool,
+    },
+    /// Discover approved dependency files inside a local repository (read-only).
+    Discover {
+        /// Path to a repository root.
+        #[arg(long)]
+        path: PathBuf,
+        /// Output format (json or human).
+        #[arg(long, value_enum, default_value_t = OutputFormat::Json)]
+        format: OutputFormat,
     },
     /// Run deterministic offline fixture scenarios (A, B, C, D).
     Demo {
@@ -147,6 +158,58 @@ fn run(cli: Cli) -> Result<u8, String> {
                 .map_err(|err| format!("Failed to write stdout: {err}"))?;
             }
             Ok(EXIT_OK)
+        }
+        Commands::Discover { path, format } => {
+            let preview = discover_repository(
+                &path,
+                DiscoveryLimits::default(),
+                &CancellationFlag::new(),
+            )
+            .map_err(|e| e.to_string())?;
+            match format {
+                OutputFormat::Json => write_json(&preview)?,
+                OutputFormat::Human => {
+                    let mut out = io::stdout().lock();
+                    writeln!(
+                        out,
+                        "Discovery preview for '{}' (local-only, read-only)",
+                        preview.root_display_name
+                    )
+                    .map_err(|e| e.to_string())?;
+                    writeln!(
+                        out,
+                        "Supported: {} | Unsupported: {} | Excluded: {} | Unavailable: {} | Canceled: {}",
+                        preview.supported_files.len(),
+                        preview.unsupported_files.len(),
+                        preview.excluded_entries.len(),
+                        preview.unavailable_entries.len(),
+                        preview.canceled
+                    )
+                    .map_err(|e| e.to_string())?;
+                    for f in &preview.supported_files {
+                        writeln!(out, "  [supported]   {}", f.relative_path)
+                            .map_err(|e| e.to_string())?;
+                    }
+                    for f in &preview.unsupported_files {
+                        writeln!(out, "  [unsupported] {}", f.relative_path)
+                            .map_err(|e| e.to_string())?;
+                    }
+                    for f in &preview.unavailable_entries {
+                        writeln!(
+                            out,
+                            "  [unavailable] {} ({})",
+                            f.relative_path,
+                            f.reason.as_deref().unwrap_or("unavailable")
+                        )
+                        .map_err(|e| e.to_string())?;
+                    }
+                }
+            }
+            if preview.canceled {
+                Ok(EXIT_CANCELED)
+            } else {
+                Ok(EXIT_OK)
+            }
         }
         Commands::Scan { path: _, fixture } => {
             reject_normal_scan_fixture_fallback(fixture).map_err(|e| e.to_string())?;

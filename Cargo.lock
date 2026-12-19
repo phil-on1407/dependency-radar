@@ -2216,6 +2216,7 @@ dependencies = [
  "clap",
  "philon-radar-core",
  "philon-radar-engine",
+ "philon-radar-local",
  "serde",
  "serde_json",
 ]
@@ -2239,6 +2240,7 @@ version = "0.1.0"
 dependencies = [
  "philon-radar-core",
  "philon-radar-engine",
+ "philon-radar-local",
  "serde",
  "serde_json",
  "tauri",
@@ -2253,6 +2255,16 @@ dependencies = [
  "philon-radar-core",
  "philon-radar-parsers",
  "sha2 0.10.9",
+ "thiserror 2.0.21",
+]
+
+[[package]]
+name = "philon-radar-local"
+version = "0.1.0"
+dependencies = [
+ "philon-radar-core",
+ "serde",
+ "serde_json",
  "thiserror 2.0.21",
 ]
 

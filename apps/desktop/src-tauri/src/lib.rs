@@ -5,6 +5,7 @@ use philon_radar_core::{
     app_info, AppInfo, ComparisonReport, DemoCaseId, ProtocolEnvelope, ScanReport,
 };
 use philon_radar_engine::{run_demo_compare, run_demo_scan};
+use philon_radar_local::{discover_repository, CancellationFlag, DiscoveryLimits, DiscoveryPreview};
 
 fn resolve_fixtures_dir() -> Result<PathBuf, String> {
     // Development workspace location (relative to apps/desktop/src-tauri).
@@ -51,9 +52,19 @@ mod commands {
         let dir = resolve_fixtures_dir()?;
         run_demo_compare(&dir, from_id, to_id).map_err(|e| e.to_string())
     }
+    /// Runs bounded read-only repository discovery on an explicitly selected folder handle.
+    #[tauri::command]
+    pub fn discover_project(root_path: String) -> Result<DiscoveryPreview, String> {
+        discover_repository(
+            std::path::Path::new(&root_path),
+            DiscoveryLimits::default(),
+            &CancellationFlag::new(),
+        )
+        .map_err(|e| e.to_string())
+    }
 }
 
-pub use commands::{demo_compare, demo_scan, get_app_info};
+pub use commands::{demo_compare, demo_scan, discover_project, get_app_info};
 
 /// Builds and runs the Tauri 2 desktop application.
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -62,7 +73,8 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             commands::get_app_info,
             commands::demo_scan,
-            commands::demo_compare
+            commands::demo_compare,
+            commands::discover_project
         ])
         .run(tauri::generate_context!())
         .expect("error while running Dependency Radar desktop application");

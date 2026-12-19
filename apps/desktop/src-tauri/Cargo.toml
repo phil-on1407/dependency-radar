@@ -16,6 +16,7 @@ tauri-build.workspace = true
 
 [dependencies]
 philon-radar-core.workspace = true
+philon-radar-local.workspace = true
 philon-radar-engine.workspace = true
 serde.workspace = true
 serde_json.workspace = true
