@@ -249,6 +249,8 @@ pub struct Advisory {
     pub withdrawn: Option<String>,
     pub summary: String,
     pub affected: Vec<AdvisoryAffected>,
+    #[serde(deserialize_with = "crate::severity::read_all")]
+    #[schemars(with = "Vec<SeverityValue>")]
     pub severities: Vec<SeverityValue>,
     pub references: Vec<AdvisoryReference>,
     pub provenance: AdvisoryProvenance,
@@ -371,6 +373,8 @@ pub struct Finding {
     pub unknown_paths: Vec<DependencyPath>,
     pub path_count_is_lower_bound: bool,
     pub evidence_state: EvidenceState,
+    #[serde(deserialize_with = "crate::severity::read")]
+    #[schemars(with = "SeverityValue")]
     pub severity: SeverityValue,
     pub patch_candidates: Vec<PatchCandidate>,
     pub unknowns: Vec<String>,

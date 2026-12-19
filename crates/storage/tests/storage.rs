@@ -267,3 +267,25 @@ fn corrupted_sqlite_file_returns_clean_error_without_panic() {
     let res = Storage::open(&corrupt_path);
     assert!(res.is_err(), "corrupted SQLite file must fail cleanly instead of panicking");
 }
+
+#[test]
+fn legacy_osv_vectors_are_scored_without_rewriting_history() {
+    use philon_radar_core::SeverityValue;
+    let mut db=Storage::open_in_memory().unwrap();
+    let mut scan:ProtocolEnvelope<ScanReport>=serde_json::from_str(include_str!("../../../examples/protocol/full-scan.v1.json")).unwrap();
+    scan.payload.scan.is_sample=false;
+    let legacy=SeverityValue::Known{scheme:"CVSS_V3".into(),score:None,label:Some("CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:H".into())};
+    scan.payload.advisories[0].severities=vec![legacy.clone()];
+    scan.payload.findings[0].severity=legacy;
+    let project=&scan.payload.scan.project_key;
+    db.upsert_project(project,"local",".").unwrap();
+    db.save_scan_snapshot(&scan).unwrap();
+    let stored=||db.raw_connection().query_row("SELECT envelope_json FROM scans",[],|r|r.get::<_,String>(0)).unwrap();
+    let original=stored();
+    for loaded in [db.latest_good_scan(project).unwrap().unwrap(),db.get_scan(&scan.scan_id).unwrap().unwrap()] {
+        let severity=&loaded.payload.findings[0].severity;
+        assert!(matches!(severity,SeverityValue::Known{score:Some(7.5),..}));
+        assert_eq!(severity,&loaded.payload.advisories[0].severities[0]);
+    }
+    assert_eq!(original,stored());
+}

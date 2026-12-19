@@ -173,3 +173,21 @@ fn evaluates_multiple_branches_no_invented_patch_and_detects_conflicts() {
     assert!(nofix_eval.affected);
     assert!(nofix_eval.fixed_versions.is_empty());
 }
+
+#[test]
+fn osv_vectors_yield_base_scores_without_losing_the_original_text() {
+    use philon_radar_core::SeverityValue;
+    for (scheme, raw, expected) in [
+        ("CVSS_V3","CVSS:3.0/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H", Some(9.8)),
+        ("CVSS_V3","CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:H", Some(7.5)),
+        ("CVSS_V4","CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N/VC:H/VI:H/VA:H/SC:H/SI:H/SA:H/E:P", Some(10.0)),
+        ("CVSS_V3","CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:N", Some(0.0)),
+        ("CVSS_V4","CVSS:4.0/AV:N", None),
+        ("CVSS_V3","8.3", Some(8.3)),
+        ("CVSS_V3","NaN", None),
+        ("CVSS_V3","11.0", None),
+    ] {
+        let record=parse_found(&serde_json::json!({"id":"TEST-1","severity":[{"type":scheme,"score":raw}]}).to_string());
+        assert_eq!(record.advisory.severities[0],SeverityValue::Known{scheme:scheme.into(),score:expected,label:Some(raw.into())});
+    }
+}

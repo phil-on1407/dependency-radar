@@ -2456,6 +2456,7 @@ dependencies = [
  "chrono",
  "hex",
  "packageurl",
+ "polycvss",
  "schemars",
  "semver",
  "serde",
@@ -2579,6 +2580,12 @@ dependencies = [
  "flate2",
  "miniz_oxide 0.8.9",
 ]
+
+[[package]]
+name = "polycvss"
+version = "0.4.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "7c72d064793cf89e1143b5eab68225f1118d5f88648bb503e2fd27bae12c13de"
 
 [[package]]
 name = "potential_utf"

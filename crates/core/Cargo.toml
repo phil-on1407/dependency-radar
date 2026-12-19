@@ -20,6 +20,7 @@ semver.workspace = true
 sha2.workspace = true
 hex.workspace = true
 
+polycvss = "0.4"
 packageurl = "0.4"
 chrono.workspace = true
 

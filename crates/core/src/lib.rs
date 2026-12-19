@@ -12,6 +12,7 @@ pub mod planner;
 pub mod protocol;
 pub mod report;
 pub mod sbom;
+mod severity;
 pub mod tree;
 
 pub use advisory::{AdvisoryLookup, LookupError, LookupKey, LookupResult};

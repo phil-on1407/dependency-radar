@@ -232,11 +232,7 @@ pub fn parse_osv_vuln_json(bytes: &[u8], fallback_id: &str) -> DetailFetchOutcom
     } else {
         raw.severity
             .into_iter()
-            .map(|s| SeverityValue::Known {
-                scheme: s.sev_type,
-                score: s.score.parse::<f64>().ok(),
-                label: Some(s.score),
-            })
+            .map(|s| SeverityValue::from_osv(s.sev_type, s.score))
             .collect()
     };
 
