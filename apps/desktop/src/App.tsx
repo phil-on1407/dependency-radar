@@ -98,7 +98,7 @@ export function App({ bridge = tauriBridge }: AppProps) {
   const [activeRootExists, setActiveRootExists] = useState<boolean>(true);
   const [epss,setEpss]=useState<EpssCatalog>();
   const [kev, setKev] = useState<KevCatalog>();
-  const [scanMode, setScanMode] = useState<ScanModeKey>("local_only");
+  const [scanMode, setScanMode] = useState<ScanModeKey>("authorized_online");
   const [monitorEpoch,setMonitorEpoch]=useState(0);
   const [checkInstalled, setCheckInstalled] = useState(false);
   const [scanning, setScanning] = useState<boolean>(false);
@@ -389,7 +389,7 @@ export function App({ bridge = tauriBridge }: AppProps) {
       const folder = "url" in target ? target.url.trim().replace(/^https:\/\/github\.com\//,"").replace(/(\.git)?\/?$/,"") : "path" in target ? target.path.split(/[\\/]/).filter(Boolean).at(-1) : target.name;
       setActiveProjectName(folder || scan.projectName);
       setActiveProjectKey(scan.projectKey);
-      setScanMode(scan.mode === "authorized_online" || scan.mode === "offline_index" ? scan.mode : "local_only");
+      setScanMode(scan.mode === "offline_index" ? "offline_index" : "authorized_online");
       setActiveRootExists(true);
       setScanEnvelope(env);
       setSavedView(false);
@@ -437,7 +437,7 @@ export function App({ bridge = tauriBridge }: AppProps) {
       setActiveProjectName(loaded.displayName);
       setActiveRootExists(loaded.rootExists);
       setScanMode(
-        loaded.scanMode === "offline_index" || loaded.scanMode === "authorized_online" ? loaded.scanMode : "local_only",
+        loaded.scanMode === "offline_index" ? "offline_index" : "authorized_online",
       );
       setScanEnvelope(loaded.snapshot);
       try {
@@ -578,7 +578,7 @@ export function App({ bridge = tauriBridge }: AppProps) {
   const inputs = Object.keys(scanEnvelope?.payload.scan.lockfileHashes ?? {});
   const lockfiles = inputs.filter(path => !/(^|\/)package\.json$/.test(path));
   const statusLeft = !hasOpenProject ? (
-    <span>Local-only mode · No outbound requests</span>
+    <span>OSV checks require project approval</span>
   ) : scanEnvelope?.payload.scan.mode === "local_only" ? (
     <span>{scanEnvelope.coverage.complete ? "Local inventory" : "Partial inventory"} · Advisory data has not been checked</span>
   ) : !scanEnvelope?.coverage.complete ? (
@@ -619,7 +619,7 @@ export function App({ bridge = tauriBridge }: AppProps) {
         onGithub={url=>void runScan({url})} epss={epss} setEpss={setEpss} kev={kev} setKev={setKev} onOpen={key => void handleSelectRealProject(key)} onProjects={()=>{
         ++requestGenRef.current;
         setCheckInstalled(false);
-        setScanMode("local_only");
+        setScanMode("authorized_online");
         setActiveProjectKey(null);
         setActiveProjectName(null);
         setScanEnvelope(null);
@@ -644,11 +644,11 @@ export function App({ bridge = tauriBridge }: AppProps) {
             await invoke("reset_app_settings");
             setMonitorEpoch(v=>v+1);
             if (activeProjectKey) await invoke("portfolio_consent", {key:activeProjectKey, keys:[]});
-            setScanMode("local_only");
+            setScanMode("authorized_online");
           }}
           onRevokeConsent={activeProjectKey ? async () => {
             await invoke("portfolio_consent", {key:activeProjectKey, keys:[]});
-            setScanMode("local_only");
+            setScanMode("authorized_online");
           } : undefined}
           onApplyRetention={activeProjectKey ? async keepLatest => {
             await invoke("apply_scan_retention",{projectKey:activeProjectKey,keepLatest});
@@ -878,13 +878,11 @@ export function App({ bridge = tauriBridge }: AppProps) {
         activeProjectKey ? (
           <StatusBadge tone={activeRootExists ? "unknown" : "warning"}>
             {activeRootExists
-              ? github ? "GitHub" : scanMode === "offline_index" ? "Offline index" : scanMode === "authorized_online"
-                ? "Authorized online"
-                : "Local only"
+              ? github ? "GitHub" : scanMode === "offline_index" ? "Offline index" : "OSV online"
               : "Root missing"}
           </StatusBadge>
         ) : (
-          <StatusBadge tone="unknown">Local-only</StatusBadge>
+          <StatusBadge tone="unknown">{scanMode==="offline_index"?"Offline index":"OSV"}</StatusBadge>
         )
       }
       primaryAction={toolbarPrimary}
@@ -895,7 +893,7 @@ export function App({ bridge = tauriBridge }: AppProps) {
       statusLeft={scanning ? "Scan in progress" : statusLeft}
       statusRight={
         <span>
-          {info ? <span data-testid="app-version">v{info.version}</span> : "Local-only"}
+          {info ? <span data-testid="app-version">v{info.version}</span> : "Dependency Radar"}
         </span>
       }
       theme={theme}

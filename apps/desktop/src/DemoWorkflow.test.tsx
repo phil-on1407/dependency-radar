@@ -386,7 +386,7 @@ async function openTestProject(refreshProject?: DesktopBridge["refreshProject"])
   render(<App bridge={bridge}/>);
   fireEvent.click(screen.getByRole("button",{name:"Open project"}));
   fireEvent.change(screen.getByLabelText("Local repository path"),{target:{value:"/test/shop-demo"}});
-  fireEvent.click(screen.getByRole("button",{name:"Scan locally"}));
+  fireEvent.click(screen.getByRole("button",{name:"Check for vulnerabilities"}));
   await screen.findByRole("heading",{name:"Security overview"});
 }
 
@@ -454,7 +454,7 @@ it("uses the same CVSS band in overview, the findings filter and the inspector",
   }}/>);
   fireEvent.click(screen.getByRole("button",{name:"Open project"}));
   fireEvent.change(screen.getByLabelText("Local repository path"),{target:{value:"/test/scan"}});
-  fireEvent.click(screen.getByRole("button",{name:"Scan locally"}));
+  fireEvent.click(screen.getByRole("button",{name:"Check for vulnerabilities"}));
   expect(await screen.findByRole("button",{name:/High, 1 known findings/})).toBeEnabled();
   fireEvent.click(screen.getByRole("button",{name:"Findings"}));
   fireEvent.change(screen.getByLabelText("Filter by severity"),{target:{value:"high"}});
@@ -475,7 +475,7 @@ it("keeps the selected advisory when several findings share one package version"
   }}/>);
   fireEvent.click(screen.getByRole("button",{name:"Open project"}));
   fireEvent.change(screen.getByLabelText("Local repository path"),{target:{value:"/test/scan"}});
-  fireEvent.click(screen.getByRole("button",{name:"Scan locally"}));
+  fireEvent.click(screen.getByRole("button",{name:"Check for vulnerabilities"}));
   fireEvent.click(await screen.findByText("CVE-2026-0002"));
   expect(screen.getByRole("complementary")).toHaveTextContent("CVE-2026-0002");
   const select=screen.getByLabelText("Advisory for this version");
@@ -500,7 +500,7 @@ it("filters on the actual workspace and a session KEV catalog imported in Portfo
   }}/>);
   fireEvent.click(screen.getByRole("button",{name:"Open project"}));
   fireEvent.change(screen.getByLabelText("Local repository path"),{target:{value:"/test/scan"}});
-  fireEvent.click(screen.getByRole("button",{name:"Scan locally"}));
+  fireEvent.click(screen.getByRole("button",{name:"Check for vulnerabilities"}));
   await screen.findByRole("heading",{name:"Security overview"});
   fireEvent.click(screen.getByRole("button",{name:"Findings"}));
   expect(screen.getByRole("option",{name:"apps/worker"})).toBeTruthy();
@@ -528,7 +528,7 @@ it("keeps a zero-score advisory visible even without graph paths", async()=>{
   }}/>);
   fireEvent.click(screen.getByRole("button",{name:"Open project"}));
   fireEvent.change(screen.getByLabelText("Local repository path"),{target:{value:"/test/scan"}});
-  fireEvent.click(screen.getByRole("button",{name:"Scan locally"}));
+  fireEvent.click(screen.getByRole("button",{name:"Check for vulnerabilities"}));
   await screen.findByRole("heading",{name:"Security overview"});
   expect(screen.queryByText(/No matches in the checked packages|No remaining affected paths/)).toBeNull();
   expect(screen.getByRole("button",{name:/None, 1 known findings/})).toBeEnabled();

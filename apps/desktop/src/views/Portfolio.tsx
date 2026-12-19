@@ -47,7 +47,7 @@ export function Portfolio({branch,onGithub,onLocal,onOpen, onProjects, kev, setK
   onOpen:(key:string)=>void; onProjects:()=>void}) {
   const [rows, setRows] = useState<Project[]>([]);
   const [adding,setAdding]=useState(false);
-  const [mode,setMode]=useState<ScanModeKey>("local_only");
+  const [mode,setMode]=useState<ScanModeKey>("authorized_online");
   const [installed,setInstalled]=useState(false);
   const [query, setQuery] = useState("");
   const [notice, setNotice] = useState("Loading saved projects…");

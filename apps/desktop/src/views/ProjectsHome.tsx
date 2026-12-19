@@ -106,7 +106,7 @@ export function ProjectsHome({
                         </StatusBadge>
                       )}
                       <StatusBadge tone="unknown">
-                        {proj.projectKey.startsWith("github_") ? "GitHub" : proj.scanMode === "offline_index" ? "Offline index" : proj.scanMode === "authorized_online" ? "Authorized online" : "Local only"}
+                        {proj.projectKey.startsWith("github_") ? "GitHub" : proj.scanMode === "offline_index" ? "Offline index" : proj.scanMode === "authorized_online" ? "OSV online" : "Inventory snapshot"}
                       </StatusBadge>
                     </div>
                     <div style={{ fontSize: "12px", color: "var(--radar-subtle)", marginTop: "2px" }}>
@@ -238,9 +238,8 @@ export function ProjectSource({checkInstalled,onCheckInstalledChange,scanMode,sc
               value={scanMode}
               onChange={(e) => onScanModeChange(e.target.value as ScanModeKey)}
             >
-              <option value="local_only">Local only (zero outbound requests)</option>
+              <option value="authorized_online">Check vulnerabilities with OSV</option>
               <option value="offline_index">Offline OSV index</option>
-              <option value="authorized_online">Authorized online (reviewed public tuples)</option>
             </select>
           </div>
           {/Mac/.test(navigator.platform) && <Button variant="secondary" disabled={scanning} onClick={async()=>{
@@ -260,8 +259,8 @@ export function ProjectSource({checkInstalled,onCheckInstalledChange,scanMode,sc
           {" "}Check installed npm versions locally (package.json metadata only)
         </label>
         <small>{scanMode==="authorized_online"
-          ? "The first scan reads local files. Review public package versions to enable OSV lookup. No AI key is needed."
-          : scanMode==="offline_index" ? "Import an OSV index in Settings first." : "Local inventory only. No advisory requests or AI calls."}</small>
+          ? "Scan the project root containing the lockfile. Review public versions before OSV lookup. No AI key is required."
+          : "Import an OSV index in Settings first."}</small>
         {openDialogOpen && (
           <form onSubmit={submitOpen} style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
             <label htmlFor="open-project-path" className="sr-only">
@@ -278,7 +277,7 @@ export function ProjectSource({checkInstalled,onCheckInstalledChange,scanMode,sc
               autoFocus
             />
             <Button type="submit" variant="primary" disabled={scanning || !folderPath.trim()}>
-              {scanMode==="local_only" ? "Scan locally" : "Start scan"}
+              Check for vulnerabilities
             </Button>
             <Button
               type="button"

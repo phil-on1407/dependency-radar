@@ -167,7 +167,7 @@ describe("Projects and Overview workflow (Step 18)", () => {
     }} />);
     fireEvent.click(await screen.findByRole("button", { name: "Open project" }));
     fireEvent.change(screen.getByLabelText("Local repository path"), { target: { value: "/tmp/apps" } });
-    fireEvent.click(screen.getByRole("button", { name: "Scan locally" }));
+    fireEvent.click(screen.getByRole("button", { name: "Check for vulnerabilities" }));
     expect(await screen.findByText("apps / web/pnpm-lock.yaml")).toBeTruthy();
     expect(screen.getByText(/web\/pnpm-lock.yaml:15.*no matching importer/)).toBeTruthy();
     expect(screen.queryByText(/GHSA-35jh-r3h4-6jhm/)).toBeNull();
@@ -194,7 +194,7 @@ describe("Projects and Overview workflow (Step 18)", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Open project" }));
     const input = screen.getByLabelText("Local repository path");
     fireEvent.change(input, { target: { value: "/tmp/slow-repo" } });
-    fireEvent.click(screen.getByRole("button", { name: "Scan locally" }));
+    fireEvent.click(screen.getByRole("button", { name: "Check for vulnerabilities" }));
 
     expect((await screen.findAllByRole("button", { name: "Cancel scan" })).length).toBeGreaterThan(0);
 
@@ -227,7 +227,7 @@ it("renders native file counts while scanning and keeps the selected project evi
   expect(screen.queryByText(/Try sample/i)).toBeNull();
   fireEvent.click(screen.getByRole("button",{name:"Open project"}));
   fireEvent.change(screen.getByLabelText("Local repository path"),{target:{value:"/tmp/my-project"}});
-  fireEvent.click(screen.getByRole("button",{name:"Scan locally"}));
+  fireEvent.click(screen.getByRole("button",{name:"Check for vulnerabilities"}));
   expect(await screen.findByText("Reading dependency files")).toBeTruthy();
   expect(screen.getByRole("progressbar")).toHaveAttribute("value","2");
   expect(screen.queryByText("Outdated progress")).toBeNull();
@@ -247,7 +247,7 @@ it("rejects a sample response or a snapshot from another project",async()=>{
   render(<App bridge={bridge}/>);
   fireEvent.click(screen.getByRole("button",{name:"Open project"}));
   fireEvent.change(screen.getByLabelText("Local repository path"),{target:{value:"/tmp/chosen"}});
-  fireEvent.click(screen.getByRole("button",{name:"Scan locally"}));
+  fireEvent.click(screen.getByRole("button",{name:"Check for vulnerabilities"}));
   expect(await screen.findByText(/does not match the selected project/)).toBeTruthy();
   expect(screen.queryByText("wrong project")).toBeNull();
 });
@@ -286,7 +286,7 @@ it("separates unmatched references from attempted keys and shows why a package w
   render(<App bridge={{getAppInfo:async()=>mockInfo,openProject:async()=>snapshot}}/>);
   fireEvent.click(screen.getByRole("button",{name:"Open project"}));
   fireEvent.change(screen.getByLabelText("Local repository path"),{target:{value:"/tmp/repo"}});
-  fireEvent.click(screen.getByRole("button",{name:"Scan locally"}));
+  fireEvent.click(screen.getByRole("button",{name:"Check for vulnerabilities"}));
   expect(await screen.findByText("1 of 1 lookup keys checked")).toBeInTheDocument();
   expect(screen.queryByText(/lookup\(s\) could not be checked/)).toBeNull();
   fireEvent.click(screen.getByRole("button",{name:"Excluded (1)"}));
@@ -303,7 +303,7 @@ it("checks installed metadata only on explicit opt-in and keeps it for the same 
   fireEvent.click(opt);
   fireEvent.click(screen.getByRole("button",{name:"Open project"}));
   fireEvent.change(screen.getByLabelText("Local repository path"),{target:{value:"/tmp/repo"}});
-  fireEvent.click(screen.getByRole("button",{name:"Scan locally"}));
+  fireEvent.click(screen.getByRole("button",{name:"Check for vulnerabilities"}));
   fireEvent.click(await screen.findByRole("button",{name:"Rescan"}));
   expect(openProject.mock.calls[0]?.[2]).toBe(true);
   expect(refreshProject.mock.calls[0]?.[3]).toBe(true);

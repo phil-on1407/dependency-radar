@@ -155,6 +155,15 @@ pub struct LoadedProjectSnapshot {
     pub snapshot: Option<ProtocolEnvelope<ScanReport>>,
 }
 
+// Inventory snapshots stay readable. A new desktop scan always uses an advisory source.
+fn rescan_mode(saved:Option<&str>)->Result<&'static str,String>{
+    match saved {
+        Some("offline_index")=>Ok("offline_index"),
+        None | Some("local_only" | "local-only" | "authorized_online" | "online")=>Ok("authorized_online"),
+        _=>Err("Unknown advisory source. Reopen the project.".into()),
+    }
+}
+
 fn parse_scan_mode(mode: &str) -> Result<ScanMode, String> {
     match mode {
         "local_only" | "local-only" => Ok(ScanMode::LocalOnly),
@@ -449,14 +458,15 @@ mod commands {
                 return fetch_repository(state,repo,cancel,on_progress);
             }
             if philon_radar_engine::project_key_for_root(Path::new(&root)).map_err(|_|"Root unavailable.")?!=key{return Err("Project root changed. Open the new location first.".into())}
-            let mode=store.get_project_preferences(&key).map_err(|_|"Missing project settings.")?.map_or("local_only".into(),|p|p.scan_mode);
+            let prefs=store.get_project_preferences(&key).map_err(|_|"Missing project settings.")?;
+            let mode=rescan_mode(prefs.as_ref().map(|p|p.scan_mode.as_str()))?;
             if let Some(id)=scheduled_scan {
                 let probe=check_monitor(&store,key.clone(),&id)?;
                 let allowed=if mode=="authorized_online" {probe.due}
                     else {probe.changed && read_monitor(&store,key)?.watch_lockfiles};
                 if !allowed {return Err("Scheduled scan paused. Review the project and permissions.".into());}
             }
-            scan_folder(state,&root,&mode,check_installed,cancel,Some(on_progress))
+            scan_folder(state,&root,mode,check_installed,cancel,Some(on_progress))
         }).await
     }
     #[tauri::command]
@@ -598,7 +608,7 @@ mod commands {
         on_progress: tauri::ipc::Channel<ProgressEvent>,
     ) -> Result<ProtocolEnvelope<ScanReport>, String> {
         run_job(&state,job_id,move |state,cancel| {
-            scan_folder(state,&root_path,&mode,check_installed,cancel,Some(on_progress))
+            scan_folder(state,&root_path,rescan_mode(Some(&mode))?,check_installed,cancel,Some(on_progress))
         }).await
     }
 
@@ -1042,6 +1052,25 @@ mod tests {
     use super::*;
     use std::fs;
     use tempfile::tempdir;
+
+    #[test]
+    fn rescan_uses_osv_for_legacy_preferences_without_granting_permission() {
+        for saved in [None,Some("local_only"),Some("authorized_online")] {
+            assert_eq!(rescan_mode(saved).unwrap(),"authorized_online");
+        }
+        assert_eq!(rescan_mode(Some("offline_index")).unwrap(),"offline_index");
+        assert!(rescan_mode(Some("invalid")).is_err());
+        let dir=tempdir().unwrap();
+        let state=DesktopState::with_db_path(dir.path().join("desktop.sqlite3"));
+        let root=dir.path().join("web");
+        fs::create_dir(&root).unwrap();
+        fs::write(root.join("package-lock.json"),include_str!("../../../../fixtures/npm/v2-no-double-count/package-lock.json")).unwrap();
+        let env=open_project_with_state(&state,root.to_str().unwrap(),rescan_mode(Some("local_only")).unwrap(),false,None).unwrap();
+        assert_eq!(env.coverage.checked_count,0);
+        assert_eq!(env.coverage.unresolved_count,1);
+        assert_eq!(env.coverage.not_requested_count,0);
+        assert!(philon_radar_engine::portfolio::consent(&state.open_storage().unwrap(),&env.payload.scan.project_key).is_none());
+    }
 
     #[test]
     fn get_app_info_command_matches_core() {

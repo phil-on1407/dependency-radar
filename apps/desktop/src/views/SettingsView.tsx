@@ -165,7 +165,7 @@ export function SettingsView({
       <div>
         <h1 className="demo-heading">Settings &amp; Privacy</h1>
         <p className="demo-subtitle" style={{ marginBottom: 0 }}>
-          Local-only mode is active by default. No advisory requests or AI calls leave your device without per-project review and explicit approval.
+          OSV checks require approval for public package versions. AI actions require a separate preview and explicit request.
         </p>
       </div>
 
@@ -260,7 +260,7 @@ export function SettingsView({
       >
         <strong>Optional AI providers (bring your own key)</strong>
         <div style={{ fontSize: "12px", color: "var(--radar-subtle)" }}>
-          Saving a key does not start a scan or enable OSV. Scan a local folder from Overview. For vulnerability checks, select Authorized online and review the public package keys after scanning.
+          Scan from Project or Overview. Review public versions to check OSV. AI keys are optional and separate from vulnerability checks.
         </div>
         <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "10px" }}>
           <label style={{ display: "flex", flexDirection: "column", gap: "4px", fontSize: "12px" }}>

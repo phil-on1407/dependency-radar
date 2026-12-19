@@ -117,3 +117,19 @@ it("distinguishes unchecked, incomplete and fully checked projects in rows and t
   fireEvent.change(search,{target:{value:"verified"}});
   expect(screen.getByText(/0 distinct advisories/)).toBeTruthy();
 });
+
+it("defaults both desktop entry points to OSV and never reports a pending lookup as a finished CVE scan", async()=>{
+  const openProject=vi.fn().mockRejectedValue(new Error("Stopped before sending"));
+  vi.mocked(invoke).mockReset().mockResolvedValue([]);
+  render(<App bridge={{getAppInfo:async()=>({brand:DEFAULT_BRAND,version:"0.1.0",protocolMajor:1,
+    protocolSchemaVersion:"1.0.0",localOnlyDefault:true}),openProject}}/>);
+  expect(screen.queryByRole("option",{name:/local only/i})).toBeNull();
+  expect(screen.getByLabelText("Scan mode")).toHaveValue("authorized_online");
+  fireEvent.click(screen.getByRole("button",{name:"Project"}));
+  fireEvent.click(await screen.findByRole("button",{name:/Add project/}));
+  expect(screen.getByLabelText("Scan mode")).toHaveValue("authorized_online");
+  fireEvent.change(screen.getByLabelText("Local repository path"),{target:{value:"/tmp/repo"}});
+  fireEvent.click(screen.getByRole("button",{name:"Check for vulnerabilities"}));
+  expect(await screen.findByText("Stopped before sending")).toBeTruthy();
+  expect(openProject.mock.calls[0]?.[1]).toBe("authorized_online");
+});
