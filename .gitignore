@@ -17,3 +17,6 @@ artifacts/
 coverage/
 context/progress/*.tmp-*
 .claude/settings.local.json
+.local-review/
+*.tsbuildinfo
+.vite/

@@ -1,0 +1,33 @@
+{
+  "name": "philon-radar-workspace",
+  "private": true,
+  "version": "0.1.0",
+  "license": "Apache-2.0",
+  "packageManager": "pnpm@10.8.1",
+  "engines": {
+    "node": ">=22.0.0",
+    "pnpm": ">=10.0.0"
+  },
+  "scripts": {
+    "dev:desktop": "pnpm --filter @philon-radar/desktop dev",
+    "build": "pnpm build:web && cargo build --workspace",
+    "build:web": "pnpm --filter @philon-radar/desktop build",
+    "typecheck": "pnpm -r typecheck",
+    "lint": "eslint . && cargo clippy --workspace --all-targets -- -D warnings",
+    "lint:js": "eslint .",
+    "test": "pnpm test:rust && pnpm test:js",
+    "test:rust": "cargo test --workspace",
+    "test:js": "pnpm -r test",
+    "check:flow": "node tools/flow.mjs check",
+    "check:contracts": "node tools/check-contracts.mjs"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.22.0",
+    "eslint": "^9.22.0",
+    "eslint-plugin-react-hooks": "^5.2.0",
+    "globals": "^16.0.0",
+    "typescript": "^5.8.2",
+    "typescript-eslint": "^8.26.1",
+    "vitest": "^3.0.8"
+  }
+}

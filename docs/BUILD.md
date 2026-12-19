@@ -1,0 +1,48 @@
+# Build and development guide
+
+Dependency Radar uses a shared Rust engine, a Tauri 2 desktop shell (React, TypeScript strict, Vite), and a pnpm JavaScript workspace.
+
+## Pinned toolchains
+
+- **Rust**: `stable` (MSRV `1.82`, see `rust-toolchain.toml`, components `rustfmt`, `clippy`)
+- **Node.js**: `>= 22.0.0` (verified on `v22.24.0`)
+- **pnpm**: `10.8.1` (pinned via `packageManager` in root `package.json`)
+- **Tauri**: `2.x`
+
+## Platform prerequisites
+
+### macOS
+- Xcode Command Line Tools (`xcode-select --install`)
+- Rust via `rustup`
+- Node.js 22+ and `pnpm` (`corepack enable`)
+
+### Ubuntu (22.04 / 24.04)
+- `sudo apt-get update && sudo apt-get install -y libwebkit2gtk-4.1-dev build-essential curl wget file libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev pkg-config`
+- Rust via `rustup`, Node.js 22+, and `pnpm`
+
+### Windows (x64)
+- Visual Studio Build Tools with "Desktop development with C++"
+- Microsoft Edge WebView2 Runtime (preinstalled on Windows 11)
+- Rust via `rustup`, Node.js 22+, and `pnpm`
+
+## Workspace commands (run from repository root)
+
+| Command | Purpose |
+|---|---|
+| `pnpm install` | Install JS/TS workspace dependencies from `pnpm-lock.yaml` |
+| `cargo test --workspace` | Run all Rust unit and integration tests |
+| `cargo run -p philon-radar-cli -- version` | Print human-readable CLI version and brand identity |
+| `cargo run -p philon-radar-cli -- version --json` | Print JSON version metadata to stdout |
+| `pnpm typecheck` | Run strict TypeScript type checks across all JS/TS packages |
+| `pnpm lint` | Run ESLint and `cargo clippy --workspace --all-targets -- -D warnings` |
+| `pnpm lint:js` | Run ESLint only |
+| `pnpm test` | Run Rust and JS/TS test suites |
+| `pnpm test:js` | Run Vitest suites across all JS/TS packages |
+| `pnpm build:web` | Typecheck and build Vite desktop frontend assets |
+| `pnpm build` | Build frontend assets and entire Rust workspace |
+| `pnpm check:flow` | Validate prompts, skill mirrors, and progress receipts |
+| `pnpm check:contracts` | Verify versioned JSON schema and TypeScript contract parity |
+
+## Attribution
+
+Created by [Phil On](https://philon.net) · [Support on Ko-fi](https://ko-fi.com/philon1988).

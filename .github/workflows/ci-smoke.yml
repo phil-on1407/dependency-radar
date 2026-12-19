@@ -1,0 +1,65 @@
+name: CI Smoke
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  smoke:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Install Ubuntu Tauri system libraries
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev build-essential curl wget file libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev pkg-config
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: "10.8.1"
+
+      - name: Set up Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+
+      - name: Check workflow records
+        run: node tools/flow.mjs check
+
+      - name: Install JS dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Typecheck JS/TS workspace
+        run: pnpm typecheck
+
+      - name: Lint JS/TS workspace
+        run: pnpm lint:js
+
+      - name: Test JS/TS workspace
+        run: pnpm test:js
+
+      - name: Build desktop web assets
+        run: pnpm build:web
+
+      - name: Run Rust tests
+        run: cargo test --workspace
+
+      - name: Run CLI version smoke check
+        run: cargo run -p philon-radar-cli -- version --json

@@ -1,0 +1,9 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "default",
+  "description": "Minimal read-only capability for the Dependency Radar main window. No arbitrary filesystem or shell access.",
+  "windows": ["main"],
+  "permissions": [
+    "core:default"
+  ]
+}

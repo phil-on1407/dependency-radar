@@ -1,0 +1,20 @@
+[package]
+name = "philon-radar-desktop"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+description = "Tauri 2 desktop shell for Dependency Radar."
+
+[lib]
+name = "philon_radar_desktop_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build.workspace = true
+
+[dependencies]
+philon-radar-core.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tauri.workspace = true
