@@ -40,7 +40,7 @@ impl HttpTransport for ReplayTransport {
             .lock()
             .unwrap()
             .pop_front()
-            .unwrap_or_else(|| Err(TransportError::Timeout))
+            .unwrap_or(Err(TransportError::Timeout))
     }
 }
 

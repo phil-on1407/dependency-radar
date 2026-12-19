@@ -1,0 +1,2 @@
+[tool.poetry.group.test.dependencies]
+my_lib={version="^1",extras=["speed"]}

@@ -55,7 +55,9 @@ pub fn compare_scans(
     baseline_label: &str,
     target_label: &str,
 ) -> ComparisonReport {
-    let equivalent_scope = baseline.scan.scope_description == target.scan.scope_description;
+    let equivalent_scope = baseline.scan.scope_description == target.scan.scope_description
+        && (baseline.scan.project_key == target.scan.project_key || (baseline.scan.is_sample && target.scan.is_sample))
+        && baseline.scan.mode == target.scan.mode && baseline.scan.mode != crate::model::ScanMode::LocalOnly;
 
     let mut source_revisions = BTreeMap::new();
     let mut source_changes = Vec::new();
@@ -195,7 +197,8 @@ pub fn compare_scans(
             .unwrap_or_default();
 
         let pkg_incomplete = !target_coverage.complete
-            && (target_has_incomplete_package(target_coverage, &ecosystem, &canonical_package)
+            && (t_routes.is_empty()
+                || target_has_incomplete_package(target_coverage, &ecosystem, &canonical_package)
                 || !unknown_routes.is_empty());
 
         let withdrawn_ts = target_advisories
@@ -560,6 +563,20 @@ mod tests {
             review_status: ReviewStatus::Open,
             local_installation_state: LocalInstallationState::NotChecked,
         }
+    }
+
+    #[test]
+    fn missing_pnpm_inventory_cannot_resolve_a_previous_finding() {
+        let base = base_report(
+            vec![mk_occ("a", "apps/a", "@demo/widget", "2.0.0", None)],
+            vec![mk_finding("ADV", "@demo/widget", "2.0.0", "a", "widget", EdgeKind::Runtime)],
+        );
+        let mut partial = cov(false);
+        partial.failed_count = 0;
+        partial.unresolved_count = 1;
+        let target = base_report(vec![], vec![]);
+        let cmp = compare_scans("a", &base, &cov(true), "b", &target, &partial, "A", "B");
+        assert_eq!(cmp.groups[0].outcome, ComparisonOutcome::Unverified);
     }
 
     #[test]

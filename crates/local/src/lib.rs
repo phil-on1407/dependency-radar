@@ -1,6 +1,7 @@
 pub mod discovery;
 pub mod drift;
 pub mod watcher;
+pub mod usage;
 
 pub use discovery::{
     discover_repository, read_bounded_file, CancellationFlag, DiscoveredEntryStatus,

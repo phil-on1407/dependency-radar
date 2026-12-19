@@ -1,0 +1,4 @@
+<project><modelVersion>4.0.0</modelVersion>
+<properties><lib.version>[1.0,2.0)</lib.version></properties>
+<dependencyManagement><dependencies><dependency><groupId>org.test</groupId><artifactId>bom</artifactId><type>pom</type><scope>import</scope></dependency></dependencies></dependencyManagement>
+<dependencies><dependency><groupId>org.test</groupId><artifactId>lib</artifactId><version>${lib.version}</version><scope>test</scope><classifier>tests</classifier><exclusions><exclusion><groupId>skip</groupId><artifactId>x</artifactId></exclusion></exclusions></dependency></dependencies></project>

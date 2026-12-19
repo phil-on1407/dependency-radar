@@ -481,7 +481,7 @@ mod tests {
             Err(LookupError::NotFound { id: id.to_string() })
         }
         fn retry_key(&self, key: &LookupKey) -> LookupResult {
-            self.query_keys(&[key.clone()]).remove(&key.formatted()).unwrap()
+            self.query_keys(std::slice::from_ref(key)).remove(&key.formatted()).unwrap()
         }
     }
 

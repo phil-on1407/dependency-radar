@@ -74,7 +74,7 @@ fn fixture_lookup_keys_match_four_scenarios_and_retry_single_tuple() {
     // Case C: 4.17.21 is complete and clean for this advisory.
     let case_c = FixtureCaseReader::load(&dir, DemoCaseId::C).unwrap();
     let transport_c = FixtureTransport::new(token, &case_c);
-    let res_c = transport_c.query_keys(&[k_new.clone()]);
+    let res_c = transport_c.query_keys(std::slice::from_ref(&k_new));
     assert_eq!(
         res_c.get("npm/lodash@4.17.21"),
         Some(&LookupResult::Ok {
@@ -85,7 +85,7 @@ fn fixture_lookup_keys_match_four_scenarios_and_retry_single_tuple() {
     // Case D: 4.17.21 times out and retry_key retries only that single unresolved tuple.
     let case_d = FixtureCaseReader::load(&dir, DemoCaseId::D).unwrap();
     let transport_d = FixtureTransport::new(token, &case_d);
-    let res_d = transport_d.query_keys(&[k_new.clone()]);
+    let res_d = transport_d.query_keys(std::slice::from_ref(&k_new));
     assert!(matches!(
         res_d.get("npm/lodash@4.17.21"),
         Some(LookupResult::Failed {

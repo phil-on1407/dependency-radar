@@ -20,3 +20,4 @@ pub use osv::{
 };
 pub use ranges::{evaluate_affected_version, RangeEvaluation};
 pub use transport::{HttpRequest, HttpResponse, HttpTransport, TransportError, UreqHttpTransport};
+pub mod offline;

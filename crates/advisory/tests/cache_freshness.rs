@@ -62,7 +62,7 @@ fn expires_positive_and_empty_entries_and_detects_new_advisory_with_fake_clock()
         &clock,
         &policy,
         RefreshMode::OfflineOnly,
-        &[key_clean.clone()],
+        std::slice::from_ref(&key_clean),
         Some(&OsvBatchClient::osv_default(&mock_offline)),
         &cancel,
     );
@@ -121,7 +121,7 @@ fn expires_positive_and_empty_entries_and_detects_new_advisory_with_fake_clock()
         &clock,
         &policy,
         RefreshMode::OfflineOnly,
-        &[key_hit.clone()],
+        std::slice::from_ref(&key_hit),
         Some(&client),
         &cancel,
     );
@@ -153,7 +153,7 @@ fn expires_positive_and_empty_entries_and_detects_new_advisory_with_fake_clock()
         &clock,
         &policy,
         RefreshMode::ForceRefresh,
-        &[key_clean.clone()],
+        std::slice::from_ref(&key_clean),
         Some(&client),
         &cancel,
     );

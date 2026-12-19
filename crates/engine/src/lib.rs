@@ -1,4 +1,21 @@
+pub use philon_radar_parsers::assets;
+pub use philon_radar_advisory::offline;
 pub mod dataset;
+pub fn index_action(db:&std::path::Path,operation:&str,input:Option<&std::path::Path>,digest:Option<&str>)->Result<Vec<offline::Preview>,String>{
+    let now=chrono::Utc::now().timestamp();
+    let mut index=offline::Index::open(db)?;
+    match operation{
+        "preview"|"import"=>{
+            let data=offline::bytes(input.ok_or("Select a feed first.")?)?;
+            if operation=="preview"{return Ok(vec![offline::preview(&data,now)?])}
+            index.import(&data,digest.ok_or("Review the SHA-256 digest before import.")?,now,offline::BUDGET,&philon_radar_local::CancellationFlag::new())?;
+        }
+        "clear"=>index.clear()?,
+        "status"=>{},
+        _=>return Err("Expected preview, import, status or clear.".into())
+    }
+    index.history(now)
+}
 pub mod monitor;
 pub mod scan;
 
@@ -503,3 +520,5 @@ pub fn reject_normal_scan_fixture_fallback(use_fixture: bool) -> Result<(), Engi
         Ok(())
     }
 }
+pub mod portfolio;
+pub mod live;

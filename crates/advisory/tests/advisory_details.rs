@@ -17,7 +17,7 @@ impl HttpTransport for MissingTransport {
 
 fn parse_found(json: &str) -> DetailedAdvisoryRecord {
     match parse_osv_vuln_json(json.as_bytes(), "fallback") {
-        DetailFetchOutcome::Found(rec) => rec,
+        DetailFetchOutcome::Found(rec) => *rec,
         DetailFetchOutcome::Missing { reason, .. } => panic!("expected Found, got Missing: {reason}"),
     }
 }

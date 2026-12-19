@@ -1,0 +1,1 @@
+{"mainModule":"example.test/main","workspace":".","modules":[{"Path":"example.test/old","Version":"v1.0.0","Replace":{"Path":"example.test/fork","Version":"v1.1.0-20240506070809-123456789abc"}}]}

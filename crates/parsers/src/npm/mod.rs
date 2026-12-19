@@ -83,165 +83,88 @@ impl ParsedInventory {
         self.occurrences.iter().find(|o| o.id == id)
     }
 
-    /// Enumerates root-to-target logical paths with a path-local visited set so cycles terminate.
-    pub fn paths_to_occurrence(
-        &self,
-        target_id: &str,
-        max_paths: usize,
-    ) -> (Vec<DependencyPath>, bool) {
-        let Some(root_id) = &self.root_id else {
-            return (vec![], false);
-        };
-        if target_id == root_id {
-            return (vec![], false);
-        }
-
-        let occ_map: BTreeMap<&str, &Occurrence> = self
-            .occurrences
-            .iter()
-            .map(|o| (o.id.as_str(), o))
-            .collect();
-
-        let mut adj: BTreeMap<&str, Vec<&DependencyEdge>> = BTreeMap::new();
+    /// Visit each simple route from every project or workspace importer. The stack
+    /// holds one iterator per ancestor so shared children remain visible per route.
+    fn walk_routes(&self, mut visit: impl FnMut(&[&str], EdgeKind) -> bool) -> bool {
+        let mut adj: BTreeMap<&str, Vec<(&str, EdgeKind)>> = BTreeMap::new();
         for edge in &self.edges {
-            adj.entry(edge.parent_id.as_str()).or_default().push(edge);
+            if let EdgeTarget::Occurrence { id } = &edge.target {
+                adj.entry(&edge.parent_id).or_default().push((id, edge.kind));
+            }
         }
-
-        let mut paths = Vec::new();
+        let mut remaining = 100_000;
         let mut truncated = false;
-        let mut visited: BTreeSet<&str> = BTreeSet::new();
-        let mut step_ids: Vec<&str> = vec![root_id.as_str()];
-        let mut step_names: Vec<String> = vec![occ_map
-            .get(root_id.as_str())
-            .map(|o| o.canonical_name.clone())
-            .unwrap_or_else(|| "root".to_string())];
-        visited.insert(root_id.as_str());
-
-        #[allow(clippy::too_many_arguments)]
-        fn dfs<'a>(
-            current: &'a str,
-            target: &'a str,
-            current_scope: Option<EdgeKind>,
-            adj: &BTreeMap<&'a str, Vec<&'a DependencyEdge>>,
-            occ_map: &BTreeMap<&'a str, &'a Occurrence>,
-            visited: &mut BTreeSet<&'a str>,
-            step_ids: &mut Vec<&'a str>,
-            step_names: &mut Vec<String>,
-            paths: &mut Vec<DependencyPath>,
-            truncated: &mut bool,
-            max_paths: usize,
-        ) {
-            if *truncated {
-                return;
-            }
-            let Some(edges) = adj.get(current) else {
-                return;
-            };
-            for edge in edges {
-                let EdgeTarget::Occurrence { id: next_id } = &edge.target else {
+        for root in self.occurrences.iter().filter(|o| o.relative_locator.is_empty()) {
+            let Some(edges) = adj.get(root.id.as_str()) else { continue };
+            let mut ids = vec![root.id.as_str()];
+            let mut stack = vec![(edges.iter(), None)];
+            while let Some((children, scope)) = stack.last_mut() {
+                let Some(&(id, kind)) = children.next() else {
+                    stack.pop();
+                    ids.pop();
                     continue;
                 };
-                if visited.contains(next_id.as_str()) {
+                if remaining == 0 {
+                    return true;
+                }
+                remaining -= 1;
+                if ids.contains(&id) {
                     continue;
                 }
-                let next_scope = match current_scope {
-                    None => edge.kind,
-                    Some(EdgeKind::Dev) => EdgeKind::Dev,
-                    Some(EdgeKind::Optional) if edge.kind == EdgeKind::Runtime => EdgeKind::Optional,
-                    Some(prev) => prev,
-                };
-                let next_name = occ_map
-                    .get(next_id.as_str())
-                    .map(|o| o.canonical_name.clone())
-                    .unwrap_or_else(|| edge.requested_name.clone());
-
-                step_ids.push(next_id.as_str());
-                step_names.push(next_name);
-
-                if next_id == target {
-                    if paths.len() >= max_paths {
-                        *truncated = true;
-                        step_names.pop();
-                        step_ids.pop();
-                        return;
+                let effective = scope.unwrap_or(kind);
+                ids.push(id);
+                if !visit(&ids, effective) {
+                    return true;
+                }
+                if let Some(next) = adj.get(id) {
+                    if ids.len() < 128 {
+                        stack.push((next.iter(), Some(effective)));
+                        continue;
                     }
-                    let direct_parent = step_names
-                        .get(1)
-                        .cloned()
-                        .unwrap_or_else(|| edge.requested_name.clone());
-                    let route_parts: Vec<&str> = step_ids.to_vec();
-                    let route_id = stable_id("rte", &route_parts);
-                    paths.push(DependencyPath {
-                        route_id,
-                        direct_parent,
-                        effective_scope: next_scope,
-                        steps: step_names.clone(),
-                        occurrence_ids: step_ids.iter().map(|s| (*s).to_string()).collect(),
-                        truncated: false,
-                    });
-                } else {
-                    visited.insert(next_id.as_str());
-                    dfs(
-                        next_id.as_str(),
-                        target,
-                        Some(next_scope),
-                        adj,
-                        occ_map,
-                        visited,
-                        step_ids,
-                        step_names,
-                        paths,
-                        truncated,
-                        max_paths,
-                    );
-                    visited.remove(next_id.as_str());
+                    truncated = true;
                 }
-
-                step_names.pop();
-                step_ids.pop();
-                if *truncated {
-                    return;
-                }
+                ids.pop();
             }
         }
+        truncated
+    }
 
-        dfs(
-            root_id.as_str(),
-            target_id,
-            None,
-            &adj,
-            &occ_map,
-            &mut visited,
-            &mut step_ids,
-            &mut step_names,
-            &mut paths,
-            &mut truncated,
-            max_paths,
-        );
-
+    pub fn paths_to_occurrence(&self, target_id: &str, max_paths: usize) -> (Vec<DependencyPath>, bool) {
+        let names: BTreeMap<_, _> = self.occurrences.iter()
+            .map(|o| (o.id.as_str(), &o.canonical_name)).collect();
+        let mut paths = Vec::new();
+        let truncated = self.walk_routes(|ids, effective_scope| {
+            if ids.last() != Some(&target_id) {
+                return true;
+            }
+            if paths.len() >= max_paths {
+                return false;
+            }
+            let steps: Vec<_> = ids.iter().map(|id| names[id].clone()).collect();
+            paths.push(DependencyPath {
+                route_id: stable_id("rte", ids),
+                direct_parent: steps[1].clone(),
+                effective_scope,
+                steps,
+                occurrence_ids: ids.iter().map(|id| id.to_string()).collect(),
+                truncated: false,
+            });
+            true
+        });
         paths.sort_by(|a, b| a.steps.cmp(&b.steps).then_with(|| a.route_id.cmp(&b.route_id)));
         (paths, truncated)
     }
 
     pub fn count_logical_routes(&self, max_total: usize) -> (u64, bool) {
-        let mut total: u64 = 0;
-        let mut lower_bound = false;
-        for occ in &self.occurrences {
-            if Some(&occ.id) == self.root_id.as_ref() {
-                continue;
+        let mut total = 0;
+        let truncated = self.walk_routes(|_, _| {
+            if total == max_total {
+                return false;
             }
-            let remaining = max_total.saturating_sub(total as usize);
-            if remaining == 0 {
-                lower_bound = true;
-                break;
-            }
-            let (paths, trunc) = self.paths_to_occurrence(&occ.id, remaining);
-            total += paths.len() as u64;
-            if trunc {
-                lower_bound = true;
-            }
-        }
-        (total, lower_bound)
+            total += 1;
+            true
+        });
+        (total as u64, truncated)
     }
 }
 
@@ -284,8 +207,8 @@ fn classify_resolved_source(resolved: Option<&str>, is_root: bool, is_link: bool
 /// Parses an `npm:target@range` alias specifier, returning `(target_name, range)` when present.
 fn parse_npm_alias_spec(spec: &str) -> Option<(String, String)> {
     let rest = spec.trim().strip_prefix("npm:")?;
-    if rest.starts_with('@') {
-        let after_scope = rest[1..].find('@')? + 1;
+    if let Some(scoped) = rest.strip_prefix('@') {
+        let after_scope = scoped.find('@')? + 1;
         Some((rest[..after_scope].to_string(), rest[after_scope + 1..].to_string()))
     } else if let Some((name, range)) = rest.split_once('@') {
         Some((name.to_string(), range.to_string()))

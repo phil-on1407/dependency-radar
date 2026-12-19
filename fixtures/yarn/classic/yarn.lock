@@ -1,0 +1,9 @@
+# yarn lockfile v1
+"alias@npm:real@^1", "real@~1":
+  version "1.2.0"
+  resolved "https://registry.yarnpkg.com/real/-/real-1.2.0.tgz"
+  dependencies:
+    child "^2"
+
+child@^2:
+  version "2.0.1"

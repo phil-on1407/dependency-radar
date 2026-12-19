@@ -211,3 +211,57 @@ fn scans_non_ascii_repo_with_external_consent_offline_dataset_projects_explain_a
     assert_eq!(fs::read(repo.0.join("package.json")).unwrap(), before_pkg);
     assert_eq!(fs::read(repo.0.join("package-lock.json")).unwrap(), before_lock);
 }
+
+#[test]
+fn pnpm_and_npm_share_discovery_scan_and_explain_even_with_partial_coverage() {
+    let repo = TempDir::new("mixed-pnpm");
+    let lock = include_str!("../../../fixtures/pnpm/pnpm-lock.yaml");
+    repo.write("web/pnpm-lock.yaml", lock);
+    repo.write("web/apps/a/package.json", r#"{"dependencies":{"widget":"^2"}}"#);
+    repo.write("package-lock.json", r#"{"lockfileVersion":3,"packages":{"":{"dependencies":{"other":"1"}},"node_modules/other":{"version":"1.0.0"}}}"#);
+    let run = |cmd: &str, args: &[&str], code| {
+        let out = Command::new(bin_path()).arg(cmd).arg("--path").arg(&repo.0)
+            .args(["--format", "json"]).args(args).output().unwrap();
+        assert_eq!(out.status.code(), Some(code), "{:?}", out.stderr);
+        serde_json::from_slice::<Value>(&out.stdout).unwrap()
+    };
+    let scan = run("scan", &["--mode", "local-only"], 0);
+    assert!(scan["payload"]["scan"]["lockfileHashes"]["web/pnpm-lock.yaml"].is_string());
+    assert_eq!(scan["issues"], serde_json::json!([]));
+    assert_eq!(scan["coverage"]["notRequestedCount"], 6);
+    for (name, copies, routes) in [("other", 1, 1), ("shared", 1, 2), ("@demo/widget", 2, 2), ("widget", 1, 1)] {
+        let explain = run("explain", &["--package", name], 0);
+        assert_eq!(explain["physicalCopies"], copies);
+        assert_eq!(explain["logicalRoutes"], routes);
+    }
+
+    repo.write("web/pnpm-lock.yaml", &lock.replace("link:../../packages/local", "link:../../missing"));
+    let partial = run("scan", &[], 3);
+    assert_eq!(partial["coverage"]["unresolvedCount"], 2);
+    assert_eq!(partial["coverage"]["complete"], false);
+    assert_eq!(partial["issues"][0]["code"], "pnpm_missing_workspace");
+
+    repo.write("web/pnpm-lock.yaml", include_str!("../../../fixtures/pnpm/malformed.yaml"));
+    let bad = run("scan", &[], 3);
+    assert!(bad["issues"].as_array().unwrap().iter().any(|i| i["code"] == "pnpm_malformed_lockfile"));
+    assert!(bad["payload"]["occurrences"].as_array().unwrap().iter().any(|o| o["canonicalName"] == "other"));
+
+    repo.write("web/pnpm-lock.yaml", lock);
+    repo.write("package-lock.json", "{");
+    let bad_npm = run("scan", &[], 3);
+    assert!(bad_npm["payload"]["occurrences"].as_array().unwrap().iter().any(|o| o["canonicalName"] == "shared"));
+}
+
+#[test]
+fn packaged_demo_needs_no_checkout_and_scans_never_write_history_into_target() {
+    let repo = TempDir::new("packaged");
+    let sample = Command::new(bin_path()).current_dir(&repo.0)
+        .args(["demo","scan","--case","B","--format","json"]).output().unwrap();
+    let env: Value = serde_json::from_slice(&sample.stdout).unwrap();
+    assert_eq!(env["payload"]["counts"]["affectedRoutes"],1);
+    let db = repo.0.join("inside.db");
+    let denied = Command::new(bin_path()).args(["scan","--path"]).arg(&repo.0)
+        .arg("--db").arg(&db).output().unwrap();
+    assert_eq!(denied.status.code(),Some(1));
+    assert!(!db.exists());
+}

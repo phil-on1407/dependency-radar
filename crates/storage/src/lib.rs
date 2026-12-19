@@ -370,6 +370,25 @@ impl Storage {
         }
     }
 
+    /// Last snapshot per UTC day. Unknown coverage leaves a gap in the chart.
+    pub fn trend(&self, project_key: &str) -> Result<Vec<serde_json::Value>, StorageError> {
+        let mut stmt = self.conn.prepare(
+            "WITH daily AS (
+               SELECT date(ended_at) AS day,
+                 CASE WHEN complete=1 AND status='completed' AND mode!='local_only'
+                   THEN json_extract(envelope_json, '$.payload.counts.advisoryGroups') END AS count,
+                 row_number() OVER (PARTITION BY date(ended_at) ORDER BY rowid DESC) AS idx
+               FROM scans WHERE project_key=?1 AND date(ended_at) >= date('now','-29 days'))
+             SELECT day,count FROM daily WHERE idx=1 ORDER BY day"
+        )?;
+        let rows = stmt.query_map([project_key], |row| {
+            let day: String = row.get(0)?;
+            let count: Option<u64> = row.get(1)?;
+            Ok(serde_json::json!({"label":day.get(5..).unwrap_or(&day),"count":count}))
+        })?;
+        Ok(rows.collect::<Result<_,_>>()?)
+    }
+
     pub fn list_scans(&self, project_key: &str) -> Result<Vec<StoredScanSummary>, StorageError> {
         let mut stmt = self.conn.prepare(
             "SELECT scan_id, project_key, status, mode, complete, is_latest_good, started_at, ended_at

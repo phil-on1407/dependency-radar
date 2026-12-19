@@ -52,7 +52,7 @@ pub fn observe_installed_npm(
                 observed_lookup_key: None,
                 observed_at: observed_at.to_string(),
                 source_location: RelativeSourceLocation::new(
-                    &format!("{}/package.json", occ.relative_locator),
+                    format!("{}/package.json", occ.relative_locator),
                     None,
                     None,
                     None,

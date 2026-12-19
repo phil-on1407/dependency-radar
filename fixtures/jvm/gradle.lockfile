@@ -1,0 +1,2 @@
+org.test:core:1.2.3=compileClasspath,runtimeClasspath
+empty=test

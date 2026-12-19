@@ -1,0 +1,14 @@
+version=1
+[[package]]
+name="my_app"
+version="1.0"
+source={editable="."}
+dependencies=[{name="My_Lib",version="1.0rc1",marker="python_version < '3.12'",extra=["speed"]},{name="my-lib",version="1.0.post2",marker="python_version >= '3.12'"}]
+[[package]]
+name="My_Lib"
+version="1.0rc1"
+source={registry="https://pypi.org/simple"}
+[[package]]
+name="my-lib"
+version="1.0.post2"
+source={registry="https://private.invalid/simple"}

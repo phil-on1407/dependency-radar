@@ -1,0 +1,47 @@
+lockfileVersion: '9.0'
+
+patchedDependencies:
+  shared@1.0.0:
+    hash: abc123
+    path: patches/shared.patch
+
+importers:
+  apps/a:
+    dependencies:
+      widget:
+        specifier: npm:@demo/widget@^2
+        version: '@demo/widget@2.0.0(host@1.0.0)'
+    optionalDependencies:
+      local: {specifier: 'workspace:*', version: 'link:../../packages/local'}
+  apps/b:
+    devDependencies:
+      '@demo/widget':
+        specifier: ^2
+        version: 2.0.0(host@2.0.0)
+    dependencies:
+      local: {specifier: 'workspace:*', version: 'link:../../packages/local'}
+  packages/local: {}
+
+packages:
+  '@demo/widget@2.0.0':
+    resolution: {tarball: 'https://registry.npmjs.org/@demo/widget/-/widget-2.0.0.tgz'}
+    peerDependencies: {host: '*'}
+  host@1.0.0:
+    resolution: {integrity: sha512-example}
+  host@2.0.0:
+    resolution: {tarball: 'https://private.invalid/host.tgz'}
+  shared@1.0.0:
+    resolution: {integrity: sha512-example}
+
+snapshots:
+  '@demo/widget@2.0.0(host@1.0.0)':
+    dependencies:
+      host: 1.0.0
+      shared: 1.0.0(patch_hash=abc123)
+  '@demo/widget@2.0.0(host@2.0.0)':
+    dependencies:
+      host: 2.0.0
+      shared: 1.0.0(patch_hash=abc123)
+  host@1.0.0: {}
+  host@2.0.0: {}
+  shared@1.0.0(patch_hash=abc123): {}

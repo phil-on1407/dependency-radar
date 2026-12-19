@@ -1,0 +1,7 @@
+[[package]]
+name="My_Lib"
+version="1.0.post2"
+groups=["test"]
+markers="python_version >= '3.11'"
+[metadata]
+lock-version="2.1"

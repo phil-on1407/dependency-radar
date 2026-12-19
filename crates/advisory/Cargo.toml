@@ -18,3 +18,7 @@ chrono.workspace = true
 thiserror.workspace = true
 ureq.workspace = true
 flate2.workspace = true
+rusqlite.workspace = true
+sha2.workspace = true
+hex.workspace = true
+pep440_rs = "0.7"

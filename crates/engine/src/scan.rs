@@ -7,16 +7,17 @@ use philon_radar_core::{
     authorize_outbound_keys, stable_id, Advisory, AdvisoryLookup, CoverageSummary,
     DiagnosticIssue, DiagnosticLevel, EnvelopeStatus, EvidenceState, Finding,
     LocalInstallationState, LookupCoverageStatus, LookupResult, ProjectConsentPolicy,
-    ProtocolEnvelope, QueryCoverageEntry, ReviewStatus, ScanCounts, ScanMetadata, ScanMode,
-    ScanReport, SeverityValue, SourceFreshness, SourceStatus, OSV_API_DESTINATION,
+    ProgressEvent, ProgressStage, ProtocolEnvelope, QueryCoverageEntry, ReviewStatus, ScanCounts, ScanMetadata, ScanMode,
+    ScanReport, SeverityValue, SourceClassification, SourceFreshness, SourceStatus,
+    OSV_API_DESTINATION,
     PROTOCOL_SCHEMA_VERSION,
 };
 use philon_radar_local::{
     discover_repository, observe_installed_npm, read_bounded_file, CancellationFlag,
-    DiscoveryLimits, RecognizedFormat,
+    DiscoveredFile, DiscoveryLimits, RecognizedFormat,
 };
 use philon_radar_parsers::{
-    parse_gemfile_lock, parse_npm_workspace_lockfiles, DEFAULT_MAX_PATHS_PER_TARGET,
+    parse_gemfile_lock, parse_npm_workspace_lockfiles, parse_pnpm_lockfile, ParsedInventory, DEFAULT_MAX_PATHS_PER_TARGET,
 };
 use philon_radar_storage::Storage;
 use sha2::{Digest, Sha256};
@@ -46,59 +47,37 @@ pub struct RepositoryScanOptions<'a> {
     pub cancel: &'a CancellationFlag,
 }
 
-/// Executes a bounded read-only repository scan across discovery, npm v2/v3 parsing,
-/// optional local drift observation, strict outbound consent gating, and optional SQLite storage.
-/// Demo fixture mode is strictly rejected here to keep samples isolated from real scans.
-pub fn run_repository_scan(
-    opts: RepositoryScanOptions<'_>,
-) -> Result<ProtocolEnvelope<ScanReport>, EngineError> {
-    if opts.mode == ScanMode::DemoFixture {
-        return Err(EngineError::FixtureFallbackForbidden);
-    }
-
-    let started_at = Utc::now().to_rfc3339();
-    let project_key = project_key_for_root(opts.root)?;
-    let scan_id = stable_id("scan", &[&project_key, &started_at]);
-    let request_id = stable_id("req", &[&scan_id]);
-
-    let limits = DiscoveryLimits::default();
-    let preview = discover_repository(opts.root, limits, opts.cancel)
-        .map_err(|e| EngineError::Lookup(e.to_string()))?;
-
-    let mut issues: Vec<DiagnosticIssue> = preview.issues.clone();
-
-    if preview.canceled || opts.cancel.is_canceled() {
-        let ended_at = Utc::now().to_rfc3339();
-        return Ok(canceled_envelope(
-            request_id,
-            scan_id,
-            project_key,
-            preview.root_display_name,
-            opts.mode,
-            started_at,
-            ended_at,
-            issues,
-        ));
-    }
-
+pub(crate) fn read_inventory(
+    root: &Path,
+    project_key: &str,
+    files: &[DiscoveredFile],
+    max_bytes: u64,
+    cancel: &CancellationFlag,
+    mut progress: impl FnMut(usize),
+) -> (ParsedInventory, BTreeMap<String, String>) {
+    let mut issues = Vec::new();
     // Group discovered npm manifests and lockfiles per workspace directory.
     let mut manifests_by_dir: BTreeMap<String, String> = BTreeMap::new();
     let mut lockfiles_by_dir: BTreeMap<String, String> = BTreeMap::new();
-    let mut ruby_lockfiles: Vec<(String, String)> = Vec::new();
+    let mut other = Vec::new();
+    let mut adjacent: BTreeMap<String,BTreeMap<String,String>> = BTreeMap::new();
     let mut lockfile_hashes: BTreeMap<String, String> = BTreeMap::new();
 
-    for file in &preview.supported_files {
+    for (i, file) in files.iter().enumerate() {
+        if cancel.is_canceled() { break; }
+        if files.len() <= 20 || i % 20 == 0 { progress(i); }
+        if cancel.is_canceled() { break; }
         let dir = file
             .relative_path
             .rsplit_once('/')
             .map(|(d, _)| d.to_string())
             .unwrap_or_else(|| ".".to_string());
-        let content = match read_bounded_file(opts.root, &file.relative_path, limits.max_file_bytes) {
+        let content = match read_bounded_file(root, &file.relative_path, max_bytes) {
             Ok(c) => c,
             Err(err) => {
                 issues.push(DiagnosticIssue {
                     code: "read_file_failed".to_string(),
-                    level: DiagnosticLevel::Warning,
+                    level: DiagnosticLevel::Error,
                     message: format!("Skipped '{}': {err}", file.relative_path),
                     location: None,
                     retryable: false,
@@ -112,22 +91,80 @@ pub fn run_repository_scan(
                 lockfiles_by_dir.insert(dir, content);
             }
             Some(RecognizedFormat::NpmManifest) => {
+                lockfile_hashes.insert(file.relative_path.clone(), hash_str(&content));
                 manifests_by_dir.insert(dir, content);
             }
-            Some(RecognizedFormat::RubyGemsLockfile) => {
+            Some(RecognizedFormat::RubyGemsLockfile | RecognizedFormat::PnpmLockfile) => {
                 lockfile_hashes.insert(file.relative_path.clone(), hash_str(&content));
-                ruby_lockfiles.push((file.relative_path.clone(), content));
+                let parsed = if file.format == Some(RecognizedFormat::PnpmLockfile) {
+                    parse_pnpm_lockfile(project_key, &content, &file.relative_path)
+                } else {
+                    parse_gemfile_lock(project_key, &content, &file.relative_path)
+                };
+                other.push(parsed);
             }
-            _ => {}
+            Some(_) => {
+                lockfile_hashes.insert(file.relative_path.clone(),hash_str(&content));
+                let name=file.relative_path.rsplit('/').next().unwrap();
+                adjacent.entry(dir).or_default().insert(name.into(),content);
+            }
+            None => {}
         }
     }
+    if !cancel.is_canceled() { progress(files.len()); }
+    let mut members = Vec::new();
+    let mut nested_cargo = BTreeSet::new();
+    for (dir, files) in &adjacent {
+        if let Some(manifest) = files.get("Cargo.toml").filter(|_| !files.contains_key("Cargo.lock")) {
+            let mut ancestor=dir.as_str();
+            while ancestor!="." {
+                ancestor=ancestor.rsplit_once('/').map_or(".", |(a,_)|a);
+                if adjacent.get(ancestor).is_some_and(|f|f.contains_key("Cargo.lock")){
+                    let rel=if ancestor=="."{dir.as_str()}else{&dir[ancestor.len()+1..]};
+                    nested_cargo.insert(dir.clone());
+                    members.push((ancestor.to_string(),format!("{rel}/Cargo.toml"),manifest.clone()));
+                    break;
+                }
+            }
+        }
+    }
+    for (dir,path,text) in members {
+        adjacent.entry(dir).or_default().insert(path,text);
+    }
+    for (dir,mut group) in adjacent {
+        if cancel.is_canceled() { break; }
+        if group.contains_key("yarn.lock") {
+            if let Some(manifest)=manifests_by_dir.get(&dir) {
+                group.insert("package.json".into(),manifest.clone());
+            }
+        }
+        for (manifest,lock) in [("Cargo.toml","Cargo.lock"),("composer.json","composer.lock"),("pyproject.toml","poetry.lock"),("go.sum","go.mod"),("pubspec.yaml","pubspec.lock")] {
+            if group.contains_key(manifest)&&!group.contains_key(lock)
+                && !(manifest=="Cargo.toml" && nested_cargo.contains(&dir))
+                && !(manifest=="pyproject.toml" && group.contains_key("uv.lock")){
+                issues.push(DiagnosticIssue{code:"missing_resolution".into(),level:DiagnosticLevel::Error,message:format!("Missing resolution for {manifest}. Selected versions are unknown."),location:None,retryable:false});
+            }
+        }
+        other.extend(philon_radar_parsers::parse_adjacent(project_key,&dir,&group));
+    }
 
+    // An importer already accounts for its manifest. Keep independent npm locks.
+    for parsed in &other {
+        for occ in &parsed.occurrences {
+            if occ.ecosystem == "npm" && occ.relative_locator.is_empty()
+                && !lockfiles_by_dir.contains_key(&occ.workspace)
+            {
+                manifests_by_dir.remove(&occ.workspace);
+            }
+        }
+    }
     let mut dirs: BTreeSet<String> = BTreeSet::new();
     dirs.extend(manifests_by_dir.keys().cloned());
     dirs.extend(lockfiles_by_dir.keys().cloned());
 
     let mut inputs: Vec<(String, Option<String>, Option<String>)> = Vec::new();
     for dir in dirs {
+        if cancel.is_canceled() { break; }
         let lock_rel = if dir == "." {
             "package-lock.json".to_string()
         } else {
@@ -145,22 +182,123 @@ pub fn run_repository_scan(
         .map(|(p, m, l)| (p.as_str(), m.as_deref(), l.as_deref()))
         .collect();
 
-    let mut inventory = parse_npm_workspace_lockfiles(&project_key, &borrowed);
-    issues.extend(inventory.issues.clone());
+    let mut inventory = parse_npm_workspace_lockfiles(project_key, &borrowed);
+    let mut versions = BTreeSet::new();
+    if !inputs.is_empty() || other.is_empty() {
+        versions.insert(inventory.parser_version.clone());
+    }
+    inventory.issues.extend(issues);
+    for parsed in other {
+        versions.insert(parsed.parser_version);
+        inventory.issues.extend(parsed.issues);
+        inventory.root_id = inventory.root_id.or(parsed.root_id);
+        inventory.occurrences.extend(parsed.occurrences);
+        inventory.edges.extend(parsed.edges);
+        inventory.reverse_edges.extend(parsed.reverse_edges);
+    }
+    inventory.parser_version = versions.into_iter().collect::<Vec<_>>().join(", ");
+    (inventory, lockfile_hashes)
+}
 
-    for (rel_path, content) in ruby_lockfiles {
-        let ruby_inv = parse_gemfile_lock(&project_key, &content, &rel_path);
-        issues.extend(ruby_inv.issues);
-        if inventory.root_id.is_none() {
-            inventory.root_id = ruby_inv.root_id;
-        }
-        inventory.occurrences.extend(ruby_inv.occurrences);
-        inventory.edges.extend(ruby_inv.edges);
-        for (k, v) in ruby_inv.reverse_edges {
-            inventory.reverse_edges.entry(k).or_default().extend(v);
-        }
+/// Executes a bounded read-only repository scan across discovery, lockfile parsing,
+/// optional local drift observation, strict outbound consent gating, and optional SQLite storage.
+/// Demo fixture mode is strictly rejected here to keep samples isolated from real scans.
+pub fn run_repository_scan(
+    opts: RepositoryScanOptions<'_>,
+) -> Result<ProtocolEnvelope<ScanReport>, EngineError> {
+    scan_with_progress(opts, None, |_| {})
+}
+
+pub fn scan_with_index(opts: RepositoryScanOptions<'_>, db: &Path) -> Result<ProtocolEnvelope<ScanReport>, EngineError> {
+    scan_with_progress(opts, Some(db), |_| {})
+}
+
+/// Emit measured, per-stage counts only. No package names, paths or source data
+/// cross the progress channel.
+pub fn scan_with_progress(
+    opts: RepositoryScanOptions<'_>,
+    index_path: Option<&Path>,
+    mut send: impl FnMut(ProgressEvent),
+) -> Result<ProtocolEnvelope<ScanReport>, EngineError> {
+    if index_path.is_some() && (opts.mode != ScanMode::OfflineIndex || opts.lookup.is_some()) {
+        return Err(EngineError::Lookup("Use offline-index mode without a second source.".into()));
+    }
+    if opts.mode == ScanMode::DemoFixture {
+        return Err(EngineError::FixtureFallbackForbidden);
     }
 
+    let started_at = Utc::now().to_rfc3339();
+    let project_key = project_key_for_root(opts.root)?;
+    let scan_id = stable_id("scan", &[&project_key, &started_at]);
+    let request_id = stable_id("req", &[&scan_id]);
+
+    let mut sequence = 0;
+    let mut report = |stage, completed: usize, total: Option<usize>, message: &str| {
+        sequence += 1;
+        send(ProgressEvent {
+            schema_version: PROTOCOL_SCHEMA_VERSION.into(),
+            request_id: request_id.clone(),
+            scan_id: scan_id.clone(),
+            sequence,
+            stage,
+            completed: completed as u64,
+            total: total.map(|n| n as u64),
+            message: message.into(),
+        });
+    };
+    report(ProgressStage::Discovering, 0, None, "Looking for dependency files");
+    let limits = DiscoveryLimits::default();
+    let preview = discover_repository(opts.root, limits, opts.cancel)
+        .map_err(|e| EngineError::Lookup(e.to_string()))?;
+
+    let mut issues: Vec<DiagnosticIssue> = preview.issues.clone();
+
+    if preview.canceled || opts.cancel.is_canceled() {
+        report(ProgressStage::Canceled, 0, None, "Scan canceled");
+        let ended_at = Utc::now().to_rfc3339();
+        return Ok(canceled_envelope(
+            request_id,
+            scan_id,
+            project_key,
+            preview.root_display_name,
+            opts.mode,
+            started_at,
+            ended_at,
+            issues,
+        ));
+    }
+
+    let (mut inventory, lockfile_hashes) = read_inventory(
+        opts.root, &project_key, &preview.supported_files, limits.max_file_bytes,
+        opts.cancel, |read| report(ProgressStage::Parsing, read, Some(preview.supported_files.len()), "Reading dependency files"),
+    );
+    issues.append(&mut inventory.issues);
+    for file in &preview.unavailable_entries {
+        if file.format.is_some() {
+            issues.push(DiagnosticIssue {
+                code: "dependency_file_unavailable".into(),
+                level: DiagnosticLevel::Error,
+                message: "Could not read dependency file. Check file access and the 16 MiB size limit.".into(),
+                location: philon_radar_core::RelativeSourceLocation::new(&file.relative_path, None, None, None).ok(),
+                retryable: true,
+            });
+        }
+    }
+    let scope = inventory.occurrences.iter().map(|o| o.ecosystem.as_str())
+        .collect::<BTreeSet<_>>().into_iter().collect::<Vec<_>>().join(", ");
+
+    if opts.cancel.is_canceled(){
+        report(ProgressStage::Canceled, 0, None, "Scan canceled");
+        return Ok(canceled_envelope(request_id,scan_id,project_key,preview.root_display_name,opts.mode,started_at,Utc::now().to_rfc3339(),issues));
+    }
+    report(ProgressStage::Resolving, inventory.occurrences.len(), None, "Resolving dependency paths");
+    if inventory.occurrences.is_empty() && issues.is_empty() {
+        issues.push(DiagnosticIssue {
+            code: "empty_inventory".into(), level: DiagnosticLevel::Warning,
+            message: "No supported dependency inventory found. Select the folder containing your manifest and lockfile.".into(),
+            location: None, retryable: false,
+        });
+    }
     if opts.check_installed {
         let _drift = observe_installed_npm(opts.root, &mut inventory.occurrences, &Utc::now().to_rfc3339());
     }
@@ -172,7 +310,10 @@ pub fn run_repository_scan(
     let mut failed_count = 0u64;
     let mut excluded_count = 0u64;
     let mut not_requested_count = 0u64;
-    let mut unresolved_count = 0u64;
+    let mut unresolved_count = issues.iter().filter(|i| {
+        i.level == DiagnosticLevel::Error && !i.code.ends_with("unsupported_version")
+    }).count() as u64;
+    let unsupported_versions = issues.iter().filter(|i| i.code.ends_with("unsupported_version")).count() as u64;
     let mut sources = Vec::new();
     let mut affected_occ_ids: BTreeSet<String> = BTreeSet::new();
     let mut affected_versions: BTreeSet<String> = BTreeSet::new();
@@ -185,6 +326,11 @@ pub fn run_repository_scan(
         path_lower_bound = true;
     }
 
+    let local_index = if let Some(path) = index_path {
+        report(ProgressStage::QueryingAdvisories, 0, None, "Opening the offline advisory index");
+        Some(crate::offline::Index::open(path).and_then(|db| db.load(Utc::now().timestamp())).map_err(EngineError::Lookup)?)
+    } else { None };
+    let index = local_index.as_ref();
     let dest = if opts.destination.is_empty() {
         OSV_API_DESTINATION
     } else {
@@ -224,7 +370,11 @@ pub fn run_repository_scan(
         });
     } else {
         // Enforce backend consent allowlist strictly before ANY outbound lookup call.
-        let decision = authorize_outbound_keys(dest, &inventory.occurrences, opts.consent_policy)
+        let local_policy = if index.is_some() {
+            let preview=philon_radar_core::build_outbound_preview(dest,&inventory.occurrences,None).map_err(|e|EngineError::Lookup(e.to_string()))?;
+            Some(ProjectConsentPolicy{project_key:project_key.clone(),destination:dest.into(),duration:philon_radar_core::ConsentDuration::OneTime,approved_keys:preview.candidate_public_keys.into_iter().collect(),revoked:false})
+        }else{None};
+        let decision = authorize_outbound_keys(dest, &inventory.occurrences, local_policy.as_ref().or(opts.consent_policy).filter(|p| p.project_key == project_key))
             .map_err(|e| EngineError::Lookup(e.to_string()))?;
 
         for ex in &decision.excluded_entries {
@@ -247,16 +397,13 @@ pub fn run_repository_scan(
 
         for blocked in &decision.blocked_unseen_keys {
             unresolved_count += 1;
+            let (ecosystem, package) = blocked.split_once('/').unwrap_or(("npm", blocked));
+            let (name, version) = package.rsplit_once('@').unwrap_or((package, "unresolved"));
             coverage_entries.push(QueryCoverageEntry {
                 query_key: blocked.clone(),
-                ecosystem: blocked.split('/').next().unwrap_or("npm").to_string(),
-                package_name: blocked
-                    .split('/')
-                    .nth(1)
-                    .and_then(|s| s.split('@').next())
-                    .unwrap_or("unknown")
-                    .to_string(),
-                version: blocked.split('@').nth(1).map(str::to_string),
+                ecosystem: ecosystem.into(),
+                package_name: name.into(),
+                version: Some(version.into()),
                 status: LookupCoverageStatus::Unresolved,
                 reason: Some(if decision.revoked {
                     "Project outbound consent was revoked.".to_string()
@@ -269,12 +416,17 @@ pub fn run_repository_scan(
             });
         }
 
-        if let Some(lookup) = opts.lookup {
+        if let Some(lookup) = index.map(|i|i as &dyn AdvisoryLookup).or(opts.lookup) {
             sources.push(lookup.source_status());
             if !decision.authorized_keys.is_empty() {
+                let total = decision.authorized_keys.len();
+                let message = if index.is_some() { "Checking offline advisories" } else { "Checking approved advisory keys" };
+                report(ProgressStage::QueryingAdvisories, 0, Some(total), message);
                 let responses = lookup.query_keys(&decision.authorized_keys);
                 let mut hits: BTreeMap<(String, String, String), Vec<String>> = BTreeMap::new();
-                for key in &decision.authorized_keys {
+                for (i, key) in decision.authorized_keys.iter().enumerate() {
+                    if opts.cancel.is_canceled() { break; }
+                    if i > 0 && i % 20 == 0 { report(ProgressStage::QueryingAdvisories, i, Some(total), message); }
                     let formatted = key.formatted();
                     match responses.get(&formatted) {
                         Some(LookupResult::Ok { advisory_ids }) => {
@@ -291,10 +443,20 @@ pub fn run_repository_scan(
                             });
                             for adv_id in advisory_ids {
                                 if let Ok(adv) = lookup.fetch_advisory(adv_id) {
+                                    if adv.withdrawn.is_some() { continue; }
                                     advisories_map.entry(adv_id.clone()).or_insert(adv);
+                                } else if let Some(entry)=coverage_entries.last_mut(){
+                                    if entry.status==LookupCoverageStatus::Checked {
+                                        checked_count-=1;
+                                        failed_count+=1;
+                                        entry.status=LookupCoverageStatus::Failed;
+                                        entry.reason=Some("Advisory details are unavailable. Match pending review.".into());
+                                        entry.retryable=true;
+                                    }
                                 }
                                 for occ in &inventory.occurrences {
-                                    if occ.ecosystem == key.ecosystem
+                                    if occ.source_classification == SourceClassification::PublicRegistry
+                                        && occ.ecosystem == key.ecosystem
                                         && occ.canonical_name == key.canonical_name
                                         && occ.version.exact_value() == Some(key.exact_version.as_str())
                                     {
@@ -322,7 +484,8 @@ pub fn run_repository_scan(
                                 last_known_evidence: None,
                             });
                             for occ in &inventory.occurrences {
-                                if occ.ecosystem == key.ecosystem
+                                if occ.source_classification == SourceClassification::PublicRegistry
+                                    && occ.ecosystem == key.ecosystem
                                     && occ.canonical_name == key.canonical_name
                                     && occ.version.exact_value() == Some(key.exact_version.as_str())
                                 {
@@ -366,7 +529,11 @@ pub fn run_repository_scan(
                     }
                 }
 
+                if !opts.cancel.is_canceled() {
+                    report(ProgressStage::QueryingAdvisories, total, Some(total), message);
+                }
                 for ((ecosystem, pkg, adv_id), mut occ_ids) in hits {
+                    if opts.cancel.is_canceled() { break; }
                     occ_ids.sort();
                     occ_ids.dedup();
                     let mut paths = Vec::new();
@@ -402,7 +569,7 @@ pub fn run_repository_scan(
                         affected_paths: paths,
                         unknown_paths: vec![],
                         path_count_is_lower_bound: path_lower_bound,
-                        evidence_state: EvidenceState::Affected,
+                        evidence_state: if adv.is_some(){EvidenceState::Affected}else{EvidenceState::Unverified},
                         severity: adv
                             .and_then(|a| a.severities.first().cloned())
                             .unwrap_or(SeverityValue::Unavailable {
@@ -419,12 +586,12 @@ pub fn run_repository_scan(
             // Live OSV client is wired in step 13; never fall back to demo fixtures.
             sources.push(SourceStatus {
                 source_id: "osv-unavailable".to_string(),
-                display_name: "OSV live client unavailable".to_string(),
+                display_name: if decision.blocked_unseen_keys.is_empty() { "OSV lookup unavailable" } else { "OSV approval required" }.into(),
                 revision: None,
                 freshness: SourceFreshness::Unavailable,
                 updated_at: None,
                 is_sample: false,
-                note: Some("Live advisory lookup client is scheduled for step 13.".to_string()),
+                note: Some("No live lookup was made. Review OSV approval for this project.".into()),
             });
             for key in &decision.authorized_keys {
                 failed_count += 1;
@@ -442,10 +609,15 @@ pub fn run_repository_scan(
         }
     }
 
+    if opts.cancel.is_canceled(){
+        report(ProgressStage::Canceled, 0, None, "Scan canceled");
+        return Ok(canceled_envelope(request_id,scan_id,project_key,preview.root_display_name,opts.mode,started_at,Utc::now().to_rfc3339(),issues));
+    }
+    report(ProgressStage::Analyzing, inventory.edges.len(), None, "Summarizing dependency relationships");
     coverage_entries.sort_by(|a, b| a.query_key.cmp(&b.query_key));
 
-    let complete = opts.mode == ScanMode::LocalOnly
-        || (failed_count == 0 && unresolved_count == 0);
+    let complete = !inventory.occurrences.is_empty() && failed_count == 0 && unresolved_count == 0 && unsupported_versions == 0
+        && (opts.mode == ScanMode::LocalOnly || checked_count > 0);
     let status = if complete {
         EnvelopeStatus::Completed
     } else {
@@ -475,18 +647,18 @@ pub fn run_repository_scan(
     let ended_at = Utc::now().to_rfc3339();
     let envelope = ProtocolEnvelope {
         schema_version: PROTOCOL_SCHEMA_VERSION.to_string(),
-        request_id,
-        scan_id,
+        request_id: request_id.clone(),
+        scan_id: scan_id.clone(),
         status,
         coverage: CoverageSummary {
-            scope_description: "npm".to_string(),
+            scope_description: scope.to_string(),
             denominator: checked_count + failed_count + unresolved_count,
             checked_count,
             failed_count,
             unresolved_count,
-            unsupported_count: preview.unsupported_files.len() as u64,
+            unsupported_count: preview.unsupported_files.len() as u64 + unsupported_versions,
             excluded_count,
-            stale_count: 0,
+            stale_count: if sources.iter().any(|s|s.freshness==SourceFreshness::Stale){failed_count}else{0},
             not_requested_count,
             complete,
             entries: coverage_entries,
@@ -496,7 +668,7 @@ pub fn run_repository_scan(
             scan: ScanMetadata {
                 project_key: project_key.clone(),
                 project_name: portable_project_name.clone(),
-                scope_description: "npm".to_string(),
+                scope_description: scope.to_string(),
                 lockfile_hashes,
                 parser_version: inventory.parser_version,
                 started_at,
@@ -524,13 +696,20 @@ pub fn run_repository_scan(
     };
 
     if let Some(store) = opts.storage {
+        report(ProgressStage::Persisting, 0, None, "Saving the local snapshot");
+        if opts.cancel.is_canceled() {
+            report(ProgressStage::Canceled, 0, None, "Scan canceled");
+            return Ok(canceled_envelope(request_id, scan_id, project_key, preview.root_display_name, opts.mode, envelope.payload.scan.started_at, Utc::now().to_rfc3339(), envelope.issues));
+        }
         let root_str = fs::canonicalize(opts.root)
             .map(|p| p.to_string_lossy().to_string())
             .unwrap_or_default();
-        let _ = store.upsert_project(&project_key, &preview.root_display_name, &root_str);
-        let _ = store.save_scan_snapshot(&envelope);
+        store.upsert_project(&project_key, &preview.root_display_name, &root_str).map_err(|_|EngineError::Lookup("Cannot save project.".into()))?;
+        store.save_scan_snapshot(&envelope).map_err(|_|EngineError::Lookup("Cannot save scan history.".into()))?;
     }
 
+    report(ProgressStage::Completed, envelope.payload.occurrences.len(), None,
+        if complete { "Scan finished" } else { "Scan finished with partial coverage" });
     Ok(envelope)
 }
 

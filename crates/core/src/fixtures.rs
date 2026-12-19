@@ -177,11 +177,24 @@ impl FixtureCaseReader {
     /// Reads only `{case}/package.json`, `{case}/package-lock.json`, `{case}/source.json`,
     /// and the shared `advisory.json`. Intentionally never touches `expected.json`.
     pub fn load(fixtures_dir: &Path, case_id: DemoCaseId) -> Result<FixtureCaseData, FixtureError> {
-        let case_dir = fixtures_dir.join(case_id.as_str());
-        let manifest_json = read_text(&case_dir.join("package.json"))?;
-        let lockfile_json = read_text(&case_dir.join("package-lock.json"))?;
-        let source_raw = read_text(&case_dir.join("source.json"))?;
-        let advisory_raw = read_text(&fixtures_dir.join("advisory.json"))?;
+        let (manifest_json, lockfile_json, source_raw, advisory_raw) = if fixtures_dir.as_os_str().is_empty() {
+            macro_rules! bundled {
+                ($case:literal) => {(
+                    include_str!(concat!("../../../examples/scan-cases/", $case,"/package.json")).to_string(),
+                    include_str!(concat!("../../../examples/scan-cases/", $case,"/package-lock.json")).to_string(),
+                    include_str!(concat!("../../../examples/scan-cases/", $case,"/source.json")).to_string(),
+                    include_str!("../../../examples/scan-cases/advisory.json").to_string(),
+                )}
+            }
+            match case_id {
+                DemoCaseId::A=>bundled!("A"),DemoCaseId::B=>bundled!("B"),
+                DemoCaseId::C=>bundled!("C"),DemoCaseId::D=>bundled!("D"),
+            }
+        }else{
+            let case_dir=fixtures_dir.join(case_id.as_str());
+            (read_text(&case_dir.join("package.json"))?,read_text(&case_dir.join("package-lock.json"))?,
+             read_text(&case_dir.join("source.json"))?,read_text(&fixtures_dir.join("advisory.json"))?)
+        };
 
         let source: FixtureSourceFile =
             serde_json::from_str(&source_raw).map_err(|source| FixtureError::Json {

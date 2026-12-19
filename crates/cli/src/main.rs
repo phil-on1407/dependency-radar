@@ -1,3 +1,4 @@
+mod ci;
 use std::io::{self, Write};
 use std::path::PathBuf;
 use std::process::ExitCode;
@@ -42,6 +43,16 @@ struct Cli {
 
 #[derive(Debug, Subcommand)]
 enum Commands {
+    /// Produce local SARIF 2.1.0 with optional owner policy and baseline.
+    Ci { #[arg(long)] input:PathBuf, #[arg(long)] policy:Option<PathBuf>, #[arg(long)] baseline:Option<PathBuf> },
+    /// Opt into local JavaScript and TypeScript syntax review.
+    Usage { #[arg(long)] path:PathBuf, #[arg(long)] package:String },
+    /// Export a CycloneDX inventory, or compare a matching build document.
+    Sbom { #[arg(long)] input:PathBuf, #[arg(long)] artifact:String, #[arg(long)] build:Option<PathBuf> },
+    /// Preview, import, inspect (status) or clear a private offline index.
+    Index { operation:String, #[arg(long)] db:PathBuf, #[arg(long)] input:Option<PathBuf>, #[arg(long)] sha256:Option<String> },
+    /// Read a selected NuGet project.assets.json file without private restore paths.
+    Assets { #[arg(long)] input: PathBuf },
     /// Print application version, brand identity, and protocol version.
     Version {
         /// Emit version metadata as JSON on stdout.
@@ -73,6 +84,9 @@ enum Commands {
         /// External consent policy JSON file (must reside outside the scanned repository).
         #[arg(long)]
         consent_file: Option<PathBuf>,
+        /// Previously reviewed private index database for offline-index mode.
+        #[arg(long)]
+        index: Option<PathBuf>,
         /// Optional deterministic offline advisory dataset JSON file (distinct from demo fixtures).
         #[arg(long)]
         advisory_dataset: Option<PathBuf>,
@@ -164,7 +178,7 @@ enum Commands {
         #[arg(long)]
         scanned_root: Option<PathBuf>,
         /// Export format (json or markdown).
-        #[arg(long, default_value = "markdown")]
+        #[arg(long, visible_alias = "format", default_value = "markdown")]
         report_format: String,
         /// Allow overwriting an existing export file.
         #[arg(long)]
@@ -225,11 +239,20 @@ fn resolve_fixtures_dir(explicit: Option<PathBuf>) -> Result<PathBuf, String> {
             return Ok(dir);
         }
     }
-    let cwd_candidate = PathBuf::from("examples/scan-cases");
-    if cwd_candidate.is_dir() {
-        return Ok(cwd_candidate);
-    }
-    Err("Could not locate examples/scan-cases. Pass --fixtures-dir <path>.".to_string())
+    Ok(PathBuf::new())
+}
+
+fn read_scan(path:&std::path::Path)->Result<ProtocolEnvelope<ScanReport>,String>{
+    philon_radar_core::parse_protocol_envelope(&read_input(path)?).map_err(|_|"Invalid scan envelope or unsupported protocol.".into())
+}
+fn read_input(path: &std::path::Path) -> Result<String,String> {
+    use std::io::Read;
+    let file=std::fs::File::open(path).map_err(|_|"Cannot open input file.")?;
+    if !file.metadata().map_err(|_|"Cannot inspect input.")?.is_file(){return Err("Expected a regular file.".into())}
+    let mut text=String::new();
+    file.take(16*1024*1024+1).read_to_string(&mut text).map_err(|_|"Invalid UTF-8 input.")?;
+    if text.len()>16*1024*1024{return Err("Input exceeds 16 MiB.".into())}
+    Ok(text)
 }
 
 fn write_json<T: serde::Serialize>(value: &T) -> Result<(), String> {
@@ -254,6 +277,35 @@ fn outcome_label(outcome: ComparisonOutcome) -> &'static str {
 
 fn run(cli: Cli) -> Result<u8, String> {
     match cli.command {
+        Commands::Ci{input,policy,baseline}=>{
+            let env=read_scan(&input)?;
+            if env.status==EnvelopeStatus::Canceled || env.payload.scan.canceled{return Ok(EXIT_CANCELED)}
+            let rules=policy.map(|path|serde_json::from_str::<ci::Policy>(&read_input(&path)?).map_err(|_|"Invalid owner policy.".to_string())).transpose()?;
+            let previous=baseline.as_deref().map(read_scan).transpose()?;
+            let (sarif,code)=ci::evaluate(&env,previous.as_ref(),rules)?;
+            write_json(&sarif)?; Ok(code)
+        }
+        Commands::Usage{path,package}=>{
+            let review=philon_radar_local::usage::review(&path,&package,true)?;
+            write_json(&review)?;
+            Ok(if review.skipped>0{EXIT_INCOMPLETE}else{EXIT_OK})
+        }
+        Commands::Sbom{input,artifact,build}=>{
+            let env=read_scan(&input)?;
+            let result=match build {
+                Some(path)=>philon_radar_core::sbom::compare(&env.payload,&artifact,&serde_json::from_str(&read_input(&path)?).map_err(|_|"Invalid build JSON.")?),
+                None=>philon_radar_core::sbom::export(&env.payload,&artifact),
+            }?;
+            write_json(&result)?; Ok(EXIT_OK)
+        }
+        Commands::Index {operation,db,input,sha256}=>{
+            write_json(&philon_radar_engine::index_action(&db,&operation,input.as_deref(),sha256.as_deref())?)?;
+            Ok(EXIT_OK)
+        }
+        Commands::Assets { input } => {
+            write_json(&philon_radar_engine::assets(&read_input(&input)?)?)?;
+            Ok(EXIT_OK)
+        }
         Commands::Version { json } => {
             let info = app_info();
             if json {
@@ -326,7 +378,7 @@ fn run(cli: Cli) -> Result<u8, String> {
             }
         }
         Commands::Scan {
-            path,
+            path,index,
             mode,
             consent_file,
             advisory_dataset,
@@ -342,6 +394,14 @@ fn run(cli: Cli) -> Result<u8, String> {
                 "offline-index" => ScanMode::OfflineIndex,
                 other => return Err(format!("Invalid scan mode '{other}'. Expected local-only, offline-index, or online.")),
             };
+            let target=std::fs::canonicalize(&path).map_err(|_|"Project root is not accessible.")?;
+            for file in db.iter().chain(index.iter()) {
+                let resolved=if file.exists(){std::fs::canonicalize(file)}else{
+                    let parent=file.parent().filter(|p|!p.as_os_str().is_empty()).unwrap_or(std::path::Path::new("."));
+                    std::fs::canonicalize(parent)
+                }.map_err(|_|"Choose an existing directory outside the target.")?;
+                if resolved.starts_with(&target)||file.is_symlink(){return Err("Keep scan history and indexes outside the scanned target.".into())}
+            }
             let project_key = project_key_for_root(&path).map_err(|e| e.to_string())?;
             let consent_policy = match consent_file {
                 Some(cf) => Some(
@@ -360,7 +420,7 @@ fn run(cli: Cli) -> Result<u8, String> {
                 None => None,
             };
             let cancel = CancellationFlag::new();
-            let envelope = run_repository_scan(RepositoryScanOptions {
+            let options = RepositoryScanOptions {
                 root: &path,
                 mode: scan_mode,
                 check_installed,
@@ -372,8 +432,11 @@ fn run(cli: Cli) -> Result<u8, String> {
                 lookup: lookup_ref,
                 storage: storage.as_mut(),
                 cancel: &cancel,
-            })
-            .map_err(|e| e.to_string())?;
+            };
+            let envelope=match index{
+                Some(db)=>philon_radar_engine::scan::scan_with_index(options,&db),
+                None=>run_repository_scan(options),
+            }.map_err(|e|e.to_string())?;
 
             match format {
                 OutputFormat::Json => write_json(&envelope)?,
@@ -395,6 +458,9 @@ fn run(cli: Cli) -> Result<u8, String> {
                         envelope.coverage.failed_count
                     )
                     .map_err(|e| e.to_string())?;
+                    for issue in &envelope.issues {
+                        writeln!(out, "{}: {}", issue.code, issue.message).map_err(|e| e.to_string())?;
+                    }
                     if envelope.payload.scan.mode == ScanMode::LocalOnly {
                         writeln!(out, "Advisory data has not been checked.").map_err(|e| e.to_string())?;
                     }
@@ -404,7 +470,7 @@ fn run(cli: Cli) -> Result<u8, String> {
             if envelope.status == EnvelopeStatus::Canceled {
                 Ok(EXIT_CANCELED)
             } else if envelope.status == EnvelopeStatus::Incomplete {
-                let _ = writeln!(io::stderr(), "Incomplete coverage: advisory lookup was incomplete or unavailable.");
+                let _ = writeln!(io::stderr(), "Incomplete coverage. Review scan issues and advisory lookup status.");
                 Ok(EXIT_INCOMPLETE)
             } else {
                 Ok(EXIT_OK)
@@ -753,10 +819,7 @@ fn run(cli: Cli) -> Result<u8, String> {
             overwrite,
             include_relative_paths,
         } => {
-            let raw = std::fs::read_to_string(&input)
-                .map_err(|e| format!("Failed to read input scan '{}': {e}", input.display()))?;
-            let env: ProtocolEnvelope<ScanReport> =
-                serde_json::from_str(&raw).map_err(|e| format!("Invalid scan envelope JSON: {e}"))?;
+            let env=read_scan(&input)?;
             let fmt = match report_format.as_str() {
                 "json" => ReportFormat::Json,
                 "markdown" | "md" => ReportFormat::Markdown,

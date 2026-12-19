@@ -116,8 +116,7 @@ pub fn redact_sensitive_text(input: &str) -> String {
 /// Escapes hostile characters for safe Markdown table cells (pipes, HTML markup, backticks, newlines).
 pub fn escape_markdown_cell(input: &str) -> String {
     redact_sensitive_text(input)
-        .replace('\r', " ")
-        .replace('\n', " ")
+        .replace(['\r','\n'], " ")
         .replace('|', "\\|")
         .replace('<', "&lt;")
         .replace('>', "&gt;")

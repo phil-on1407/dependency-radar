@@ -63,6 +63,16 @@ impl Default for MonitorScheduler {
     }
 }
 
+pub struct RefreshContext<'a> {
+    pub mode: ScanMode,
+    pub online: bool,
+    pub consent: Option<&'a ProjectConsentPolicy>,
+    pub has_unseen_public_identities: bool,
+    pub os_notifications_allowed: bool,
+    pub latest_source_revision: Option<&'a str>,
+    pub actionable_finding_delta: usize,
+}
+
 impl MonitorScheduler {
     pub fn new() -> Self {
         Self {
@@ -73,15 +83,10 @@ impl MonitorScheduler {
     pub fn evaluate_tick(
         &mut self,
         settings: &mut MonitorSettings,
-        mode: ScanMode,
-        online: bool,
-        consent: Option<&ProjectConsentPolicy>,
-        has_unseen_public_identities: bool,
-        os_notifications_allowed: bool,
-        latest_source_revision: Option<&str>,
-        actionable_finding_delta: usize,
+        context: RefreshContext<'_>,
         clock: &dyn Clock,
     ) -> MonitorCheckOutcome {
+        let RefreshContext{mode,online,consent,has_unseen_public_identities,os_notifications_allowed,latest_source_revision,actionable_finding_delta}=context;
         let now = clock.now_epoch_secs();
         let next_planned = if settings.daily_advisory_refresh {
             Some(
@@ -95,7 +100,7 @@ impl MonitorScheduler {
         };
 
         // Never issue background outbound queries in local-only mode.
-        if mode == ScanMode::LocalOnly {
+        if mode != ScanMode::AuthorizedOnline {
             return MonitorCheckOutcome {
                 should_query_advisories: false,
                 paused_reason: Some("Local-only mode active; zero outbound requests allowed.".to_string()),
@@ -106,7 +111,7 @@ impl MonitorScheduler {
         }
 
         if let Some(pol) = consent {
-            if pol.revoked {
+            if pol.revoked || pol.project_key != settings.project_key {
                 return MonitorCheckOutcome {
                     should_query_advisories: false,
                     paused_reason: Some("Outbound consent revoked; background refresh halted.".to_string()),
@@ -237,14 +242,20 @@ mod tests {
         let mut consent = active_consent();
 
         // Local-only mode emits zero outbound checks.
-        let local = sched.evaluate_tick(&mut settings, ScanMode::LocalOnly, true, Some(&consent), false, true, Some("rev-2"), 1, &clock);
+        let local = sched.evaluate_tick(&mut settings,RefreshContext {
+            mode:ScanMode::LocalOnly, online:true, consent:Some(&consent), has_unseen_public_identities:false, os_notifications_allowed:true,
+            latest_source_revision:Some("rev-2"), actionable_finding_delta:1
+        },&clock);
         assert!(!local.should_query_advisories);
         assert!(local.notification.is_none());
 
         // Overnight sleep (advance 25 hours) triggers wake check with changed advisory source even with identical files.
         clock.advance_secs(25 * 3600);
         // OS notifications denied -> in_app_fallback with privacy-preserving summary.
-        let wake = sched.evaluate_tick(&mut settings, ScanMode::AuthorizedOnline, true, Some(&consent), false, false, Some("rev-2"), 2, &clock);
+        let wake = sched.evaluate_tick(&mut settings,RefreshContext {
+            mode:ScanMode::AuthorizedOnline, online:true, consent:Some(&consent), has_unseen_public_identities:false, os_notifications_allowed:false,
+            latest_source_revision:Some("rev-2"), actionable_finding_delta:2
+        },&clock);
         assert!(wake.should_query_advisories);
         let notif = wake.notification.expect("expected deduplicated alert");
         assert_eq!(notif.channel, "in_app_fallback");
@@ -252,17 +263,26 @@ mod tests {
         assert!(!notif.body.contains("lodash"));
 
         // Duplicate notification with same revision & count is suppressed.
-        let dup = sched.evaluate_tick(&mut settings, ScanMode::AuthorizedOnline, true, Some(&consent), false, false, Some("rev-2"), 2, &clock);
+        let dup = sched.evaluate_tick(&mut settings,RefreshContext {
+            mode:ScanMode::AuthorizedOnline, online:true, consent:Some(&consent), has_unseen_public_identities:false, os_notifications_allowed:false,
+            latest_source_revision:Some("rev-2"), actionable_finding_delta:2
+        },&clock);
         assert!(dup.notification.is_none());
 
         // Unseen public identity pauses refresh for review.
-        let unseen = sched.evaluate_tick(&mut settings, ScanMode::AuthorizedOnline, true, Some(&consent), true, true, Some("rev-3"), 1, &clock);
+        let unseen = sched.evaluate_tick(&mut settings,RefreshContext {
+            mode:ScanMode::AuthorizedOnline, online:true, consent:Some(&consent), has_unseen_public_identities:true, os_notifications_allowed:true,
+            latest_source_revision:Some("rev-3"), actionable_finding_delta:1
+        },&clock);
         assert!(!unseen.should_query_advisories);
         assert!(unseen.requires_identity_review);
 
         // Consent revocation halts background refresh immediately.
         consent.revoke();
-        let revoked = sched.evaluate_tick(&mut settings, ScanMode::AuthorizedOnline, true, Some(&consent), false, true, Some("rev-4"), 1, &clock);
+        let revoked = sched.evaluate_tick(&mut settings,RefreshContext {
+            mode:ScanMode::AuthorizedOnline, online:true, consent:Some(&consent), has_unseen_public_identities:false, os_notifications_allowed:true,
+            latest_source_revision:Some("rev-4"), actionable_finding_delta:1
+        },&clock);
         assert!(!revoked.should_query_advisories);
         assert!(revoked.paused_reason.unwrap().contains("revoked"));
     }

@@ -115,7 +115,7 @@ pub struct DetailedAdvisoryRecord {
 
 #[derive(Debug, Clone)]
 pub enum DetailFetchOutcome {
-    Found(DetailedAdvisoryRecord),
+    Found(Box<DetailedAdvisoryRecord>),
     /// Missing or failed detail fetch keeps the batch hit visibly pending instead of dropping it.
     Missing {
         advisory_id: String,
@@ -257,7 +257,7 @@ pub fn parse_osv_vuln_json(bytes: &[u8], fallback_id: &str) -> DetailFetchOutcom
         .clone()
         .unwrap_or_else(|| "unknown".to_string());
 
-    DetailFetchOutcome::Found(DetailedAdvisoryRecord {
+    DetailFetchOutcome::Found(Box::new(DetailedAdvisoryRecord {
         advisory: Advisory {
             id: raw.id,
             source: "osv".to_string(),
@@ -280,5 +280,5 @@ pub fn parse_osv_vuln_json(bytes: &[u8], fallback_id: &str) -> DetailFetchOutcom
         related_ids: raw.related,
         explicit_versions,
         limits_seen,
-    })
+    }))
 }

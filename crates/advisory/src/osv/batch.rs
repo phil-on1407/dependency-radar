@@ -133,14 +133,13 @@ impl<'a> OsvBatchClient<'a> {
     ) -> BatchLookupReport {
         // Deduplicate while preserving deterministic fan-out mapping to original inputs.
         let mut unique_keys: Vec<LookupKey> = Vec::new();
-        let mut seen_idx: BTreeMap<String, usize> = BTreeMap::new();
+        let mut seen_keys = BTreeSet::new();
         let mut input_to_key: Vec<String> = Vec::with_capacity(keys.len());
 
         for key in keys {
             let formatted = key.formatted();
             input_to_key.push(formatted.clone());
-            if !seen_idx.contains_key(&formatted) {
-                seen_idx.insert(formatted, unique_keys.len());
+            if seen_keys.insert(formatted) {
                 unique_keys.push(key.clone());
             }
         }
@@ -316,7 +315,7 @@ impl<'a> OsvBatchClient<'a> {
             }
 
             let mut next_page_pending = Vec::new();
-            for ((key, _sent_tok), item) in batch.into_iter().zip(parsed.results.into_iter()) {
+            for ((key, _sent_tok), item) in batch.into_iter().zip(parsed.results) {
                 let f = key.formatted();
                 let hit_vec = hits_by_key.entry(f.clone()).or_default();
                 let id_set = seen_hit_ids.entry(f.clone()).or_default();

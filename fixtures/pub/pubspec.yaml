@@ -1,0 +1,5 @@
+name: example
+dependencies:
+  flutter: {sdk: flutter}
+dev_dependencies:
+  lint: ^2.0.0

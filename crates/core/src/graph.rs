@@ -144,7 +144,8 @@ pub fn build_why_installed_graph(
         let parents = incoming.get(current);
 
         let is_root = parents.map(|v| v.is_empty()).unwrap_or(true);
-        if is_root || state.has_cycle || state.chain.len() >= 16 {
+        let importer = occ_by_id.get(current).is_some_and(|o| o.relative_locator.is_empty());
+        if importer || is_root || state.has_cycle || state.chain.len() >= 16 {
             let mut forward_ids: Vec<String> = state.chain.iter().rev().map(|s| (*s).to_string()).collect();
             let mut labels = Vec::with_capacity(forward_ids.len());
             let mut segments = Vec::with_capacity(forward_ids.len());
@@ -194,7 +195,9 @@ pub fn build_why_installed_graph(
                     unknown_origin,
                 });
             }
-            continue;
+            if is_root || state.has_cycle || state.chain.len() >= 16 {
+                continue;
+            }
         }
 
         for edge in parents.unwrap() {
@@ -254,7 +257,7 @@ pub fn build_why_installed_graph(
     for oid in &kept_node_ids {
         if let Some(occ) = occ_by_id.get(oid.as_str()).copied() {
             let deg = in_degree.get(oid.as_str()).copied().unwrap_or(0);
-            let is_root = deg == 0 && occ.relative_locator.is_empty();
+            let is_root = occ.relative_locator.is_empty();
             let is_unknown_origin = deg == 0 && !occ.relative_locator.is_empty();
             nodes.push(GraphNode {
                 id: occ.id.clone(),

@@ -139,7 +139,7 @@ pub fn build_dependency_tree(report: &ScanReport, max_nodes: usize) -> BoundedTr
     let mut roots: Vec<&Occurrence> = report
         .occurrences
         .iter()
-        .filter(|o| in_degree.get(o.id.as_str()).copied().unwrap_or(0) == 0)
+        .filter(|o| o.relative_locator.is_empty() || in_degree.get(o.id.as_str()).copied().unwrap_or(0) == 0)
         .collect();
     roots.sort_by(|a, b| a.workspace.cmp(&b.workspace).then_with(|| a.id.cmp(&b.id)));
 
@@ -279,7 +279,7 @@ pub fn build_dependency_tree(report: &ScanReport, max_nodes: usize) -> BoundedTr
                     parent_path_id: Some(path_id.clone()),
                     segments: next_segments,
                     depth: frame.depth + 1,
-                    edge_kind: Some(edge.kind),
+                    edge_kind: frame.edge_kind.filter(|k| matches!(k, EdgeKind::Dev | EdgeKind::Optional)).or(Some(edge.kind)),
                     alias,
                     source_locator: Some(edge.source_location.file.clone()),
                     source_line_span: span,

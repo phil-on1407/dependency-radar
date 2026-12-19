@@ -78,7 +78,7 @@ impl AdvisoryLookup for CapturingLookup {
     }
 
     fn retry_key(&self, key: &LookupKey) -> LookupResult {
-        self.query_keys(&[key.clone()])
+        self.query_keys(std::slice::from_ref(key))
             .remove(&key.formatted())
             .unwrap()
     }
@@ -238,4 +238,72 @@ fn consent_allowlist_blocks_private_unseen_revoked_and_bad_destinations() {
     })
     .unwrap();
     assert!(capture_after.captured.borrow().is_empty());
+}
+
+#[test]
+fn pnpm_requires_consent_for_the_scoped_public_key_across_both_peer_contexts() {
+    let repo = TempRepo::new("pnpm-consent");
+    repo.write("pnpm-lock.yaml", include_str!("../../../fixtures/pnpm/pnpm-lock.yaml"));
+    let capture = CapturingLookup { captured: RefCell::new(Vec::new()) };
+    let mut policy = ProjectConsentPolicy {
+        project_key: project_key_for_root(&repo.0).unwrap(),
+        destination: OSV_API_DESTINATION.into(),
+        duration: ConsentDuration::OneTime,
+        approved_keys: BTreeSet::from(["npm/@demo/widget@2.0.0".into(), "npm/host@2.0.0".into()]),
+        revoked: false,
+    };
+    let scan = |mode, consent_policy: Option<&ProjectConsentPolicy>| {
+        run_repository_scan(RepositoryScanOptions {
+            root: &repo.0, mode, check_installed: false,
+            destination: OSV_API_DESTINATION, consent_policy, lookup: Some(&capture),
+            storage: None, cancel: &CancellationFlag::new(),
+        }).unwrap()
+    };
+    let local = scan(ScanMode::LocalOnly, Some(&policy));
+    assert!(local.coverage.complete);
+    let pending = scan(ScanMode::AuthorizedOnline, None);
+    let key = pending.coverage.entries.iter().find(|e| e.package_name == "@demo/widget").unwrap();
+    assert_eq!(key.version.as_deref(), Some("2.0.0"));
+    assert!(!pending.coverage.complete);
+    assert!(capture.captured.borrow().is_empty());
+    let approved = scan(ScanMode::AuthorizedOnline, Some(&policy));
+    assert_eq!(approved.coverage.checked_count, 1);
+    assert_eq!(approved.coverage.excluded_count, 3);
+    policy.revoke();
+    assert!(!scan(ScanMode::AuthorizedOnline, Some(&policy)).coverage.complete);
+    assert_eq!(*capture.captured.borrow(), ["npm/@demo/widget@2.0.0"]);
+}
+
+#[test]
+fn progress_comes_from_the_selected_files_and_cancellation_preserves_history() {
+    use philon_radar_core::{EnvelopeStatus, ProgressStage};
+    use philon_radar_engine::scan::scan_with_progress;
+    let repo=TempRepo::new("progress");
+    repo.write("package-lock.json",r#"{"lockfileVersion":3,"packages":{"":{"dependencies":{"picked":"1.0.0"}},"node_modules/picked":{"version":"1.0.0"}}}"#);
+    let mut store=Storage::open_in_memory().unwrap();
+    let cancel=CancellationFlag::new();
+    let mut events=Vec::new();
+    let mut run=|stop:bool| scan_with_progress(RepositoryScanOptions{
+        root:&repo.0,mode:ScanMode::LocalOnly,check_installed:false,destination:OSV_API_DESTINATION,
+        consent_policy:None,lookup:None,storage:Some(&mut store),cancel:&cancel,
+    },None,|event|{
+        if stop && event.stage==ProgressStage::Parsing{cancel.cancel()}
+        events.push(event);
+    }).unwrap();
+    let first=run(false);
+    repo.write("package-lock.json",r#"{"lockfileVersion":3,"packages":{"":{"dependencies":{"picked":"2.0.0"}},"node_modules/picked":{"version":"2.0.0"}}}"#);
+    let second=run(false);
+    let canceled=run(true);
+    assert_eq!(canceled.status,EnvelopeStatus::Canceled);
+    assert_eq!(store.latest_good_scan(&second.payload.scan.project_key).unwrap().unwrap().scan_id,second.scan_id);
+    assert_ne!(first.payload.scan.lockfile_hashes,second.payload.scan.lockfile_hashes);
+    assert!(!second.payload.scan.is_sample);
+    assert!(second.payload.occurrences.iter().any(|o|o.canonical_name=="picked"&&o.version.exact_value()==Some("2.0.0")));
+    let current:Vec<_>=events.iter().filter(|e|e.scan_id==second.scan_id).collect();
+    assert!(current.windows(2).all(|w|w[0].sequence<w[1].sequence));
+    assert_eq!(current[0].stage,ProgressStage::Discovering);
+    assert!(current.iter().any(|e|e.stage==ProgressStage::Parsing&&e.completed==1&&e.total==Some(1)));
+    assert!(!current.iter().any(|e|e.stage==ProgressStage::QueryingAdvisories));
+    assert_eq!(current.last().unwrap().stage,ProgressStage::Completed);
+    assert_eq!(events.last().unwrap().stage,ProgressStage::Canceled);
 }

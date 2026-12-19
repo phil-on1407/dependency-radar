@@ -76,7 +76,17 @@ pub enum RecognizedFormat {
     NpmManifest,
     RubyGemsLockfile,
     PnpmLockfile,
+    ComposerManifest,
+    PythonManifest,
+    CargoManifest,
+    GoMod,
+    GoWork,
+    GoBuildList,
+    JvmGraph,
+    PubManifest,
+    PubGraph,
     YarnLockfile,
+    PipenvLockfile,
     ComposerLockfile,
     UvLockfile,
     PoetryLockfile,
@@ -145,7 +155,7 @@ pub enum LocalError {
     Canceled,
 }
 
-fn is_sensitive_filename(name: &str) -> bool {
+pub(crate) fn is_sensitive_filename(name: &str) -> bool {
     let lower = name.to_ascii_lowercase();
     if lower == ".env" || lower.starts_with(".env.") {
         return true;
@@ -161,7 +171,7 @@ fn is_sensitive_filename(name: &str) -> bool {
         || lower.starts_with("id_ed25519")
 }
 
-fn is_ignored_dir(name: &str) -> bool {
+pub(crate) fn is_ignored_dir(name: &str) -> bool {
     DEFAULT_IGNORED_DIRS.iter().any(|d| name.eq_ignore_ascii_case(d))
 }
 
@@ -170,17 +180,27 @@ fn classify_filename(name: &str) -> Option<(RecognizedFormat, bool)> {
         "package-lock.json" => Some((RecognizedFormat::NpmLockfile, true)),
         "package.json" => Some((RecognizedFormat::NpmManifest, true)),
         "Gemfile.lock" => Some((RecognizedFormat::RubyGemsLockfile, true)),
-        "pnpm-lock.yaml" => Some((RecognizedFormat::PnpmLockfile, false)),
-        "yarn.lock" => Some((RecognizedFormat::YarnLockfile, false)),
-        "composer.lock" => Some((RecognizedFormat::ComposerLockfile, false)),
-        "uv.lock" => Some((RecognizedFormat::UvLockfile, false)),
-        "poetry.lock" => Some((RecognizedFormat::PoetryLockfile, false)),
-        "Cargo.lock" => Some((RecognizedFormat::CargoLockfile, false)),
-        "go.sum" => Some((RecognizedFormat::GoSum, false)),
-        "pom.xml" => Some((RecognizedFormat::MavenPom, false)),
-        "gradle.lockfile" => Some((RecognizedFormat::GradleLockfile, false)),
-        "packages.lock.json" => Some((RecognizedFormat::NugetPackagesLock, false)),
-        "pubspec.lock" => Some((RecognizedFormat::DartPubspecLock, false)),
+        "pnpm-lock.yaml" => Some((RecognizedFormat::PnpmLockfile, true)),
+        "composer.json" => Some((RecognizedFormat::ComposerManifest, true)),
+        "pyproject.toml" => Some((RecognizedFormat::PythonManifest, true)),
+        "Cargo.toml" => Some((RecognizedFormat::CargoManifest, true)),
+        "go.mod" => Some((RecognizedFormat::GoMod, true)),
+        "go.work" => Some((RecognizedFormat::GoWork, true)),
+        "go-build-list.json" => Some((RecognizedFormat::GoBuildList, true)),
+        "jvm-graph.json" => Some((RecognizedFormat::JvmGraph, true)),
+        "pubspec.yaml" => Some((RecognizedFormat::PubManifest, true)),
+        "pub-deps.json" => Some((RecognizedFormat::PubGraph, true)),
+        "yarn.lock" => Some((RecognizedFormat::YarnLockfile, true)),
+        "Pipfile.lock" => Some((RecognizedFormat::PipenvLockfile, false)),
+        "composer.lock" => Some((RecognizedFormat::ComposerLockfile, true)),
+        "uv.lock" => Some((RecognizedFormat::UvLockfile, true)),
+        "poetry.lock" => Some((RecognizedFormat::PoetryLockfile, true)),
+        "Cargo.lock" => Some((RecognizedFormat::CargoLockfile, true)),
+        "go.sum" => Some((RecognizedFormat::GoSum, true)),
+        "pom.xml" => Some((RecognizedFormat::MavenPom, true)),
+        "gradle.lockfile" => Some((RecognizedFormat::GradleLockfile, true)),
+        "packages.lock.json" => Some((RecognizedFormat::NugetPackagesLock, true)),
+        "pubspec.lock" => Some((RecognizedFormat::DartPubspecLock, true)),
         _ => None,
     }
 }

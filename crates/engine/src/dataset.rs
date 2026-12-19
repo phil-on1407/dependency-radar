@@ -8,9 +8,9 @@ use philon_radar_core::{
     OSV_API_DESTINATION,
 };
 use philon_radar_local::{
-    discover_repository, read_bounded_file, CancellationFlag, DiscoveryLimits, RecognizedFormat,
+    discover_repository, CancellationFlag, DiscoveryLimits,
 };
-use philon_radar_parsers::{parse_npm_workspace_lockfiles, DEFAULT_MAX_PATHS_PER_TARGET};
+use philon_radar_parsers::DEFAULT_MAX_PATHS_PER_TARGET;
 use serde::{Deserialize, Serialize};
 
 use crate::EngineError;
@@ -120,7 +120,7 @@ impl AdvisoryLookup for OfflineDatasetLookup {
     }
 
     fn retry_key(&self, key: &LookupKey) -> LookupResult {
-        self.query_keys(&[key.clone()])
+        self.query_keys(std::slice::from_ref(key))
             .remove(&key.formatted())
             .unwrap()
     }
@@ -200,52 +200,17 @@ pub fn explain_package_paths(root: &Path, package_name: &str) -> Result<ExplainR
     let preview = discover_repository(root, limits, &CancellationFlag::new())
         .map_err(|e| EngineError::Lookup(e.to_string()))?;
 
-    let mut manifests_by_dir: BTreeMap<String, String> = BTreeMap::new();
-    let mut lockfiles_by_dir: BTreeMap<String, String> = BTreeMap::new();
-    for file in &preview.supported_files {
-        let dir = file
-            .relative_path
-            .rsplit_once('/')
-            .map(|(d, _)| d.to_string())
-            .unwrap_or_else(|| ".".to_string());
-        if let Ok(content) = read_bounded_file(root, &file.relative_path, limits.max_file_bytes) {
-            match file.format {
-                Some(RecognizedFormat::NpmLockfile) => {
-                    lockfiles_by_dir.insert(dir, content);
-                }
-                Some(RecognizedFormat::NpmManifest) => {
-                    manifests_by_dir.insert(dir, content);
-                }
-                _ => {}
-            }
-        }
-    }
-
-    let mut dirs = std::collections::BTreeSet::new();
-    dirs.extend(manifests_by_dir.keys().cloned());
-    dirs.extend(lockfiles_by_dir.keys().cloned());
-
-    let mut inputs = Vec::new();
-    for dir in dirs {
-        let lock_rel = if dir == "." {
-            "package-lock.json".to_string()
-        } else {
-            format!("{dir}/package-lock.json")
-        };
-        inputs.push((
-            lock_rel,
-            manifests_by_dir.remove(&dir),
-            lockfiles_by_dir.remove(&dir),
-        ));
-    }
-    let borrowed: Vec<(&str, Option<&str>, Option<&str>)> = inputs
-        .iter()
-        .map(|(p, m, l)| (p.as_str(), m.as_deref(), l.as_deref()))
-        .collect();
-
     let project_key = crate::project_key_for_root(root)?;
-    let inventory = parse_npm_workspace_lockfiles(&project_key, &borrowed);
+    let (inventory, _) = crate::scan::read_inventory(
+        root, &project_key, &preview.supported_files, limits.max_file_bytes, &CancellationFlag::new(), |_| {},
+    );
     let target = package_name.trim().to_ascii_lowercase();
+    let aliases: std::collections::BTreeSet<_> = inventory.edges.iter().filter_map(|edge| {
+        if let philon_radar_core::EdgeTarget::Occurrence { id } = &edge.target {
+            return edge.requested_name.eq_ignore_ascii_case(&target).then_some(id);
+        }
+        None
+    }).collect();
 
     let mut explained = Vec::new();
     let mut total_routes = 0usize;
@@ -255,6 +220,7 @@ pub fn explain_package_paths(root: &Path, package_name: &str) -> Result<ExplainR
         }
         if occ.canonical_name.eq_ignore_ascii_case(&target)
             || occ.original_name.eq_ignore_ascii_case(&target)
+            || aliases.contains(&occ.id)
         {
             let (paths, truncated) =
                 inventory.paths_to_occurrence(&occ.id, DEFAULT_MAX_PATHS_PER_TARGET);

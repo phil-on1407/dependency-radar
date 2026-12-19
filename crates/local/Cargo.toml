@@ -14,3 +14,8 @@ serde_json.workspace = true
 sha2.workspace = true
 hex.workspace = true
 thiserror.workspace = true
+tree-sitter = "0.25"
+tree-sitter-typescript = "0.23"
+
+[dev-dependencies]
+tempfile.workspace = true
