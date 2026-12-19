@@ -432,3 +432,27 @@ fn excludes_example_and_fixture_projects_from_parent_scan_and_consent() {
     let selected=scan(&repo.0.join("examples"));
     assert!(selected.payload.occurrences.iter().any(|o|o.canonical_name=="unrelated"));
 }
+
+#[test]
+fn preparing_and_selecting_a_source_precedes_any_lookup_or_snapshot() {
+    use philon_radar_engine::scan::PreparedProject;
+    let repo=TempRepo::new("prepare");
+    repo.write("package-lock.json",include_str!("../../../fixtures/npm/v2-no-double-count/package-lock.json"));
+    let cancel=CancellationFlag::new();
+    let mut storage=Storage::open_in_memory().unwrap();
+    let capture=CapturingLookup::default();
+    let prepared=PreparedProject::read(&repo.0,None,&cancel,|_,_,_,_|{}).unwrap();
+    let key=prepared.key.clone();
+    let public=prepared.outbound().unwrap().candidate_public_keys;
+    assert_eq!(public,["npm/mini-util@1.2.3"]);
+    assert!(storage.latest_good_scan(&key).unwrap().is_none());
+    assert!(capture.captured.borrow().is_empty());
+    let policy=ProjectConsentPolicy{project_key:key.clone(),destination:OSV_API_DESTINATION.into(),
+        duration:ConsentDuration::Remembered,approved_keys:public.into_iter().collect(),revoked:false};
+    let result=prepared.scan(RepositoryScanOptions{root:&repo.0,mode:ScanMode::AuthorizedOnline,
+        check_installed:false,destination:OSV_API_DESTINATION,consent_policy:Some(&policy),lookup:Some(&capture),
+        storage:Some(&mut storage),cancel:&cancel},None,|_|{}).unwrap();
+    assert_eq!(result.coverage.checked_count,1);
+    assert_eq!(*capture.captured.borrow(),["npm/mini-util@1.2.3"]);
+    assert_eq!(storage.latest_good_scan(&key).unwrap().unwrap().scan_id,result.scan_id);
+}

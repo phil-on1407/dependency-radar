@@ -253,7 +253,7 @@ pub fn scan_with_progress(
     index_path: Option<&Path>,
     send: impl FnMut(ProgressEvent),
 ) -> Result<ProtocolEnvelope<ScanReport>, EngineError> {
-    scan_source(opts,index_path,None,send)
+    scan_source(opts,index_path,None,None,send)
 }
 
 pub fn scan_github(
@@ -267,11 +267,61 @@ pub fn scan_github(
     scan_source(RepositoryScanOptions{
         root:Path::new(""), mode:ScanMode::AuthorizedOnline,check_installed:false,
         destination:OSV_API_DESTINATION,consent_policy,lookup,storage:Some(store),cancel,
-    },None,Some(repo),send)
+    },None,Some(repo),None,send)
+}
+
+/// A single in-memory inventory for source selection. It has no scan history or network authority.
+pub struct PreparedProject {
+    pub key: String,
+    pub preview: philon_radar_local::DiscoveryPreview,
+    pub inventory: ParsedInventory,
+    pub lockfile_hashes: BTreeMap<String, String>,
+    github_url: Option<String>,
+}
+
+impl PreparedProject {
+    pub fn read(root:&Path, github:Option<&crate::github::Repository>,cancel:&CancellationFlag,
+        mut report:impl FnMut(ProgressStage,usize,Option<usize>,&str)) -> Result<Self,EngineError> {
+        let project_key=match github { Some(repo)=>repo.key(),None=>project_key_for_root(root)? };
+        let limits = DiscoveryLimits::default();
+        let (preview,mut remote_files) = if let Some(repo)=github {
+            report(ProgressStage::Discovering,0,None,"Reading the public GitHub tree");
+            let data=repo.download(cancel,|n,total|report(ProgressStage::Discovering,n,Some(total),"Downloading dependency files from GitHub"))
+                .map_err(EngineError::Github)?;
+            (data.preview,Some(data.files))
+        }else{
+            report(ProgressStage::Discovering, 0, None, "Looking for dependency files");
+            (discover_repository(root, limits, cancel)
+                .map_err(|e| EngineError::Lookup(e.to_string()))?,None)
+        };
+        let (inventory, lockfile_hashes) = read_inventory(
+            |path| match &mut remote_files {
+                Some(files)=>files.remove(path).ok_or_else(||"Missing remote dependency file".into()),
+                None=>read_bounded_file(root,path,limits.max_file_bytes).map_err(|e|e.to_string()),
+            }, &project_key, &preview.supported_files,
+            cancel, |read| report(ProgressStage::Parsing, read, Some(preview.supported_files.len()), "Reading dependency files"),
+        );
+        Ok(Self{key:project_key, preview, inventory, lockfile_hashes,github_url:github.map(|r|r.url())})
+    }
+
+    pub fn outbound(&self)->Result<philon_radar_core::OutboundPreview,EngineError>{
+        philon_radar_core::build_outbound_preview(OSV_API_DESTINATION,&self.inventory.occurrences,None)
+            .map_err(|e|EngineError::Lookup(e.to_string()))
+    }
+
+    pub fn scan(self, opts:RepositoryScanOptions<'_>, index:Option<&Path>,send:impl FnMut(ProgressEvent))
+        ->Result<ProtocolEnvelope<ScanReport>,EngineError>{
+        let github=self.github_url.as_deref().map(crate::github::Repository::parse).transpose().map_err(EngineError::Github)?;
+        if github.is_some() && opts.check_installed {
+            return Err(EngineError::Github("Installed metadata requires a local folder.".into()));
+        }
+        scan_source(opts,index,github.as_ref(),Some(self),send)
+    }
 }
 
 fn scan_source(
     opts:RepositoryScanOptions<'_>,index_path:Option<&Path>,github:Option<&crate::github::Repository>,
+    prepared:Option<PreparedProject>,
     mut send:impl FnMut(ProgressEvent),
 ) -> Result<ProtocolEnvelope<ScanReport>,EngineError>{
 
@@ -301,18 +351,12 @@ fn scan_source(
             message: message.into(),
         });
     };
-    let limits = DiscoveryLimits::default();
-    let (preview,mut remote_files) = if let Some(repo)=github {
-        report(ProgressStage::Discovering,0,None,"Reading the public GitHub tree");
-        let data=repo.download(opts.cancel,|n,total|report(ProgressStage::Discovering,n,Some(total),"Downloading dependency files from GitHub"))
-            .map_err(EngineError::Github)?;
-        (data.preview,Some(data.files))
-    }else{
-        report(ProgressStage::Discovering, 0, None, "Looking for dependency files");
-        (discover_repository(opts.root, limits, opts.cancel)
-            .map_err(|e| EngineError::Lookup(e.to_string()))?,None)
+    let prepared = match prepared {
+        Some(data) => data,
+        None => PreparedProject::read(opts.root,github,opts.cancel,&mut report)?,
     };
-
+    if prepared.key != project_key {return Err(EngineError::Lookup("Project changed. Add the project again.".into()));}
+    let PreparedProject { preview, mut inventory, lockfile_hashes, .. } = prepared;
     let mut issues: Vec<DiagnosticIssue> = preview.issues.clone();
 
     if preview.canceled || opts.cancel.is_canceled() {
@@ -330,13 +374,6 @@ fn scan_source(
         ));
     }
 
-    let (mut inventory, lockfile_hashes) = read_inventory(
-        |path| match &mut remote_files {
-            Some(files)=>files.remove(path).ok_or_else(||"Missing remote dependency file".into()),
-            None=>read_bounded_file(opts.root,path,limits.max_file_bytes).map_err(|e|e.to_string()),
-        }, &project_key, &preview.supported_files,
-        opts.cancel, |read| report(ProgressStage::Parsing, read, Some(preview.supported_files.len()), "Reading dependency files"),
-    );
     issues.append(&mut inventory.issues);
     for file in &preview.unavailable_entries {
         if file.format.is_some() {
