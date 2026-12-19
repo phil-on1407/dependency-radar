@@ -1,3 +1,6 @@
+mod package;
+pub use package::{package_reviews, PackageReview, ReleaseReview};
+
 use std::collections::{BTreeMap, BTreeSet};
 
 use semver::{Version, VersionReq};
