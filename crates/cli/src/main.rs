@@ -9,9 +9,9 @@ use philon_radar_core::{
     ScanMode, APPROVED_ADVISORY_DESTINATIONS, OSV_API_DESTINATION,
 };
 use philon_radar_engine::{
-    explain_package_paths, load_external_consent_file, project_key_for_root,
-    reject_normal_scan_fixture_fallback, run_demo_compare, run_demo_scan, run_repository_scan,
-    OfflineDatasetLookup, RepositoryScanOptions,
+    compare_persisted_snapshots, explain_package_paths, load_external_consent_file,
+    project_key_for_root, reject_normal_scan_fixture_fallback, run_demo_compare, run_demo_scan,
+    run_repository_scan, OfflineDatasetLookup, RepositoryScanOptions,
 };
 use philon_radar_local::{discover_repository, CancellationFlag, DiscoveryLimits};
 use philon_radar_storage::Storage;
@@ -135,6 +135,21 @@ enum Commands {
         #[arg(long, value_enum, default_value_t = OutputFormat::Json)]
         format: OutputFormat,
     },
+    /// Compare two persisted scan snapshots from SQLite (never mutates history).
+    Compare {
+        /// Baseline scan ID.
+        #[arg(long)]
+        from: String,
+        /// Target scan ID.
+        #[arg(long)]
+        to: String,
+        /// Path to the local SQLite database.
+        #[arg(long)]
+        db: PathBuf,
+        /// Output format (json or human).
+        #[arg(long, value_enum, default_value_t = OutputFormat::Json)]
+        format: OutputFormat,
+    },
 }
 
 #[derive(Debug, Subcommand)]
@@ -207,6 +222,8 @@ fn outcome_label(outcome: ComparisonOutcome) -> &'static str {
         ComparisonOutcome::ResolvedInLockfile => "resolved_in_lockfile",
         ComparisonOutcome::Unverified => "unverified",
         ComparisonOutcome::Introduced => "introduced",
+        ComparisonOutcome::Withdrawn => "withdrawn",
+        ComparisonOutcome::ScopeChanged => "scope_changed",
         ComparisonOutcome::NoApplicableFindings => "no_applicable_findings",
         ComparisonOutcome::Unknown => "unknown",
     }
@@ -676,6 +693,30 @@ fn run(cli: Cli) -> Result<u8, String> {
                 }
             }
             if !envelope.coverage.complete {
+                Ok(EXIT_INCOMPLETE)
+            } else {
+                Ok(EXIT_OK)
+            }
+        }
+        Commands::Compare { from, to, db, format } => {
+            let store = Storage::open(&db).map_err(|e| e.to_string())?;
+            let cmp = compare_persisted_snapshots(&store, &from, &to, &from, &to)
+                .map_err(|e| e.to_string())?;
+            let mut out = io::stdout().lock();
+            match format {
+                OutputFormat::Json => {
+                    let json = serde_json::to_string_pretty(&cmp).map_err(|e| e.to_string())?;
+                    writeln!(out, "{json}").map_err(|e| e.to_string())?;
+                }
+                OutputFormat::Human => {
+                    writeln!(out, "Comparison {} -> {}: {:?}", from, to, cmp.overall_outcome)
+                        .map_err(|e| e.to_string())?;
+                    for note in &cmp.local_drift_notes {
+                        writeln!(out, "  Drift: {note}").map_err(|e| e.to_string())?;
+                    }
+                }
+            }
+            if cmp.overall_outcome == ComparisonOutcome::Unverified {
                 Ok(EXIT_INCOMPLETE)
             } else {
                 Ok(EXIT_OK)

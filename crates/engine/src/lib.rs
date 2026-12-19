@@ -5,7 +5,7 @@ pub use dataset::{
     explain_package_paths, load_external_consent_file, ExplainReport, ExplainedOccurrence,
     OfflineDatasetLookup,
 };
-pub use scan::{project_key_for_root, run_repository_scan, RepositoryScanOptions};
+pub use scan::{compare_persisted_snapshots, project_key_for_root, run_repository_scan, RepositoryScanOptions};
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;

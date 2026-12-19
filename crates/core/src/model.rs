@@ -136,7 +136,7 @@ pub struct Occurrence {
     pub is_optional: bool,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum EdgeKind {
     Runtime,
@@ -466,7 +466,24 @@ pub enum ComparisonOutcome {
     ResolvedInLockfile,
     Unverified,
     Introduced,
+    Withdrawn,
+    ScopeChanged,
     NoApplicableFindings,
+    #[serde(other)]
+    Unknown,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum ComparisonChangeCause {
+    NewlyInstalled,
+    NewlyDisclosed,
+    MovedPackage,
+    RemovedWorkspace,
+    LockfileUpdated,
+    SourceOutage,
+    ScopeChanged,
+    AdvisoryWithdrawn,
     #[serde(other)]
     Unknown,
 }
@@ -485,6 +502,14 @@ pub struct ComparisonGroup {
     pub introduced_routes: Vec<String>,
     pub target_unknown_routes: Vec<String>,
     pub reason: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub change_cause: Option<ComparisonChangeCause>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub baseline_paths: Vec<DependencyPath>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub target_paths: Vec<DependencyPath>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub withdrawn_reason: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]

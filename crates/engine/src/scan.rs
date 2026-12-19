@@ -514,6 +514,34 @@ pub fn run_repository_scan(
     Ok(envelope)
 }
 
+/// Compares two persisted snapshots from SQLite without modifying historical records.
+pub fn compare_persisted_snapshots(
+    store: &Storage,
+    baseline_scan_id: &str,
+    target_scan_id: &str,
+    baseline_label: &str,
+    target_label: &str,
+) -> Result<philon_radar_core::ComparisonReport, EngineError> {
+    let base = store
+        .get_scan(baseline_scan_id)
+        .map_err(|e| EngineError::Lookup(e.to_string()))?
+        .ok_or_else(|| EngineError::Lookup(format!("Baseline scan '{baseline_scan_id}' not found.")))?;
+    let target = store
+        .get_scan(target_scan_id)
+        .map_err(|e| EngineError::Lookup(e.to_string()))?
+        .ok_or_else(|| EngineError::Lookup(format!("Target scan '{target_scan_id}' not found.")))?;
+    Ok(philon_radar_core::compare_scans(
+        &base.scan_id,
+        &base.payload,
+        &base.coverage,
+        &target.scan_id,
+        &target.payload,
+        &target.coverage,
+        baseline_label,
+        target_label,
+    ))
+}
+
 #[allow(clippy::too_many_arguments)]
 fn canceled_envelope(
     request_id: String,

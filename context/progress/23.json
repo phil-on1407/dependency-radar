@@ -1,0 +1,26 @@
+{
+  "id": "23",
+  "status": "done",
+  "summary": "Extended snapshot comparison and fix verification: added Withdrawn and ScopeChanged to ComparisonOutcome plus ComparisonChangeCause and backward-compatible fields (change_cause, baseline_paths, target_paths, withdrawn_reason) on ComparisonGroup; upgraded compare_scans with alias reconciliation, moved-package, removed-workspace, newly-disclosed vs newly-installed distinction, source-outage Unverified lock, and residual local drift visibility; regenerated protocol-v1.schema.json and updated TypeScript bindings; added compare_persisted_snapshots in engine, philon-radar compare CLI command, compare_snapshots Tauri command, and drift/source notes panel in desktop Compare view.",
+  "changed": [
+    "crates/core/src/model.rs",
+    "crates/core/src/compare.rs",
+    "packages/contracts/schemas/protocol-v1.schema.json",
+    "packages/contracts/src/protocol.ts",
+    "crates/engine/src/scan.rs",
+    "crates/engine/src/lib.rs",
+    "crates/cli/src/main.rs",
+    "apps/desktop/src-tauri/src/lib.rs",
+    "apps/desktop/src/App.tsx"
+  ],
+  "checks": [
+    "cargo test --workspace --offline: PASS (all 8 Rust crates pass, including compare unit tests for removed workspace, newly disclosed vs newly installed, scope changed, and residual installed drift)",
+    "NPM_CONFIG_USERCONFIG=/dev/null pnpm check:contracts && pnpm typecheck && pnpm lint:js && pnpm test:js && pnpm build:web: PASS (contracts 4/4, desktop 14/14, schema matches Rust source)"
+  ],
+  "gaps": [
+    "Full multi-viewport screenshot capture for updated Compare view is consolidated into the Step 28 REVIEW.md visual acceptance pass.",
+    "cargo-clippy is not installed on this macOS host."
+  ],
+  "next": "Begin Step 24 (prompts/24-review-decisions.md): Add scoped local risk review decisions with fake-clock expiry, renewal, revocation, redacted audit history, and SQLite migration 0003_review_decisions.",
+  "blocker": ""
+}

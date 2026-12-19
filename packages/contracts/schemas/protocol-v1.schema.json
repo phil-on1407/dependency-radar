@@ -165,6 +165,20 @@
       ],
       "type": "object"
     },
+    "ComparisonChangeCause": {
+      "enum": [
+        "newly_installed",
+        "newly_disclosed",
+        "moved_package",
+        "removed_workspace",
+        "lockfile_updated",
+        "source_outage",
+        "scope_changed",
+        "advisory_withdrawn",
+        "unknown"
+      ],
+      "type": "string"
+    },
     "ComparisonGroup": {
       "properties": {
         "advisoryId": {
@@ -182,8 +196,24 @@
           },
           "type": "array"
         },
+        "baselinePaths": {
+          "items": {
+            "$ref": "#/definitions/DependencyPath"
+          },
+          "type": "array"
+        },
         "canonicalPackage": {
           "type": "string"
+        },
+        "changeCause": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/ComparisonChangeCause"
+            },
+            {
+              "type": "null"
+            }
+          ]
         },
         "ecosystem": {
           "type": "string"
@@ -212,11 +242,23 @@
           },
           "type": "array"
         },
+        "targetPaths": {
+          "items": {
+            "$ref": "#/definitions/DependencyPath"
+          },
+          "type": "array"
+        },
         "targetUnknownRoutes": {
           "items": {
             "type": "string"
           },
           "type": "array"
+        },
+        "withdrawnReason": {
+          "type": [
+            "string",
+            "null"
+          ]
         }
       },
       "required": [
@@ -240,6 +282,8 @@
         "resolved_in_lockfile",
         "unverified",
         "introduced",
+        "withdrawn",
+        "scope_changed",
         "no_applicable_findings",
         "unknown"
       ],

@@ -1517,6 +1517,33 @@ export function App({ bridge = tauriBridge }: AppProps) {
               ? "Resolution is on hold until the lookup completes."
               : "This comparison covers the lockfile. Installed copies are checked separately."}
           </p>
+
+          {compareEnvelope && (compareEnvelope.payload.localDriftNotes.length > 0 || compareEnvelope.payload.sourceChanges.length > 0) && (
+            <section
+              aria-label="Comparison verification notes"
+              style={{
+                marginTop: "14px",
+                padding: "12px 14px",
+                border: "1px solid var(--radar-border)",
+                borderRadius: "var(--radar-radius-panel)",
+                background: "var(--radar-surface-subtle)",
+                fontSize: "12px",
+                color: "var(--radar-subtle)",
+              }}
+            >
+              {compareEnvelope.payload.sourceChanges.length > 0 && (
+                <div style={{ marginBottom: "6px" }}>
+                  <strong>Source changes:</strong> {compareEnvelope.payload.sourceChanges.join(" · ")}
+                </div>
+              )}
+              {compareEnvelope.payload.localDriftNotes.length > 0 && (
+                <div>
+                  <strong>Installed drift checks:</strong>{" "}
+                  {compareEnvelope.payload.localDriftNotes.join(" · ")}
+                </div>
+              )}
+            </section>
+          )}
         </div>
       );
     }

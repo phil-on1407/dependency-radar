@@ -306,7 +306,20 @@ export type ComparisonOutcome =
   | "resolved_in_lockfile"
   | "unverified"
   | "introduced"
+  | "withdrawn"
+  | "scope_changed"
   | "no_applicable_findings"
+  | "unknown";
+
+export type ComparisonChangeCause =
+  | "newly_installed"
+  | "newly_disclosed"
+  | "moved_package"
+  | "removed_workspace"
+  | "lockfile_updated"
+  | "source_outage"
+  | "scope_changed"
+  | "advisory_withdrawn"
   | "unknown";
 
 export interface ComparisonGroup {
@@ -321,6 +334,10 @@ export interface ComparisonGroup {
   readonly introducedRoutes: readonly string[];
   readonly targetUnknownRoutes: readonly string[];
   readonly reason: string;
+  readonly changeCause?: ComparisonChangeCause | undefined;
+  readonly baselinePaths?: readonly DependencyPath[] | undefined;
+  readonly targetPaths?: readonly DependencyPath[] | undefined;
+  readonly withdrawnReason?: string | undefined;
 }
 
 export interface ComparisonReport {

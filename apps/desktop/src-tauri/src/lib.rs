@@ -9,7 +9,8 @@ use philon_radar_core::{
     UpgradePlan, OSV_API_DESTINATION,
 };
 use philon_radar_engine::{
-    run_demo_compare, run_demo_scan, run_repository_scan, RepositoryScanOptions,
+    compare_persisted_snapshots, run_demo_compare, run_demo_scan, run_repository_scan,
+    RepositoryScanOptions,
 };
 use philon_radar_local::{discover_repository, CancellationFlag, DiscoveryLimits, DiscoveryPreview};
 use philon_radar_storage::{Storage, StoredProjectPreferences, StoredScanSummary};
@@ -490,11 +491,30 @@ mod commands {
     pub fn build_upgrade_plan(report: ScanReport) -> UpgradePlan {
         core_build_upgrade_plan(&report, None, None)
     }
+
+    #[tauri::command]
+    pub fn compare_snapshots(
+        state: tauri::State<'_, DesktopState>,
+        baseline_scan_id: String,
+        target_scan_id: String,
+        baseline_label: String,
+        target_label: String,
+    ) -> Result<ComparisonReport, String> {
+        let store = state.open_storage()?;
+        compare_persisted_snapshots(
+            &store,
+            &baseline_scan_id,
+            &target_scan_id,
+            &baseline_label,
+            &target_label,
+        )
+        .map_err(|e| e.to_string())
+    }
 }
 
 pub use commands::{
-    build_upgrade_plan, cancel_scan, demo_compare, demo_scan, discover_project, get_app_info,
-    get_project_filters, list_projects, load_project_snapshot, open_project,
+    build_upgrade_plan, cancel_scan, compare_snapshots, demo_compare, demo_scan, discover_project,
+    get_app_info, get_project_filters, list_projects, load_project_snapshot, open_project,
     preview_outbound_consent, relocate_project, remove_project, save_project_filters,
     scan_project,
 };
@@ -519,7 +539,8 @@ pub fn run() {
             commands::cancel_scan,
             commands::save_project_filters,
             commands::get_project_filters,
-            commands::build_upgrade_plan
+            commands::build_upgrade_plan,
+            commands::compare_snapshots
         ])
         .run(tauri::generate_context!())
         .expect("error while running Dependency Radar desktop application");
