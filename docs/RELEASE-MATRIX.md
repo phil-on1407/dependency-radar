@@ -21,3 +21,22 @@ This matrix tracks **actual observed verification** on real hosts. Targets that 
   - Windows Authenticode signing certificate: **Not configured**.
   - Hosted CI runners for Intel macOS, Windows x64, and Ubuntu x64: **Not yet dispatched**.
 - **Public release publication**: **DISABLED** (`workflow_dispatch` only; zero tags, releases, or uploads).
+
+## Beta Gate Decision (Step 31)
+
+- **Decision**: **APPROVE FOR PRIVATE BETA (Local / Source Evaluation) — HOLD PUBLIC RELEASE**.
+- **Rationale**:
+  - Offline zero-account core engine, npm v2/v3 parser, local drift checks, SQLite atomic snapshots, consent allowlist, OSV/KEV/EPSS lookup, Compare (including `Unverified` timeout handling, `Withdrawn`, `ScopeChanged`), Upgrade Planner, Review Decisions, default-redacted Export, Settings & Credits, and macOS arm64 CLI release archive are all implemented and verified locally.
+  - **Public release blockers**:
+    1. Native desktop installers (`.dmg`, `.msi`, `.exe`, `.deb`, `.AppImage`) and cross-OS CLI binaries (Intel macOS, Windows x64, Ubuntu x64) are **Pending** CI execution.
+    2. Code signing and notarization certificates (Apple Developer ID, Windows Authenticode) are **Not configured**.
+    3. Manual assistive-technology walkthroughs (VoiceOver/NVDA/Orca), 125–200% OS display scaling checks, and real pilot user testing remain **Pending**.
+    4. Final trademark and legal clearance for **Dependency Radar** / `philon-radar` is **Pending**.
+    5. Automated Rust line-coverage tooling (`cargo-llvm-cov`/`grcov`) is **Not installed** on this host.
+- **Known issues**:
+  - Transient empty-state flash on `dependencies` `mode=tree` while async sample snapshot loads in standalone Vite dev mode (logged in `docs/design/REVIEW-LOG.md`).
+  - `deep` / `cyclic` 5,000-node npm v3 parse time is ~460–510 ms in release mode (well under 3,000 ms target, optimization candidate for >20k nodes).
+  - CLI `philon-radar export --input ... --output report.json` currently outputs Markdown format (`956 B`, identical to `report.md`); explicit `--format json` flag parity will be addressed in a follow-up CLI refinement.
+- **Private beta artifact list**:
+  - `dist-local/philon-radar-0.1.0-macos-arm64.tar.gz` (`2,164,840` bytes, SHA-256 `3c31f20846b0f8ac07cde7db39174add38f9d3daa065b05f3a5926e967d8de2c`, gitignored).
+- **Rollback procedure**: See [docs/DELIVERY.md](DELIVERY.md#rollback-procedure) — keep prior verified binary/checksum, back up SQLite before downgrading across schema versions, and revoke outbound consent if reverting to strict local-only operation.

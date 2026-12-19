@@ -1,0 +1,21 @@
+{
+  "id": "31",
+  "status": "done",
+  "summary": "Completed Step 31 no-account beta evaluation: expanded README.md with offline first-run guide, privacy defaults, offline limitations, third-party attribution, creator links (Phil On / https://philon.net / https://ko-fi.com/philon1988), and Apache-2.0 provisional notice + branding clearance; added SECURITY.md and CONTRIBUTING.md; updated docs/RELEASE-MATRIX.md with explicit Private Beta / Hold Public Release gate decision, blockers, known issues, artifact list, and rollback procedure; ran fresh-profile CLI walkthrough from dist-local/philon-radar-0.1.0-macos-arm64.tar.gz verifying version --json, demo scan --case B, demo compare B->D (Unverified on incomplete target), and redacted export.",
+  "changed": [
+    "README.md",
+    "SECURITY.md",
+    "CONTRIBUTING.md",
+    "docs/RELEASE-MATRIX.md",
+    "context/progress/31.json"
+  ],
+  "checks": [
+    "Fresh-profile CLI walkthrough (isolated HOME temp dir, cleaned up): version --json -> PASS (0.1.0, Phil On, https://philon.net, https://ko-fi.com/philon1988, localOnlyDefault=true), demo scan --case B --format json -> PASS, demo compare --from B --to D --format human -> PASS (unverified, Target complete: false), export --input scan-b.json --output report.md -> PASS (956B redacted Markdown with sample notice)"
+  ],
+  "gaps": [
+    "Public release remains ON HOLD pending cross-OS installers, code signing/notarization, manual AT walkthroughs, trademark clearance, and Rust line coverage tooling.",
+    "CLI export currently writes Markdown regardless of .json output extension (956B); explicit --format json selection logged as a known issue."
+  ],
+  "next": "Begin Step 32 (prompts/32-ai-credentials.md): Create crates/ai provider registry, origin-bound secret store, redacted request preview, and Settings AI foundation.",
+  "blocker": ""
+}
