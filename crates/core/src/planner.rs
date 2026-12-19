@@ -110,59 +110,23 @@ fn is_major_bump(current_versions: &[String], candidate: &str) -> bool {
     false
 }
 
-/// A fixed event closes one interval. Only suggest it for versions in that
-/// interval, and never combine same-named packages from different ecosystems.
-fn collect_fixed_versions(advisory: Option<&Advisory>, ecosystem: &str, pkg: &str, versions: &[String]) -> Vec<String> {
-    let Some(adv) = advisory.filter(|a| a.withdrawn.is_none()) else { return vec![] };
-    let mut fixes = BTreeSet::new();
-    let semver_versions: Vec<_> = versions.iter().filter_map(|v| parse_semver_loose(v)).collect();
-    for affected in &adv.affected {
-        if affected.ecosystem != ecosystem || affected.package_name != pkg { continue; }
-        for range in &affected.ranges {
-            if range.range_type != "SEMVER" { continue; }
-            let mut introduced = None;
-            for event in &range.events {
-                if let Some(start) = &event.introduced {
-                    introduced = Some(start.as_str());
-                } else if event.last_affected.is_some() {
-                    introduced = None;
-                } else if let Some(end) = &event.fixed {
-                    let (Some(start), Some(fix)) = (introduced.take(), parse_semver_loose(end)) else { continue };
-                    if !semver_versions.is_empty() && semver_versions.len() == versions.len()
-                        && semver_versions.iter().all(|v| {
-                            (start == "0" || parse_semver_loose(start).is_some_and(|min| !v.cmp_precedence(&min).is_lt()))
-                                && v.cmp_precedence(&fix).is_lt()
-                        })
-                    {
-                        fixes.insert((fix, end.clone()));
-                    }
-                }
-            }
-        }
-    }
-    fixes.into_iter().map(|(_,raw)|raw).collect()
-}
-
 impl ScanReport {
-    /// Recompute the presentation projection without modifying stored snapshots.
+    /// Only project a single target when it covers every locked version in this row.
     pub fn derive_patch_candidates(&mut self) {
-        let advisories: BTreeMap<_,_> = self.advisories.iter().map(|a|(a.id.as_str(),a)).collect();
+        let reviews = package_reviews(self);
         for finding in &mut self.findings {
-            if finding.evidence_state != EvidenceState::Affected { continue; }
-            let Some(adv) = advisories.get(finding.advisory_id.as_str()) else { continue };
-            let versions = collect_fixed_versions(Some(adv), &finding.ecosystem, &finding.canonical_package, &finding.affected_versions);
-            let parents:BTreeSet<_>=finding.affected_paths.iter().map(|p|p.direct_parent.clone()).collect();
             finding.patch_candidates.clear();
+            if finding.evidence_state != EvidenceState::Affected {continue;}
+            let Some(review)=reviews.iter().find(|p|p.ecosystem==finding.ecosystem && p.package==finding.canonical_package) else {continue};
+            let Some(targets)=review.targets_for(&finding.affected_versions) else { continue };
+            if targets.len()!=1 {continue;}
+            let parents:BTreeSet<_>=finding.affected_paths.iter().map(|p|p.direct_parent.clone()).collect();
             for parent in parents {
-                for target in &versions {
-                    finding.patch_candidates.push(crate::PatchCandidate {
-                        direct_parent:parent.clone(),
-                        package_name:finding.canonical_package.clone(),
-                        target_version:target.clone(),
-                        is_estimate:true,
-                        note:Some("Matching upstream fixed event. Recheck before updating.".into()),
-                    });
-                }
+                finding.patch_candidates.push(crate::PatchCandidate {
+                    direct_parent:parent,package_name:finding.canonical_package.clone(),
+                    target_version:targets[0].clone(),is_estimate:true,
+                    note:Some("Package-wide candidate from recorded ranges. Check parents and recheck the target before upgrading.".into()),
+                });
             }
         }
     }
@@ -232,6 +196,7 @@ pub fn build_upgrade_plan(
     lookup: Option<&dyn AdvisoryLookup>,
     consent: Option<&ProjectConsentPolicy>,
 ) -> UpgradePlan {
+    let reviews=package_reviews(report);
     let occ_by_id: BTreeMap<&str, &Occurrence> = report
         .occurrences
         .iter()
@@ -269,7 +234,9 @@ pub fn build_upgrade_plan(
 
     for finding in report.findings.iter().filter(|f| f.evidence_state == EvidenceState::Affected) {
         let adv = adv_by_id.get(finding.advisory_id.as_str()).copied();
-        let fixed_versions = collect_fixed_versions(adv, &finding.ecosystem, &finding.canonical_package, &finding.affected_versions);
+        let fixed_versions = reviews.iter()
+            .find(|p| p.ecosystem==finding.ecosystem && p.package==finding.canonical_package)
+            .and_then(|p|p.targets_for(&finding.affected_versions)).unwrap_or_default();
         let upstream_links = adv
             .map(|a| filter_safe_https_references(&a.references.iter().map(|r| r.url.clone()).collect::<Vec<_>>()))
             .unwrap_or_default();
