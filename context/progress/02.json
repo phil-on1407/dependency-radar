@@ -1,0 +1,32 @@
+{
+  "id": "02",
+  "status": "done",
+  "summary": "Defined versioned scan protocol v1 models in Rust and strict TypeScript, exported deterministic JSON Schema and full/incomplete golden fixtures, added relative path and major-version rejection, preserved null/unavailable semantics without null-to-zero defaults, and wired drift checking into tools/check-contracts.mjs.",
+  "changed": [
+    "crates/core/Cargo.toml",
+    "crates/core/src/lib.rs",
+    "crates/core/src/protocol.rs",
+    "crates/core/src/model.rs",
+    "crates/core/src/bin/export_schema.rs",
+    "packages/contracts/src/protocol.ts",
+    "packages/contracts/src/protocol.test.ts",
+    "packages/contracts/src/index.ts",
+    "packages/contracts/schemas/protocol-v1.schema.json",
+    "examples/protocol/full-scan.v1.json",
+    "examples/protocol/incomplete-scan.v1.json",
+    "tools/check-contracts.mjs",
+    "docs/BUILD.md"
+  ],
+  "checks": [
+    "macOS 15.7.7 arm64: cargo run --offline -p philon-radar-core --bin export-schema — PASS (generated schema and full/incomplete v1 golden fixtures).",
+    "macOS 15.7.7 arm64: cargo test --offline -p philon-radar-core — PASS (6/6: brand, configurable identity, relative path rejections, unsupported major 2.0.0 rejection, full/incomplete round-trip preserving nulls and severity vs lookup failure, unknown enum variants).",
+    "macOS 15.7.7 arm64: pnpm check:contracts — PASS (zero drift between Rust definitions, JSON Schema, and golden fixtures).",
+    "macOS 15.7.7 arm64: pnpm typecheck && pnpm lint:js && pnpm --filter @philon-radar/contracts test — PASS (4/4 TS contract tests including round-trip and negative cases)."
+  ],
+  "gaps": [
+    "Schema-level validation currently checks JSON parseability and Rust-source drift; runtime Ajv/JSON-Schema validation of arbitrary external payloads can be layered later if needed.",
+    "Protocol streaming JSON-lines transport is shaped via ProgressEvent and will be wired in repository scan tasks."
+  ],
+  "next": "Begin step 03 (prompts/03-offline-cases.md) to load the four offline scenarios (A, B, C, D) and implement the injectable fixture advisory transport.",
+  "blocker": ""
+}

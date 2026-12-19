@@ -1,6 +1,10 @@
 pub mod brand;
+pub mod model;
+pub mod protocol;
 
 pub use brand::{app_info, app_info_with_brand, AppInfo, BrandIdentity};
+pub use model::*;
+pub use protocol::*;
 
 #[cfg(test)]
 mod tests {
@@ -30,5 +34,147 @@ mod tests {
         assert_eq!(info.brand.display_name, "Custom Radar");
         assert_eq!(info.brand.namespace, "custom-radar");
         assert_eq!(info.brand.creator, "Phil On");
+    }
+
+    #[test]
+    fn relative_path_validation_rejects_unsafe_paths() {
+        assert!(validate_relative_path("package-lock.json").is_ok());
+        assert!(validate_relative_path("apps/web/package-lock.json").is_ok());
+
+        for bad in [
+            "",
+            "/etc/passwd",
+            "../secret.json",
+            "a/../../b",
+            "C:\\Users\\secret",
+            "C:/Users/secret",
+            "\\\\server\\share\\file",
+            "dir\\file.json",
+            "file\0.json",
+        ] {
+            assert!(
+                validate_relative_path(bad).is_err(),
+                "expected invalid relative path rejection for {bad:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn protocol_rejects_unsupported_major_and_invalid_issue_path() {
+        let future_major = r#"{
+            "schemaVersion": "2.0.0",
+            "requestId": "req_1",
+            "scanId": "scan_1",
+            "status": "completed",
+            "coverage": {
+                "scopeDescription": "test",
+                "denominator": 0,
+                "checkedCount": 0,
+                "failedCount": 0,
+                "unresolvedCount": 0,
+                "unsupportedCount": 0,
+                "excludedCount": 0,
+                "staleCount": 0,
+                "notRequestedCount": 0,
+                "complete": true,
+                "entries": [],
+                "sources": []
+            },
+            "payload": {},
+            "issues": []
+        }"#;
+        let err = parse_protocol_envelope::<serde_json::Value>(future_major).unwrap_err();
+        assert!(matches!(
+            err,
+            ProtocolError::UnsupportedMajorVersion {
+                supported_major: 1,
+                ..
+            }
+        ));
+
+        let bad_path = r#"{
+            "schemaVersion": "1.0.0",
+            "requestId": "req_2",
+            "scanId": "scan_2",
+            "status": "incomplete",
+            "coverage": {
+                "scopeDescription": "test",
+                "denominator": 0,
+                "checkedCount": 0,
+                "failedCount": 0,
+                "unresolvedCount": 0,
+                "unsupportedCount": 0,
+                "excludedCount": 0,
+                "staleCount": 0,
+                "notRequestedCount": 0,
+                "complete": false,
+                "entries": [],
+                "sources": []
+            },
+            "payload": {},
+            "issues": [{
+                "code": "bad_path",
+                "level": "error",
+                "message": "Invalid location",
+                "location": { "file": "../outside/package-lock.json" },
+                "retryable": false
+            }]
+        }"#;
+        let err = parse_protocol_envelope::<serde_json::Value>(bad_path).unwrap_err();
+        assert!(matches!(err, ProtocolError::InvalidRelativePath { .. }));
+    }
+
+    #[test]
+    fn round_trips_full_and_incomplete_reports_and_preserves_nulls() {
+        let full = std::fs::read_to_string(
+            concat!(env!("CARGO_MANIFEST_DIR"), "/../../examples/protocol/full-scan.v1.json"),
+        )
+        .expect("full-scan fixture should exist");
+        let parsed_full: ProtocolEnvelope<ScanReport> =
+            parse_protocol_envelope(&full).expect("full-scan should parse");
+        parsed_full.payload.validate_paths().unwrap();
+        assert_eq!(parsed_full.status, EnvelopeStatus::Completed);
+        assert_eq!(parsed_full.payload.counts.advisory_groups, Some(1));
+        assert!(parsed_full.coverage.complete);
+
+        let re_full = serde_json::to_string_pretty(&parsed_full).unwrap();
+        let v1: serde_json::Value = serde_json::from_str(&full).unwrap();
+        let v2: serde_json::Value = serde_json::from_str(&re_full).unwrap();
+        assert_eq!(v1, v2);
+
+        let incomplete = std::fs::read_to_string(
+            concat!(
+                env!("CARGO_MANIFEST_DIR"),
+                "/../../examples/protocol/incomplete-scan.v1.json"
+            ),
+        )
+        .expect("incomplete-scan fixture should exist");
+        let parsed_inc: ProtocolEnvelope<ScanReport> =
+            parse_protocol_envelope(&incomplete).expect("incomplete-scan should parse");
+        parsed_inc.payload.validate_paths().unwrap();
+        assert_eq!(parsed_inc.status, EnvelopeStatus::Incomplete);
+        // Unknown counts remain None (null), never coerced to zero.
+        assert_eq!(parsed_inc.payload.counts.advisory_groups, None);
+        assert_eq!(parsed_inc.payload.counts.distinct_affected_versions, None);
+        assert!(!parsed_inc.coverage.complete);
+        // Lookup failure stays distinct from unavailable severity.
+        assert_eq!(parsed_inc.coverage.failed_count, 1);
+        assert!(matches!(
+            &parsed_inc.payload.findings[0].severity,
+            SeverityValue::Unavailable { .. }
+        ));
+
+        let re_inc = serde_json::to_string_pretty(&parsed_inc).unwrap();
+        let i1: serde_json::Value = serde_json::from_str(&incomplete).unwrap();
+        let i2: serde_json::Value = serde_json::from_str(&re_inc).unwrap();
+        assert_eq!(i1, i2);
+    }
+
+    #[test]
+    fn unknown_enum_variants_deserialize_gracefully() {
+        let env_status: EnvelopeStatus = serde_json::from_str("\"future_status\"").unwrap();
+        assert_eq!(env_status, EnvelopeStatus::Unknown);
+        let cov: LookupCoverageStatus = serde_json::from_str("\"deferred_custom\"").unwrap();
+        assert_eq!(cov, LookupCoverageStatus::Unknown);
     }
 }

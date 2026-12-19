@@ -42,6 +42,7 @@ Dependency Radar uses a shared Rust engine, a Tauri 2 desktop shell (React, Type
 | `pnpm build` | Build frontend assets and entire Rust workspace |
 | `pnpm check:flow` | Validate prompts, skill mirrors, and progress receipts |
 | `pnpm check:contracts` | Verify versioned JSON schema and TypeScript contract parity |
+| `cargo run -p philon-radar-core --bin export-schema` | Regenerate `packages/contracts/schemas/protocol-v1.schema.json` and protocol golden fixtures |
 
 ## Attribution
 

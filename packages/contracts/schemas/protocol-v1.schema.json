@@ -1,0 +1,1473 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "definitions": {
+    "Advisory": {
+      "properties": {
+        "affected": {
+          "items": {
+            "$ref": "#/definitions/AdvisoryAffected"
+          },
+          "type": "array"
+        },
+        "aliases": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "id": {
+          "type": "string"
+        },
+        "modified": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "provenance": {
+          "$ref": "#/definitions/AdvisoryProvenance"
+        },
+        "references": {
+          "items": {
+            "$ref": "#/definitions/AdvisoryReference"
+          },
+          "type": "array"
+        },
+        "severities": {
+          "items": {
+            "$ref": "#/definitions/SeverityValue"
+          },
+          "type": "array"
+        },
+        "source": {
+          "type": "string"
+        },
+        "summary": {
+          "type": "string"
+        },
+        "withdrawn": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "affected",
+        "aliases",
+        "id",
+        "provenance",
+        "references",
+        "severities",
+        "source",
+        "summary"
+      ],
+      "type": "object"
+    },
+    "AdvisoryAffected": {
+      "properties": {
+        "ecosystem": {
+          "type": "string"
+        },
+        "packageName": {
+          "type": "string"
+        },
+        "ranges": {
+          "items": {
+            "$ref": "#/definitions/AdvisoryRange"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "ecosystem",
+        "packageName",
+        "ranges"
+      ],
+      "type": "object"
+    },
+    "AdvisoryProvenance": {
+      "properties": {
+        "freshness": {
+          "$ref": "#/definitions/SourceFreshness"
+        },
+        "isSample": {
+          "type": "boolean"
+        },
+        "revision": {
+          "type": "string"
+        },
+        "sourceId": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "freshness",
+        "isSample",
+        "revision",
+        "sourceId"
+      ],
+      "type": "object"
+    },
+    "AdvisoryRange": {
+      "properties": {
+        "events": {
+          "items": {
+            "$ref": "#/definitions/AdvisoryRangeEvent"
+          },
+          "type": "array"
+        },
+        "type": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "events",
+        "type"
+      ],
+      "type": "object"
+    },
+    "AdvisoryRangeEvent": {
+      "properties": {
+        "fixed": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "introduced": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "lastAffected": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "type": "object"
+    },
+    "AdvisoryReference": {
+      "properties": {
+        "type": {
+          "type": "string"
+        },
+        "url": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "url"
+      ],
+      "type": "object"
+    },
+    "ComparisonGroup": {
+      "properties": {
+        "advisoryId": {
+          "type": "string"
+        },
+        "aliases": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "baselineAffectedRoutes": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "canonicalPackage": {
+          "type": "string"
+        },
+        "ecosystem": {
+          "type": "string"
+        },
+        "introducedRoutes": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "outcome": {
+          "$ref": "#/definitions/ComparisonOutcome"
+        },
+        "reason": {
+          "type": "string"
+        },
+        "resolvedRoutes": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "targetAffectedRoutes": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "targetUnknownRoutes": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "advisoryId",
+        "aliases",
+        "baselineAffectedRoutes",
+        "canonicalPackage",
+        "ecosystem",
+        "introducedRoutes",
+        "outcome",
+        "reason",
+        "resolvedRoutes",
+        "targetAffectedRoutes",
+        "targetUnknownRoutes"
+      ],
+      "type": "object"
+    },
+    "ComparisonOutcome": {
+      "enum": [
+        "remaining",
+        "resolved_in_lockfile",
+        "unverified",
+        "introduced",
+        "no_applicable_findings",
+        "unknown"
+      ],
+      "type": "string"
+    },
+    "ComparisonReport": {
+      "properties": {
+        "baselineLabel": {
+          "type": "string"
+        },
+        "baselineScanId": {
+          "type": "string"
+        },
+        "equivalentScope": {
+          "type": "boolean"
+        },
+        "groups": {
+          "items": {
+            "$ref": "#/definitions/ComparisonGroup"
+          },
+          "type": "array"
+        },
+        "localDriftNotes": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "overallOutcome": {
+          "$ref": "#/definitions/ComparisonOutcome"
+        },
+        "sourceChanges": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "sourceRevisions": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "type": "object"
+        },
+        "targetLabel": {
+          "type": "string"
+        },
+        "targetScanId": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "baselineLabel",
+        "baselineScanId",
+        "equivalentScope",
+        "groups",
+        "localDriftNotes",
+        "overallOutcome",
+        "sourceChanges",
+        "sourceRevisions",
+        "targetLabel",
+        "targetScanId"
+      ],
+      "type": "object"
+    },
+    "CoverageSummary": {
+      "properties": {
+        "checkedCount": {
+          "format": "uint64",
+          "minimum": 0.0,
+          "type": "integer"
+        },
+        "complete": {
+          "type": "boolean"
+        },
+        "denominator": {
+          "format": "uint64",
+          "minimum": 0.0,
+          "type": "integer"
+        },
+        "entries": {
+          "items": {
+            "$ref": "#/definitions/QueryCoverageEntry"
+          },
+          "type": "array"
+        },
+        "excludedCount": {
+          "format": "uint64",
+          "minimum": 0.0,
+          "type": "integer"
+        },
+        "failedCount": {
+          "format": "uint64",
+          "minimum": 0.0,
+          "type": "integer"
+        },
+        "notRequestedCount": {
+          "format": "uint64",
+          "minimum": 0.0,
+          "type": "integer"
+        },
+        "scopeDescription": {
+          "type": "string"
+        },
+        "sources": {
+          "items": {
+            "$ref": "#/definitions/SourceStatus"
+          },
+          "type": "array"
+        },
+        "staleCount": {
+          "format": "uint64",
+          "minimum": 0.0,
+          "type": "integer"
+        },
+        "unresolvedCount": {
+          "format": "uint64",
+          "minimum": 0.0,
+          "type": "integer"
+        },
+        "unsupportedCount": {
+          "format": "uint64",
+          "minimum": 0.0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "checkedCount",
+        "complete",
+        "denominator",
+        "entries",
+        "excludedCount",
+        "failedCount",
+        "notRequestedCount",
+        "scopeDescription",
+        "sources",
+        "staleCount",
+        "unresolvedCount",
+        "unsupportedCount"
+      ],
+      "type": "object"
+    },
+    "DependencyEdge": {
+      "properties": {
+        "confidence": {
+          "$ref": "#/definitions/EdgeConfidence"
+        },
+        "kind": {
+          "$ref": "#/definitions/EdgeKind"
+        },
+        "parentId": {
+          "type": "string"
+        },
+        "requestedName": {
+          "type": "string"
+        },
+        "requestedRange": {
+          "type": "string"
+        },
+        "sourceLocation": {
+          "$ref": "#/definitions/RelativeSourceLocation"
+        },
+        "target": {
+          "$ref": "#/definitions/EdgeTarget"
+        }
+      },
+      "required": [
+        "confidence",
+        "kind",
+        "parentId",
+        "requestedName",
+        "requestedRange",
+        "sourceLocation",
+        "target"
+      ],
+      "type": "object"
+    },
+    "DependencyPath": {
+      "properties": {
+        "directParent": {
+          "type": "string"
+        },
+        "effectiveScope": {
+          "$ref": "#/definitions/EdgeKind"
+        },
+        "occurrenceIds": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "routeId": {
+          "type": "string"
+        },
+        "steps": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "truncated": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "directParent",
+        "effectiveScope",
+        "occurrenceIds",
+        "routeId",
+        "steps",
+        "truncated"
+      ],
+      "type": "object"
+    },
+    "DiagnosticIssue": {
+      "properties": {
+        "code": {
+          "type": "string"
+        },
+        "level": {
+          "$ref": "#/definitions/DiagnosticLevel"
+        },
+        "location": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/RelativeSourceLocation"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "message": {
+          "type": "string"
+        },
+        "retryable": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "code",
+        "level",
+        "message",
+        "retryable"
+      ],
+      "type": "object"
+    },
+    "DiagnosticLevel": {
+      "enum": [
+        "info",
+        "warning",
+        "error",
+        "unknown"
+      ],
+      "type": "string"
+    },
+    "EdgeConfidence": {
+      "enum": [
+        "exact",
+        "inferred",
+        "partial",
+        "unknown"
+      ],
+      "type": "string"
+    },
+    "EdgeKind": {
+      "enum": [
+        "runtime",
+        "dev",
+        "optional",
+        "peer",
+        "build",
+        "unknown"
+      ],
+      "type": "string"
+    },
+    "EdgeTarget": {
+      "oneOf": [
+        {
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "kind": {
+              "enum": [
+                "occurrence"
+              ],
+              "type": "string"
+            }
+          },
+          "required": [
+            "id",
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "kind": {
+              "enum": [
+                "unresolved"
+              ],
+              "type": "string"
+            },
+            "reason": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "reason"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "EnvelopeStatus": {
+      "enum": [
+        "completed",
+        "incomplete",
+        "canceled",
+        "failed",
+        "unknown"
+      ],
+      "type": "string"
+    },
+    "EvidenceState": {
+      "enum": [
+        "affected",
+        "clean_verified",
+        "unverified",
+        "not_requested",
+        "unknown"
+      ],
+      "type": "string"
+    },
+    "ExceptionDecisionEntry": {
+      "properties": {
+        "actor": {
+          "type": "string"
+        },
+        "decidedAt": {
+          "type": "string"
+        },
+        "note": {
+          "type": "string"
+        },
+        "status": {
+          "$ref": "#/definitions/ReviewStatus"
+        }
+      },
+      "required": [
+        "actor",
+        "decidedAt",
+        "note",
+        "status"
+      ],
+      "type": "object"
+    },
+    "ExceptionRecord": {
+      "properties": {
+        "advisoryId": {
+          "type": "string"
+        },
+        "canonicalPackage": {
+          "type": "string"
+        },
+        "ecosystem": {
+          "type": "string"
+        },
+        "expiresAt": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "history": {
+          "items": {
+            "$ref": "#/definitions/ExceptionDecisionEntry"
+          },
+          "type": "array"
+        },
+        "id": {
+          "type": "string"
+        },
+        "owner": {
+          "type": "string"
+        },
+        "projectKey": {
+          "type": "string"
+        },
+        "rationale": {
+          "type": "string"
+        },
+        "scope": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "advisoryId",
+        "canonicalPackage",
+        "ecosystem",
+        "history",
+        "id",
+        "owner",
+        "projectKey",
+        "rationale",
+        "scope"
+      ],
+      "type": "object"
+    },
+    "Finding": {
+      "properties": {
+        "advisoryId": {
+          "type": "string"
+        },
+        "affectedOccurrenceIds": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "affectedPaths": {
+          "items": {
+            "$ref": "#/definitions/DependencyPath"
+          },
+          "type": "array"
+        },
+        "affectedVersions": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "aliases": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "canonicalPackage": {
+          "type": "string"
+        },
+        "ecosystem": {
+          "type": "string"
+        },
+        "evidenceState": {
+          "$ref": "#/definitions/EvidenceState"
+        },
+        "id": {
+          "type": "string"
+        },
+        "localInstallationState": {
+          "$ref": "#/definitions/LocalInstallationState"
+        },
+        "patchCandidates": {
+          "items": {
+            "$ref": "#/definitions/PatchCandidate"
+          },
+          "type": "array"
+        },
+        "pathCountIsLowerBound": {
+          "type": "boolean"
+        },
+        "projectKey": {
+          "type": "string"
+        },
+        "reviewStatus": {
+          "$ref": "#/definitions/ReviewStatus"
+        },
+        "severity": {
+          "$ref": "#/definitions/SeverityValue"
+        },
+        "unknownPaths": {
+          "items": {
+            "$ref": "#/definitions/DependencyPath"
+          },
+          "type": "array"
+        },
+        "unknowns": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "advisoryId",
+        "affectedOccurrenceIds",
+        "affectedPaths",
+        "affectedVersions",
+        "aliases",
+        "canonicalPackage",
+        "ecosystem",
+        "evidenceState",
+        "id",
+        "localInstallationState",
+        "patchCandidates",
+        "pathCountIsLowerBound",
+        "projectKey",
+        "reviewStatus",
+        "severity",
+        "unknownPaths",
+        "unknowns"
+      ],
+      "type": "object"
+    },
+    "LocalInstallationState": {
+      "enum": [
+        "not_checked",
+        "matches_lockfile",
+        "drift_detected",
+        "missing",
+        "unknown"
+      ],
+      "type": "string"
+    },
+    "LocalObservation": {
+      "properties": {
+        "installedVersion": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "matchesLockfile": {
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "note": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "observedAt": {
+          "type": "string"
+        },
+        "sourceLocation": {
+          "$ref": "#/definitions/RelativeSourceLocation"
+        }
+      },
+      "required": [
+        "observedAt",
+        "sourceLocation"
+      ],
+      "type": "object"
+    },
+    "LookupCoverageStatus": {
+      "enum": [
+        "checked",
+        "excluded",
+        "unsupported",
+        "unresolved",
+        "stale",
+        "failed",
+        "not_requested",
+        "unknown"
+      ],
+      "type": "string"
+    },
+    "Occurrence": {
+      "description": "Physical occurrence of a package within a scanned project.",
+      "properties": {
+        "canonicalName": {
+          "type": "string"
+        },
+        "ecosystem": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "isDev": {
+          "type": "boolean"
+        },
+        "isOptional": {
+          "type": "boolean"
+        },
+        "observation": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/LocalObservation"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "originalName": {
+          "type": "string"
+        },
+        "relativeLocator": {
+          "type": "string"
+        },
+        "sourceClassification": {
+          "$ref": "#/definitions/SourceClassification"
+        },
+        "targetPlatform": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "version": {
+          "$ref": "#/definitions/ResolvedVersion"
+        },
+        "workspace": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "canonicalName",
+        "ecosystem",
+        "id",
+        "isDev",
+        "isOptional",
+        "originalName",
+        "relativeLocator",
+        "sourceClassification",
+        "version",
+        "workspace"
+      ],
+      "type": "object"
+    },
+    "PatchCandidate": {
+      "properties": {
+        "directParent": {
+          "type": "string"
+        },
+        "isEstimate": {
+          "type": "boolean"
+        },
+        "note": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "packageName": {
+          "type": "string"
+        },
+        "targetVersion": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "directParent",
+        "isEstimate",
+        "packageName",
+        "targetVersion"
+      ],
+      "type": "object"
+    },
+    "ProgressEvent": {
+      "description": "Versioned progress event shape for optional negotiated JSON-lines streaming.",
+      "properties": {
+        "completed": {
+          "format": "uint64",
+          "minimum": 0.0,
+          "type": "integer"
+        },
+        "message": {
+          "type": "string"
+        },
+        "requestId": {
+          "type": "string"
+        },
+        "scanId": {
+          "type": "string"
+        },
+        "schemaVersion": {
+          "type": "string"
+        },
+        "sequence": {
+          "format": "uint64",
+          "minimum": 0.0,
+          "type": "integer"
+        },
+        "stage": {
+          "$ref": "#/definitions/ProgressStage"
+        },
+        "total": {
+          "format": "uint64",
+          "minimum": 0.0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "completed",
+        "message",
+        "requestId",
+        "scanId",
+        "schemaVersion",
+        "sequence",
+        "stage"
+      ],
+      "type": "object"
+    },
+    "ProgressStage": {
+      "enum": [
+        "discovering",
+        "parsing",
+        "resolving",
+        "querying_advisories",
+        "analyzing",
+        "persisting",
+        "completed",
+        "canceled",
+        "unknown"
+      ],
+      "type": "string"
+    },
+    "ProtocolEnvelope_for_ComparisonReport": {
+      "description": "Top-level versioned JSON envelope shared across CLI, desktop, and editor integration.",
+      "properties": {
+        "coverage": {
+          "$ref": "#/definitions/CoverageSummary"
+        },
+        "issues": {
+          "items": {
+            "$ref": "#/definitions/DiagnosticIssue"
+          },
+          "type": "array"
+        },
+        "payload": {
+          "$ref": "#/definitions/ComparisonReport"
+        },
+        "requestId": {
+          "type": "string"
+        },
+        "scanId": {
+          "type": "string"
+        },
+        "schemaVersion": {
+          "type": "string"
+        },
+        "status": {
+          "$ref": "#/definitions/EnvelopeStatus"
+        }
+      },
+      "required": [
+        "coverage",
+        "issues",
+        "payload",
+        "requestId",
+        "scanId",
+        "schemaVersion",
+        "status"
+      ],
+      "type": "object"
+    },
+    "ProtocolEnvelope_for_ScanReport": {
+      "description": "Top-level versioned JSON envelope shared across CLI, desktop, and editor integration.",
+      "properties": {
+        "coverage": {
+          "$ref": "#/definitions/CoverageSummary"
+        },
+        "issues": {
+          "items": {
+            "$ref": "#/definitions/DiagnosticIssue"
+          },
+          "type": "array"
+        },
+        "payload": {
+          "$ref": "#/definitions/ScanReport"
+        },
+        "requestId": {
+          "type": "string"
+        },
+        "scanId": {
+          "type": "string"
+        },
+        "schemaVersion": {
+          "type": "string"
+        },
+        "status": {
+          "$ref": "#/definitions/EnvelopeStatus"
+        }
+      },
+      "required": [
+        "coverage",
+        "issues",
+        "payload",
+        "requestId",
+        "scanId",
+        "schemaVersion",
+        "status"
+      ],
+      "type": "object"
+    },
+    "QueryCoverageEntry": {
+      "properties": {
+        "ecosystem": {
+          "type": "string"
+        },
+        "lastKnownEvidence": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "packageName": {
+          "type": "string"
+        },
+        "queryKey": {
+          "type": "string"
+        },
+        "reason": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "retryable": {
+          "type": "boolean"
+        },
+        "status": {
+          "$ref": "#/definitions/LookupCoverageStatus"
+        },
+        "version": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "ecosystem",
+        "packageName",
+        "queryKey",
+        "retryable",
+        "status"
+      ],
+      "type": "object"
+    },
+    "RelativeSourceLocation": {
+      "description": "Validated portable relative source location. Never stores absolute host paths.",
+      "properties": {
+        "column": {
+          "format": "uint32",
+          "minimum": 0.0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "file": {
+          "type": "string"
+        },
+        "line": {
+          "format": "uint32",
+          "minimum": 0.0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "locator": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "file"
+      ],
+      "type": "object"
+    },
+    "ResolvedVersion": {
+      "oneOf": [
+        {
+          "properties": {
+            "kind": {
+              "enum": [
+                "exact"
+              ],
+              "type": "string"
+            },
+            "value": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "constraint": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "kind": {
+              "enum": [
+                "unresolved"
+              ],
+              "type": "string"
+            },
+            "reason": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "reason"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "ReviewStatus": {
+      "enum": [
+        "open",
+        "investigating",
+        "accepted_risk",
+        "deferred",
+        "unknown"
+      ],
+      "type": "string"
+    },
+    "ScanCounts": {
+      "description": "Separate counts for advisory groups, affected versions, physical copies, and logical routes. `advisory_groups` and `distinct_affected_versions` are `None` (JSON `null`) when coverage is incomplete so unknown counts are never coerced to zero.",
+      "properties": {
+        "advisoryGroups": {
+          "format": "uint64",
+          "minimum": 0.0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "affectedOccurrences": {
+          "format": "uint64",
+          "minimum": 0.0,
+          "type": "integer"
+        },
+        "affectedRoutes": {
+          "format": "uint64",
+          "minimum": 0.0,
+          "type": "integer"
+        },
+        "distinctAffectedVersions": {
+          "format": "uint64",
+          "minimum": 0.0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "logicalRoutes": {
+          "format": "uint64",
+          "minimum": 0.0,
+          "type": "integer"
+        },
+        "pathCountIsLowerBound": {
+          "type": "boolean"
+        },
+        "physicalOccurrences": {
+          "format": "uint64",
+          "minimum": 0.0,
+          "type": "integer"
+        },
+        "unknownRoutes": {
+          "format": "uint64",
+          "minimum": 0.0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "affectedOccurrences",
+        "affectedRoutes",
+        "logicalRoutes",
+        "pathCountIsLowerBound",
+        "physicalOccurrences",
+        "unknownRoutes"
+      ],
+      "type": "object"
+    },
+    "ScanMetadata": {
+      "properties": {
+        "canceled": {
+          "type": "boolean"
+        },
+        "endedAt": {
+          "type": "string"
+        },
+        "isSample": {
+          "type": "boolean"
+        },
+        "lockfileHashes": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "type": "object"
+        },
+        "mode": {
+          "$ref": "#/definitions/ScanMode"
+        },
+        "parserVersion": {
+          "type": "string"
+        },
+        "projectKey": {
+          "type": "string"
+        },
+        "projectName": {
+          "type": "string"
+        },
+        "scopeDescription": {
+          "type": "string"
+        },
+        "startedAt": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "canceled",
+        "endedAt",
+        "isSample",
+        "lockfileHashes",
+        "mode",
+        "parserVersion",
+        "projectKey",
+        "projectName",
+        "scopeDescription",
+        "startedAt"
+      ],
+      "type": "object"
+    },
+    "ScanMode": {
+      "enum": [
+        "demo_fixture",
+        "local_only",
+        "offline_index",
+        "authorized_online",
+        "unknown"
+      ],
+      "type": "string"
+    },
+    "ScanReport": {
+      "properties": {
+        "advisories": {
+          "items": {
+            "$ref": "#/definitions/Advisory"
+          },
+          "type": "array"
+        },
+        "counts": {
+          "$ref": "#/definitions/ScanCounts"
+        },
+        "edges": {
+          "items": {
+            "$ref": "#/definitions/DependencyEdge"
+          },
+          "type": "array"
+        },
+        "findings": {
+          "items": {
+            "$ref": "#/definitions/Finding"
+          },
+          "type": "array"
+        },
+        "occurrences": {
+          "items": {
+            "$ref": "#/definitions/Occurrence"
+          },
+          "type": "array"
+        },
+        "scan": {
+          "$ref": "#/definitions/ScanMetadata"
+        }
+      },
+      "required": [
+        "advisories",
+        "counts",
+        "edges",
+        "findings",
+        "occurrences",
+        "scan"
+      ],
+      "type": "object"
+    },
+    "SeverityValue": {
+      "description": "Explicitly distinguishes known severity values from unavailable data (never null-to-zero).",
+      "oneOf": [
+        {
+          "properties": {
+            "label": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "scheme": {
+              "type": "string"
+            },
+            "score": {
+              "format": "double",
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "state": {
+              "enum": [
+                "known"
+              ],
+              "type": "string"
+            }
+          },
+          "required": [
+            "scheme",
+            "state"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "reason": {
+              "type": "string"
+            },
+            "state": {
+              "enum": [
+                "unavailable"
+              ],
+              "type": "string"
+            }
+          },
+          "required": [
+            "reason",
+            "state"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "SourceClassification": {
+      "enum": [
+        "public_registry",
+        "private_or_internal",
+        "local_path",
+        "git",
+        "unknown"
+      ],
+      "type": "string"
+    },
+    "SourceFreshness": {
+      "enum": [
+        "synthetic_fixture",
+        "fresh",
+        "stale",
+        "unavailable",
+        "not_requested",
+        "unknown"
+      ],
+      "type": "string"
+    },
+    "SourceStatus": {
+      "properties": {
+        "displayName": {
+          "type": "string"
+        },
+        "freshness": {
+          "$ref": "#/definitions/SourceFreshness"
+        },
+        "isSample": {
+          "type": "boolean"
+        },
+        "note": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "revision": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "sourceId": {
+          "type": "string"
+        },
+        "updatedAt": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "displayName",
+        "freshness",
+        "isSample",
+        "sourceId"
+      ],
+      "type": "object"
+    }
+  },
+  "properties": {
+    "comparison_envelope": {
+      "$ref": "#/definitions/ProtocolEnvelope_for_ComparisonReport"
+    },
+    "exception_record": {
+      "$ref": "#/definitions/ExceptionRecord"
+    },
+    "progress_event": {
+      "$ref": "#/definitions/ProgressEvent"
+    },
+    "scan_envelope": {
+      "$ref": "#/definitions/ProtocolEnvelope_for_ScanReport"
+    }
+  },
+  "required": [
+    "comparison_envelope",
+    "exception_record",
+    "progress_event",
+    "scan_envelope"
+  ],
+  "title": "ProtocolV1Bundle",
+  "type": "object"
+}

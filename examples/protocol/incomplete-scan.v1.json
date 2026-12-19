@@ -1,0 +1,260 @@
+{
+  "schemaVersion": "1.0.0",
+  "requestId": "req_contract_incomplete",
+  "scanId": "scan_contract_incomplete",
+  "status": "incomplete",
+  "coverage": {
+    "scopeDescription": "npm/sample-lib",
+    "denominator": 1,
+    "checkedCount": 0,
+    "failedCount": 1,
+    "unresolvedCount": 0,
+    "unsupportedCount": 0,
+    "excludedCount": 1,
+    "staleCount": 0,
+    "notRequestedCount": 0,
+    "complete": false,
+    "entries": [
+      {
+        "queryKey": "npm/build-tool@1.0.0",
+        "ecosystem": "npm",
+        "packageName": "build-tool",
+        "version": "1.0.0",
+        "status": "excluded",
+        "reason": "Non-public package source",
+        "retryable": false
+      },
+      {
+        "queryKey": "npm/sample-lib@1.2.4",
+        "ecosystem": "npm",
+        "packageName": "sample-lib",
+        "version": "1.2.4",
+        "status": "failed",
+        "reason": "Lookup timed out",
+        "retryable": true,
+        "lastKnownEvidence": "GHSA-0000-0000-0001"
+      }
+    ],
+    "sources": [
+      {
+        "sourceId": "fixture-contract",
+        "displayName": "Synthetic Contract Fixture",
+        "revision": "contract-1",
+        "freshness": "synthetic_fixture",
+        "updatedAt": "2025-08-12T00:00:00Z",
+        "isSample": true,
+        "note": "Synthetic data for protocol round-trip tests only."
+      }
+    ]
+  },
+  "payload": {
+    "scan": {
+      "projectKey": "proj_protocol_demo",
+      "projectName": "example-app",
+      "scopeDescription": "npm/sample-lib",
+      "lockfileHashes": {
+        "package-lock.json": "sha256:fixture-full"
+      },
+      "parserVersion": "npm-v3/0.1.0",
+      "startedAt": "2025-08-12T00:00:00Z",
+      "endedAt": "2025-08-12T00:00:01Z",
+      "mode": "demo_fixture",
+      "isSample": true,
+      "canceled": false
+    },
+    "counts": {
+      "advisoryGroups": null,
+      "distinctAffectedVersions": null,
+      "physicalOccurrences": 3,
+      "logicalRoutes": 1,
+      "affectedOccurrences": 0,
+      "affectedRoutes": 0,
+      "unknownRoutes": 1,
+      "pathCountIsLowerBound": false
+    },
+    "occurrences": [
+      {
+        "id": "occ_63c8d1e8eab3e42e",
+        "relativeLocator": "",
+        "workspace": ".",
+        "ecosystem": "npm",
+        "originalName": "example-app",
+        "canonicalName": "example-app",
+        "version": {
+          "kind": "exact",
+          "value": "0.1.0"
+        },
+        "sourceClassification": "local_path",
+        "isDev": false,
+        "isOptional": false
+      },
+      {
+        "id": "occ_bddc256977f6f2d7",
+        "relativeLocator": "node_modules/build-tool",
+        "workspace": ".",
+        "ecosystem": "npm",
+        "originalName": "build-tool",
+        "canonicalName": "build-tool",
+        "version": {
+          "kind": "exact",
+          "value": "1.0.0"
+        },
+        "sourceClassification": "private_or_internal",
+        "isDev": true,
+        "isOptional": false
+      },
+      {
+        "id": "occ_df284b3a2033a6ed",
+        "relativeLocator": "node_modules/build-tool/node_modules/sample-lib",
+        "workspace": ".",
+        "ecosystem": "npm",
+        "originalName": "sample-lib",
+        "canonicalName": "sample-lib",
+        "version": {
+          "kind": "exact",
+          "value": "1.2.3"
+        },
+        "sourceClassification": "public_registry",
+        "isDev": true,
+        "isOptional": false
+      }
+    ],
+    "edges": [
+      {
+        "parentId": "occ_63c8d1e8eab3e42e",
+        "target": {
+          "kind": "occurrence",
+          "id": "occ_bddc256977f6f2d7"
+        },
+        "requestedName": "build-tool",
+        "requestedRange": "1.0.0",
+        "kind": "dev",
+        "sourceLocation": {
+          "file": "package-lock.json",
+          "locator": "packages.\"\".devDependencies.build-tool"
+        },
+        "confidence": "exact"
+      },
+      {
+        "parentId": "occ_bddc256977f6f2d7",
+        "target": {
+          "kind": "occurrence",
+          "id": "occ_df284b3a2033a6ed"
+        },
+        "requestedName": "sample-lib",
+        "requestedRange": "^1.2.3",
+        "kind": "dev",
+        "sourceLocation": {
+          "file": "package-lock.json",
+          "locator": "packages.\"node_modules/build-tool\".dependencies.sample-lib"
+        },
+        "confidence": "exact"
+      }
+    ],
+    "advisories": [
+      {
+        "id": "GHSA-0000-0000-0001",
+        "source": "fixture",
+        "aliases": [
+          "CVE-2025-00001"
+        ],
+        "modified": "2025-08-12T00:00:00Z",
+        "summary": "Synthetic protocol contract advisory record",
+        "affected": [
+          {
+            "ecosystem": "npm",
+            "packageName": "sample-lib",
+            "ranges": [
+              {
+                "type": "SEMVER",
+                "events": [
+                  {
+                    "introduced": "0"
+                  },
+                  {
+                    "fixed": "1.2.4"
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "severities": [
+          {
+            "state": "unavailable",
+            "reason": "Synthetic protocol fixture omits CVSS score"
+          }
+        ],
+        "references": [
+          {
+            "type": "ADVISORY",
+            "url": "https://example.invalid/advisories/GHSA-0000-0000-0001"
+          }
+        ],
+        "provenance": {
+          "sourceId": "fixture-contract",
+          "revision": "contract-1",
+          "isSample": true,
+          "freshness": "synthetic_fixture"
+        }
+      }
+    ],
+    "findings": [
+      {
+        "id": "fnd_168fb587122ac7e5",
+        "projectKey": "proj_protocol_demo",
+        "ecosystem": "npm",
+        "canonicalPackage": "sample-lib",
+        "advisoryId": "GHSA-0000-0000-0001",
+        "aliases": [
+          "CVE-2025-00001"
+        ],
+        "affectedVersions": [],
+        "affectedOccurrenceIds": [],
+        "affectedPaths": [],
+        "unknownPaths": [
+          {
+            "routeId": "rte_0cf6eb5b8fc25d4c",
+            "directParent": "build-tool",
+            "effectiveScope": "dev",
+            "steps": [
+              "example-app",
+              "build-tool",
+              "sample-lib"
+            ],
+            "occurrenceIds": [
+              "occ_63c8d1e8eab3e42e",
+              "occ_bddc256977f6f2d7",
+              "occ_df284b3a2033a6ed"
+            ],
+            "truncated": false
+          }
+        ],
+        "pathCountIsLowerBound": false,
+        "evidenceState": "unverified",
+        "severity": {
+          "state": "unavailable",
+          "reason": "Upstream advisory details not returned"
+        },
+        "patchCandidates": [],
+        "unknowns": [
+          "Lookup failed for npm/sample-lib@1.2.4"
+        ],
+        "reviewStatus": "open",
+        "localInstallationState": "not_checked"
+      }
+    ]
+  },
+  "issues": [
+    {
+      "code": "advisory_lookup_timeout",
+      "level": "warning",
+      "message": "Lookup timed out for npm/sample-lib@1.2.4. Previous finding remains unverified.",
+      "location": {
+        "file": "package-lock.json",
+        "locator": "packages.\"node_modules/build-tool/node_modules/sample-lib\""
+      },
+      "retryable": true
+    }
+  ]
+}
