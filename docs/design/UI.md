@@ -29,7 +29,7 @@ The reference boards are synthetic design targets for a 1440 × 900 app viewport
 | Overview | Items needing attention, stale coverage, last successful scan | Review findings |
 | Dependencies | Tree, search, scope, path counts, affected versus unknown | Why installed? |
 | Findings | Prioritized sortable rows with source evidence and conditions | Inspect the selected finding |
-| Upgrade plan | Candidate fixes, blocking constraints, estimated changes and tests | Save baseline |
+| Review fixes (from a finding) | Candidate fixes, blocking constraints, estimated changes and tests | Compare snapshots |
 | Compare | Remaining, introduced, resolved and unverified rows, changed paths | Rescan or retry missing lookup |
 | Portfolio | One row per project with last checked date and gaps | Open a project |
 | Settings | Appearance, sources, retention, notifications, key management | Save reviewed changes |
@@ -53,3 +53,7 @@ Ordering for the inspector: title and version, technical status, parent path, ev
 ### Interaction checklist
 
 Use the platform Find shortcut to focus search. Use arrows for tree navigation, Enter for the default item action, Escape to close detail and restore focus. Keep Tab order logical, support Space on buttons and expose changes via polite announcements. Provide alternatives for graph-only interactions. Never steal a shortcut from an editor with an existing binding. Put destructive settings behind an explicit scope preview. Opening an external source is a deliberate action. Avoid blocking paid prompts and unsolicited notifications.
+
+## Owner-directed v2 visual update after step 56
+
+Use the supplied security overview, dependency network and inspector reference boards in the local review directory. A common top bar carries the product, project, data mode, search and scan action. The Overview fills the workspace. Graph mode starts with a compact rail and a dotted canvas. Selecting a node opens evidence and all displayed routes to that package. Keep manual theme switching and keyboard tree navigation. Unknown scores, missing history and incomplete coverage must stay distinguishable from verified zero. The UI never synthesizes a branch name or a provider recommendation.

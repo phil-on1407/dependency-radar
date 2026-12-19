@@ -1,0 +1,26 @@
+{
+  "id": "51",
+  "status": "done",
+  "summary": "Added CycloneDX JSON 1.6 public component export and identity-checked local comparison in CLI and desktop Reports. Separate build timestamp and scope, unknown PURLs and missing graph coverage.",
+  "changed": [
+    "Cargo.lock",
+    "crates/core/Cargo.toml",
+    "crates/core/src/lib.rs",
+    "crates/core/src/sbom.rs",
+    "crates/core/tests/sbom.rs",
+    "crates/cli/src/main.rs",
+    "apps/desktop/src-tauri/src/lib.rs",
+    "apps/desktop/src/views/ReportsView.tsx",
+    "apps/desktop/src/views/Sbom.tsx",
+    "docs/SUPPORT.md",
+    "context/progress/51.json"
+  ],
+  "checks": [
+    "cargo test --offline -p philon-radar-core --test sbom passed. CLI sbom output from examples/protocol/full-scan.v1.json passed the official CycloneDX 1.6 schema with Ajv 6 and round-tripped without differences."
+  ],
+  "gaps": [
+    "Restricted profile, no attestation verification. Ajv skipped optional IRI format checks."
+  ],
+  "next": "Continue with step 52. Run node tools/flow.mjs next and retain uncommitted changes. ",
+  "blocker": ""
+}

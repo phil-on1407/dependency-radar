@@ -52,6 +52,9 @@ jobs:
       - name: Lint JS/TS workspace
         run: pnpm lint:js
 
+      - name: Build CLI for editor integration tests
+        run: cargo build --locked -p philon-radar-cli
+
       - name: Test JS/TS workspace
         run: pnpm test:js
 

@@ -39,3 +39,11 @@ Screenshots are stored locally in gitignored `.local-review/step-28/` (excluded 
 - **Screen readers**: `[aria-live="polite"]` status region, `aria-pressed` segmented toggles, and semantic link/button labels are verified in DOM tests (`AccessibilityJourneys.test.tsx`); manual VoiceOver, NVDA, and Orca walkthroughs are **Pending**.
 - **Native desktop shell & cross-OS renders**: Windows WebView2 and Linux WebKitGTK renders are **Pending** until CI or native hosts are available.
 - **Pilot usability timing**: Target of at most three deliberate actions from Overview to the remaining affected parent is verified structurally (`2` actions in `DemoWorkflow.test.tsx`); real human pilot timing is **Pending** until private beta testers are recruited.
+
+## Owner UI v2 follow-up · macOS arm64
+
+Used the supplied overview, network and inspector boards as visual references. Added a persistent dark default, light and system controls, a full-width search bar, compact graph navigation and a three-ring application mark. The dedicated Upgrade plan menu was removed. Review fix remains available for affected versions.
+
+- Production web build in isolated Chrome with Rust CLI A–D results through a local test bridge. The welcome, overview, network and inspector captures are under `.local-review/ui-v2` with width and theme suffixes for 800×600 dark, 1024×768 dark, 1280×800 dark and 1440×900 light. Verified Enter navigation, sample selection, affected filtering and detail dismissal. Fixed rail overlap and minimap crowding at compact widths.
+- Native Tauri sample B showed the checked runtime path and affected dev path, source line, direct parent and fix version. The sample has no recorded upstream score so the UI shows Unknown. In real projects, the 30-day history uses the latest saved result per day. Incomplete and inventory-only results leave gaps.
+- Manual screen reader, non-macOS and full OS zoom testing remain open. The network is a bounded path projection. Use Tree and the focused Why installed view for deeper exploration.

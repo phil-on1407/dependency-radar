@@ -27,3 +27,15 @@ Test with fake markers in paths, secret stores, metadata, headings and reference
 3. `crates/core::consent::authorize_outbound_keys` enforces per-project, per-destination HTTPS allowlisting (`https://api.osv.dev`) before any lookup call. Private, local, git, unknown, revoked, and unseen public keys are blocked in Rust.
 4. `crates/storage::Storage` keeps host paths in `local_root_mappings`, separate from portable `scans` envelopes, with `0600` Unix permissions. Demo fixture scans are rejected from real project history.
 5. `crates/engine/tests/scan_consent.rs` verifies local-only zero egress, canary isolation (`CANARY_SECRET_PATH`, `@private-canary/secret-pkg`, `CANARY_ENV_TOKEN`), unseen-package blocking, and zero requests after revocation.
+
+## Additional data boundaries
+
+The shared readers only receive allowlisted dependency files. Go checksums and POM requests cannot establish a selected release. NuGet restore assets require a separate explicit input. No loader, package manager, build tool or project hook runs during scanning.
+
+The local OSV index accepts one user-selected JSON envelope or gzip stream. SHA-256 binds review to import and cannot authenticate the publisher. SQLite stages each generation in a transaction, retains three generations and rejects incomplete feeds, future dates, unsafe archives, changed digests and excessive expansion. The latest generation covers one ecosystem. No path extraction, automatic downloads or online fallback occur. The offline scan uses a concrete in-process lookup and cannot take a second lookup client. Clearing removes records logically. Storage backups may persist.
+
+Local JS/TS review runs only through the Usage command or explicit inspector action. It visits at most 10,000 entries, 1,000 files, 256 KiB per file, about 16 MiB total and 2,000 references with a ten-second syntax budget. Symlinks, ignored directories and sensitive filenames are skipped. Results contain relative filenames, line numbers and evidence kinds. Dynamic imports are unattributed. Static evidence and manual precondition confirmation disappear when cleared or when selection changes. No source text enters reports, history or advisory requests.
+
+## Project scan progress
+
+Desktop open and refresh use a dedicated IPC channel for each scan. Events carry only stable request and scan IDs, sequence, stage, numeric counts and a fixed status message. UI selection, saved history and live results reject sample data or a mismatched project. A real project scan has no demo fallback. OSV permission is scoped to a reviewed list for the selected project. Saving a provider key cannot authorize public advisory lookup or trigger a scan.

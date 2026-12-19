@@ -1,4 +1,38 @@
-# Release Matrix & Verification Status (Step 30)
+# Local candidate gate · 2026-12-19
+
+**Public release decision — NO-GO.** All artifacts remain local. The candidate uses version 0.1.0, protocol 1.0 and provisional net.philon.radar / philon-radar identifiers. See [feature status](PARITY.md), [build instructions](DELIVERY.md) and [draft notes](../CHANGELOG.md). This entry supersedes the earlier beta gate.
+
+| Surface | Verified on macOS 15.7.7 arm64 | Open gate |
+|---|---|---|
+| Desktop | Embedded production web assets, local .app ZIP allowlist, extraction, strict ad hoc signature check, native SQLite and parity tests | Developer ID, notarization, DMG, full accessibility and clean OS install |
+| CLI | Release tarball, isolated binary, A/B/C/D, 13 local fixture inventories, offline OSV, SARIF, SBOM | Intel, Windows, Linux and real hosted provider verification |
+| Editor | CLI bytes identical, VSIX inventory and version, VS Code 1.151.1 isolated install/list/uninstall, macOS development host scan | Cursor and other target architectures |
+| Shared | 97 Rust and 41 JS/TS tests, strict Clippy, typecheck, ESLint, schema checks and workflow recovery | Independent privacy review, real pilot and measured line coverage |
+
+Candidate artifacts and SHA-256 values are recorded in the adjacent local checksum files and the [step 56 receipt](../context/progress/56.json). Each rebuild replaces local checksums. The scanner has no automatic updater. Rollback requires a verified previous binary and compatible database backup.
+
+### Post-gate UI v2 refresh
+
+Same local version, new desktop and extension bytes. Dark default with light/system alternatives, source-linked graph and session controls. The three-ring icon replaces the beta artwork. Review fixes is contextual within the inspector and Findings. The navigation rail has no subscription or upgrade item. The subsequent project-only desktop build shows live progress, distinguishes stored history from a new scan and requires explicit OSV review. Native results matched the local CLI inventory and hashes on the same real repository. The CLI archive includes the English README and cover image.
+
+| Project-only candidate | SHA-256 |
+|---|---|
+| `philon-radar-0.1.0-darwin-arm64.vsix` | `3482b69e03f2e552d2a27d9645839e5ecbad2b9278f21ba8e522832f0bf158e5` |
+| `philon-radar-0.1.0-macos-arm64.tar.gz` | `a7e0dad84f3be0254d5487b50e2376676afd5a5ecca4f8f3944dd144db61fcf6` |
+| `philon-radar-desktop-0.1.0-macos-arm64.zip` | `80d20ef31130762c1cc9f64f9243cdce84d42ed83a341c07629ef20dad9bfad9` |
+
+These supersede the pre-redesign values. Developer ID and public distribution gates remain open.
+
+### Owner actions before distribution
+
+- [ ] Confirm unique public branding, ownership, full license text and third-party redistribution rights. Generated notices inventory 288 resolved dependencies including build tools. Seventeen entries need manual notice collection.
+- [ ] Verify Intel macOS, Windows, Linux and Cursor in isolated environments. Confirm install, rollback and upgrade paths and screen-reader operation.
+- [ ] Review consent, authenticated data sources, session-only AI and supported comparator limits. No paid provider calls or external submissions were tested.
+- [ ] Pin hosted workflow dependencies and review hosted signing procedures. Obtain signing credentials outside repository and pull-request contexts. No releases, tags, uploads or submissions were made.
+
+## Historical beta record
+
+### Release Matrix & Verification Status (Step 30)
 
 This matrix tracks **actual observed verification** on real hosts. Targets that have not been built or executed on native hardware are marked **Pending**.
 

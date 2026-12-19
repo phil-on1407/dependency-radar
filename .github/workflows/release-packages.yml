@@ -62,6 +62,8 @@ jobs:
           STAGE="dist-local/philon-radar-${{ matrix.label }}"
           mkdir -p "$STAGE"
           cp "$BIN" README.md LICENSE "$STAGE/"
+          mkdir -p "$STAGE/docs/assets"
+          cp docs/assets/image-cover.png "$STAGE/docs/assets/"
           tar -czf "dist-local/philon-radar-${{ matrix.label }}.tar.gz" -C dist-local "philon-radar-${{ matrix.label }}"
           shasum -a 256 "dist-local/philon-radar-${{ matrix.label }}.tar.gz" > "dist-local/philon-radar-${{ matrix.label }}.tar.gz.sha256"
           "$BIN" version --json
@@ -75,6 +77,8 @@ jobs:
           $stage = "dist-local/philon-radar-${{ matrix.label }}"
           New-Item -ItemType Directory -Force -Path $stage | Out-Null
           Copy-Item $bin, README.md, LICENSE -Destination $stage
+          New-Item -ItemType Directory -Force -Path "$stage/docs/assets" | Out-Null
+          Copy-Item docs/assets/image-cover.png -Destination "$stage/docs/assets/"
           Compress-Archive -Path "$stage/*" -DestinationPath "dist-local/philon-radar-${{ matrix.label }}.zip" -Force
           (Get-FileHash "dist-local/philon-radar-${{ matrix.label }}.zip" -Algorithm SHA256).Hash | Out-File "dist-local/philon-radar-${{ matrix.label }}.zip.sha256"
           & $bin version --json
@@ -209,6 +213,7 @@ jobs:
         run: |
           mkdir -p target/release
           cp target/${{ matrix.rust_target }}/release/philon-radar* target/release/
+          node tools/notices.mjs
           node tools/package-vsix.mjs
 
       - name: Upload unsigned VSIX artifact (retention 14 days, no publish)

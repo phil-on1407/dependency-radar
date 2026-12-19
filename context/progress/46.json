@@ -1,0 +1,24 @@
+{
+  "id": "46",
+  "status": "done",
+  "summary": "Read Go module directives, co-located workspaces, exclusions, replacements and optional workspace-bound build lists. Sums only annotate existing module evidence.",
+  "changed": [
+    "crates/parsers/src/adapters/go.rs",
+    "crates/parsers/src/adapters/mod.rs",
+    "crates/parsers/src/lib.rs",
+    "crates/local/src/discovery.rs",
+    "crates/engine/tests/adapters.rs",
+    "fixtures/go",
+    "docs/SUPPORT.md",
+    "context/progress/46.json"
+  ],
+  "checks": [
+    "cargo test --offline -p philon-radar-parsers --test adapter_conformance -p philon-radar-engine --test adapters passed on macOS arm64. Tested deterministic graph references, malformed data and npm isolation."
+  ],
+  "gaps": [
+    "Scope is module evidence. No package or toolchain installation inference. Workspaces spanning directories require a per-module build list. Origin stays unknown.",
+    "Cross-platform runtime and editor checks deferred to parity review."
+  ],
+  "next": "Continue with step 47. Run node tools/flow.mjs next and retain uncommitted changes. ",
+  "blocker": ""
+}

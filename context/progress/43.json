@@ -1,0 +1,26 @@
+{
+  "id": "43",
+  "status": "done",
+  "summary": "Read Composer lock and manifest together. Resolve unique virtual providers, retain dev aliases, classify VCS and record PHP platform evidence separately.",
+  "changed": [
+    "crates/parsers/src/adapters/composer.rs",
+    "crates/parsers/src/adapters/mod.rs",
+    "crates/parsers/src/lib.rs",
+    "crates/local/src/discovery.rs",
+    "crates/engine/tests/adapters.rs",
+    "fixtures/composer",
+    "docs/SUPPORT.md",
+    "crates/local/tests/discovery.rs",
+    "context/progress/43.json"
+  ],
+  "checks": [
+    "cargo test --offline -p philon-radar-parsers --test adapter_conformance -p philon-radar-engine --test adapters passed on macOS arm64. Tested deterministic graph references, malformed data and npm isolation.",
+    "cargo test --offline -p philon-radar-local --test discovery passed."
+  ],
+  "gaps": [
+    "Only exact numeric SemVer releases with explicit Packagist archive origins qualify for public lookup. Other sources and development branches remain local.",
+    "Cross-platform runtime and editor checks deferred to parity review."
+  ],
+  "next": "Continue with step 44. Run node tools/flow.mjs next and retain uncommitted changes. ",
+  "blocker": ""
+}

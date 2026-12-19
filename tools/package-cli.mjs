@@ -28,16 +28,19 @@ const stageDir = path.join(outDir, bundleName);
 fs.rmSync(stageDir, { recursive: true, force: true });
 fs.mkdirSync(stageDir, { recursive: true });
 
-// Stage ONLY the binary, README, and LICENSE (never context/, .local-review/, .env, keys, or SQLite DBs).
+// Stage the binary, README, attribution and license (never context/, .local-review/, .env, keys, or SQLite DBs).
 fs.copyFileSync(releaseBin, path.join(stageDir, binName));
 if (process.platform !== "win32") {
   fs.chmodSync(path.join(stageDir, binName), 0o755);
 }
 fs.copyFileSync(path.join(rootDir, "README.md"), path.join(stageDir, "README.md"));
+fs.mkdirSync(path.join(stageDir, "docs/assets"), { recursive: true });
+fs.copyFileSync(path.join(rootDir, "docs/assets/image-cover.png"), path.join(stageDir, "docs/assets/image-cover.png"));
 if (fs.existsSync(path.join(rootDir, "LICENSE"))) {
   fs.copyFileSync(path.join(rootDir, "LICENSE"), path.join(stageDir, "LICENSE"));
 }
 
+fs.copyFileSync(path.join(outDir, "THIRD-PARTY.md"), path.join(stageDir, "THIRD-PARTY.md"));
 const archivePath = path.join(outDir, `${bundleName}.tar.gz`);
 fs.rmSync(archivePath, { force: true });
 execFileSync("tar", ["-czf", archivePath, "-C", outDir, bundleName], { stdio: "inherit" });
@@ -90,13 +93,17 @@ try {
     process.exit(1);
   }
 
-  const scanRaw = execFileSync(extractedBin, ["demo", "scan", "--case", "B", "--format", "json"], {
+  const testRoot = path.join(tmpDir, "workspace");
+  fs.mkdirSync(testRoot);
+  fs.copyFileSync(path.join(rootDir, "pnpm-lock.yaml"), path.join(testRoot, "pnpm-lock.yaml"));
+  const scanRaw = execFileSync(extractedBin, ["scan", "--path", testRoot, "--mode", "local-only", "--format", "json"], {
+    maxBuffer: 8 * 1024 * 1024,
     encoding: "utf8",
     env: { PATH: process.env.PATH || "/usr/bin:/bin", HOME: tmpDir },
   });
   const scanObj = JSON.parse(scanRaw);
-  if (!scanObj.payload || !scanObj.schemaVersion) {
-    console.error("Smoke test demo scan --case B missing payload/schemaVersion");
+  if (scanObj.payload?.scan?.isSample !== false || !scanObj.payload?.scan?.lockfileHashes?.["pnpm-lock.yaml"] || !scanObj.schemaVersion) {
+    console.error("Smoke test failed to read the workspace lockfile");
     process.exit(1);
   }
 

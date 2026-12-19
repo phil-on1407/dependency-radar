@@ -4,7 +4,7 @@ This document defines how **Dependency Radar** desktop installers and CLI archiv
 
 ## Prerequisites
 
-- **All platforms**: Node.js 22.x, pnpm 10.8.1, Rust toolchain (`>= 1.82`), and locked dependencies (`--frozen-lockfile` / `--locked`).
+- **All platforms**: Node.js 22.x, pnpm 10.8.1, Rust stable (tested on 1.100.1), and locked dependencies (`--frozen-lockfile` / `--locked`).
 - **Desktop installers**: Tauri CLI v2 (`cargo install tauri-cli --version "^2.0.0" --locked`).
 - **Linux (Ubuntu 24.04 x64)**: `libwebkit2gtk-4.1-dev`, `build-essential`, `curl`, `wget`, `file`, `libxdo-dev`, `libssl-dev`, `libayatana-appindicator3-dev`, `librsvg2-dev`, `pkg-config`.
 - **Windows (x64)**: Microsoft Visual Studio C++ Build Tools and WebView2 Runtime (Evergreen).
@@ -19,6 +19,8 @@ pnpm typecheck && pnpm lint:js && pnpm test:js && pnpm build:web
 
 # 2. Build release CLI binary
 cargo build --release --locked -p philon-radar-cli
+
+node tools/notices.mjs
 
 # 3. Package into gitignored dist-local/, verify exclusions, compute SHA-256, and run smoke test
 node tools/package-cli.mjs
@@ -60,3 +62,28 @@ Desktop installer packaging matrix lives in [`.github/workflows/release-packages
 2. Restore the previous binary or reinstall the prior desktop bundle.
 3. Because SQLite migrations are additive (currently schema version `3`), back up the local database before downgrading across schema versions.
 4. For beta issues, revert to offline/local-only mode via Settings → **Revoke project outbound consent** or `--mode local-only`.
+
+## Local candidate build (Apple silicon)
+
+Use Rust stable (tested with 1.100.1), Xcode command line tools, Node 22 and pnpm 10.8.1. Run dependency installation only in this trusted checkout. The package scripts require generated notices. Once the locked dependencies are cached the build is offline.
+
+```sh
+pnpm install --frozen-lockfile
+cargo fetch --locked
+pnpm build:web
+export RUSTFLAGS="--remap-path-prefix=$PWD=dependency-radar --remap-path-prefix=$HOME=local"
+export CARGO_PROFILE_RELEASE_STRIP=none
+cargo build --locked --offline --release -p philon-radar-desktop --features tauri/custom-protocol
+cargo build --locked --offline --release -p philon-radar-cli
+for bin in target/release/philon-radar target/release/philon-radar-desktop; do
+  /usr/bin/strip -S -x "$bin"
+  codesign --force --sign - "$bin"
+done
+node tools/notices.mjs
+node tools/package-macos.mjs
+node tools/package-cli.mjs
+node tools/package-vsix.mjs
+(cd dist-local && shasum -a 256 -c *.sha256)
+```
+
+Open the app bundle in dist-local. The ZIP contains the same application. The ad hoc signature only provides local integrity. Developer ID and notarization remain pending. No updater or marketplace publication runs. If macOS blocks a downloaded bundle, build locally or request a signed release. Do not disable OS protections. If an offline index is stale or missing, review a matching feed in Settings. A missing workspace or partial lock should be fixed in the source project by its owner. Restore the previous verified archive and a compatible database backup to roll back. Keep archive checksums separately. Automatic downgrade of a database schema is unsupported.

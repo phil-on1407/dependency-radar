@@ -1,0 +1,28 @@
+{
+  "id": "52",
+  "status": "done",
+  "summary": "Added explicit JS/TS syntax review through CLI usage and the desktop dependency inspector. Scoped scan limits, test-only lines, alias and dynamic evidence, session-only precondition review and clearing.",
+  "changed": [
+    "Cargo.lock",
+    "crates/local/Cargo.toml",
+    "crates/local/src/discovery.rs",
+    "crates/local/src/lib.rs",
+    "crates/local/src/usage.rs",
+    "crates/local/tests/usage.rs",
+    "crates/cli/src/main.rs",
+    "apps/desktop/src-tauri/src/lib.rs",
+    "apps/desktop/src/App.tsx",
+    "apps/desktop/src/views/Usage.tsx",
+    "docs/PRIVACY.md",
+    "context/progress/52.json"
+  ],
+  "checks": [
+    "cargo test --offline -p philon-radar-local --test usage passed for opt-out, unused and indirect imports, unrelated bindings, dynamic imports, test files, malformed source and canary isolation.",
+    "pnpm typecheck and cargo check --offline -p philon-radar-desktop -p philon-radar-cli passed."
+  ],
+  "gaps": [
+    "Syntactic hints only. No whole-program data flow, execution or deployment inference."
+  ],
+  "next": "Continue with step 53. Run node tools/flow.mjs next and retain uncommitted changes. ",
+  "blocker": ""
+}

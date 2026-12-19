@@ -1,0 +1,14 @@
+dependency-review:
+  tags: [radar-isolated, ephemeral]
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+  script:
+    - |
+      set -eu
+      scanner=/opt/philon-radar/0.1.0/philon-radar
+      printf '%s  %s\n' "$RADAR_SHA256" "$scanner" | sha256sum --check --strict -
+      work=$(mktemp -d)
+      status=0
+      "$scanner" scan --path "$PWD" --mode offline-index --index /opt/philon-radar/osv.db --format json > "$work/scan.json" || status=$?
+      case "$status" in 0|3) ;; *) exit "$status" ;; esac
+      "$scanner" ci --input "$work/scan.json" --policy /opt/philon-radar/policy.json > "$work/dependencies.sarif"

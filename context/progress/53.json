@@ -1,0 +1,24 @@
+{
+  "id": "53",
+  "status": "done",
+  "summary": "Added SARIF 2.1.0 and optional owner-controlled policy with baseline identity, severity threshold and expiring scoped exceptions. Added two isolated CI examples.",
+  "changed": [
+    "Cargo.lock",
+    "crates/cli/Cargo.toml",
+    "crates/cli/src/main.rs",
+    "crates/cli/src/ci.rs",
+    "crates/cli/tests/ci.rs",
+    "docs/CI.md",
+    "examples/ci/github.yml",
+    "examples/ci/gitlab.yml",
+    "context/progress/53.json"
+  ],
+  "checks": [
+    "cargo test --offline -p philon-radar-cli --test ci passed with exits 130, 1, 3, 2 and 0. Ajv validation against OASIS SARIF 2.1.0 schema passed. js-yaml loaded both examples."
+  ],
+  "gaps": [
+    "Examples verified locally only. Owner must configure protected scanner digest and isolated ephemeral runner. No report submitted."
+  ],
+  "next": "Continue with step 54. Run node tools/flow.mjs next and retain uncommitted changes. ",
+  "blocker": ""
+}

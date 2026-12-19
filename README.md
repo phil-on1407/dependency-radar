@@ -1,68 +1,267 @@
 # Dependency Radar
 
-Free, open-source, local-first desktop and CLI dependency scanner built with Rust, Tauri 2, React, TypeScript (strict), and SQLite.
+![Dependency Radar shows two paths to Lodash. The runtime path uses 4.17.21, while report-builder still uses the affected 4.17.20.](docs/assets/image-cover.png)
 
-No account, paid service, or AI key is required for ordinary dependency analysis.
+**Why is the CVE still open after you updated Lodash?** Another dependency may still pin an older copy. Dependency Radar traces each copy back to the direct dependency you control, so you can review a fix and verify it with a fresh scan.
 
-## First-Run Guide (Zero Account, Offline)
+Dependency Radar is free, open source and local-first. The desktop app, CLI and editor extension share one Rust scanner. You can inspect a project without an account, subscription or AI key.
 
-Try the built-in offline sample immediately using the packaged CLI or local checkout:
+[Install](#install) · [Build from source](#build-from-source) · [First scan](#first-scan) · [Scan a project](#scan-a-project) · [CLI guide](#cli-guide) · [Supported formats](#supported-formats) · [Troubleshooting](#troubleshooting)
 
-```bash
-# Packaged release CLI (see docs/DELIVERY.md for SHA-256 verification)
+**Already installed?** Open a local repository in the desktop app or run `philon-radar scan --path /path/to/your/project --mode local-only --format human`. An API key is unnecessary for either option.
+
+## Install
+
+Version **0.1.0** is a local release candidate. The packaged builds have been tested on **Apple silicon Macs**. Public downloads, notarized installers and Marketplace releases are pending. If you have a source checkout without a `dist-local/` folder, [build from source](#build-from-source).
+
+| Choose | Best for | Apple silicon package |
+|---|---|---|
+| Desktop | Exploring graphs, reviewing findings and comparing projects | `philon-radar-desktop-0.1.0-macos-arm64.zip` |
+| CLI | Terminal scans, JSON reports and CI checks | `philon-radar-0.1.0-macos-arm64.tar.gz` |
+| VS Code | Checking the open workspace without starting the desktop app | `philon-radar-0.1.0-darwin-arm64.vsix` |
+
+Each package works independently. The commands below use a macOS or Linux shell unless otherwise noted.
+
+### Desktop for macOS
+
+1. Open **About This Mac** and check that the chip is Apple silicon.
+2. Put the ZIP and its matching `.sha256` file in the same folder. Open Terminal in that folder and run the following command.
+
+   ```sh
+   shasum -a 256 -c philon-radar-desktop-0.1.0-macos-arm64.zip.sha256
+   ```
+
+3. After the check prints `OK`, double-click the ZIP in Finder. Move **Dependency Radar.app** to **Applications** and open it. If you built the package locally, you can open `dist-local/Dependency Radar.app` directly.
+
+The current app has an ad hoc signature. If macOS blocks it, build from a trusted checkout or wait for a notarized release. Keep macOS security protections enabled.
+
+### Command line for macOS
+
+From the directory containing the CLI archive and its checksum, run the following commands.
+
+```sh
+shasum -a 256 -c philon-radar-0.1.0-macos-arm64.tar.gz.sha256 &&
+  tar -xzf philon-radar-0.1.0-macos-arm64.tar.gz &&
+  mkdir -p "$HOME/.local/bin" &&
+  install -m 755 philon-radar-0.1.0-macos-arm64/philon-radar "$HOME/.local/bin/philon-radar"
+
+export PATH="$HOME/.local/bin:$PATH"
 philon-radar version --json
-philon-radar demo scan --case B --format human
-philon-radar demo compare --from B --to D --format human
-
-# Or run from source checkout
-cargo run -p philon-radar-cli --offline -- demo scan --case B --format human
-cargo run -p philon-radar-cli --offline -- demo compare --from B --to D --format human
 ```
 
-## Privacy-First Defaults
+To keep the command available in new terminals, add the `export PATH` line to your shell profile, such as `~/.zshrc` for Zsh.
 
-- **Local-only by default:** zero outbound requests until you review exact public package tuples and explicitly grant per-project consent.
-- **Read-only scanning:** scanned repositories are never executed, installed, or modified.
-- **Honest coverage:** zero findings with incomplete or 0% coverage never appears as a clean scan.
-- **Redacted exports:** portable JSON and Markdown reports strip absolute host paths, secrets, and raw payloads by default.
-- **Offline limitations:** local-only scans build dependency inventory and structural routes without checking online vulnerability feeds (`OSV`, `CISA KEV`, `FIRST EPSS`). Missing lookup data always renders as `Unverified`.
+### VS Code and Cursor
 
-## Supported Formats
+1. Choose the VSIX that matches the editor host's operating system and CPU. The extension includes its own CLI.
+2. In the Command Palette, run **Extensions: Install from VSIX...** and select the file. On macOS, you can also run `code --install-extension ./philon-radar-0.1.0-darwin-arm64.vsix` from the package directory.
+3. Open a local project folder you trust. Run **Dependency Radar: Scan Workspace** and select a folder if the workspace contains several.
+4. Open **Findings & Coverage** in the Dependency Radar sidebar. Check diagnostics for file locations and incomplete evidence.
 
-See [docs/SUPPORT.md](docs/SUPPORT.md) for the exact adapter register. Currently supported and fixture-verified: **npm lockfile v2/v3** (physical copies, logical routes, workspaces, aliases, mixed scopes, overlapping peer warnings). Additional ecosystems are implemented in Milestone 08.
+Workspace scans are local-only and require Workspace Trust. VS Code was tested on macOS. Cursor, remote workspaces and other native hosts remain unverified. See the [editor guide](apps/vscode/README.md) for commands and removal.
 
-## Development & Verification
+### Build from source
 
-```bash
-cargo test --workspace --offline
+Open a terminal in the Dependency Radar source folder containing `Cargo.toml` and `pnpm-workspace.yaml`. Run the build commands in this trusted checkout only. Projects you scan need no installation.
+
+- **CLI** requires stable Rust, Cargo and a native compiler.
+- **Desktop and editor builds** also require Node.js 22 or later and pnpm 10.8.1. The first build may download dependencies.
+
+| Platform | Desktop prerequisites |
+|---|---|
+| macOS | Xcode Command Line Tools |
+| Ubuntu | WebKitGTK 4.1 development files, C/C++ build tools, OpenSSL and the other [system packages](docs/BUILD.md) |
+| Windows | Visual Studio Build Tools with Desktop development with C++ and the WebView2 Runtime |
+
+#### Build the CLI
+
+You can build the CLI without installing frontend dependencies.
+
+```sh
+cargo build --locked --release -p philon-radar-cli
+./target/release/philon-radar version --json
+export PATH="$PWD/target/release:$PATH"
+```
+
+On Windows, run `.\target\release\philon-radar.exe` and use the full executable path in place of `philon-radar` below.
+
+#### Run the desktop app
+
+Build the frontend and launch the native Tauri app with embedded assets.
+
+```sh
+pnpm install --frozen-lockfile
+pnpm build:web
+cargo run --locked --release -p philon-radar-desktop --features tauri/custom-protocol
+```
+
+For development, run `pnpm dev:desktop` in one terminal and `cargo run --locked -p philon-radar-desktop` in another. The browser preview alone cannot open local repositories.
+
+#### Build the editor extension
+
+After installing the workspace dependencies and building the release CLI, run the following commands on the target host.
+
+```sh
+node tools/notices.mjs
+node tools/package-vsix.mjs
+```
+
+Install the resulting file from `dist-local/` using the [VSIX instructions](#vs-code-and-cursor). For the standalone app and CLI archives, see the [packaging guide](docs/DELIVERY.md#local-candidate-build-apple-silicon).
+
+## First scan
+
+1. In **Overview**, leave **Scan mode** on **Local only**. Click **Open project**, paste the absolute path of a real repository and select **Scan locally**. For an index or authorized online scan, use **Start scan**.
+2. The desktop app looks for dependency files, reads them, resolves paths and saves a snapshot. A progress bar shows the current stage and the file count when available. For a quick scan you may see the result immediately.
+3. Look for **Scan finished** and expand **View files and checksums**. Check the relative paths against your project. The inventory shows package names, versions, ecosystems and origins. Expand **Scan issues** to see why a result may be partial.
+4. Select **Dependencies → Graph**, search for a package your project uses and select a version. The inspector shows the parent, scope and source file. The cover illustrates two possible paths to Lodash. Your graph comes from your own files.
+5. After changing a dependency, click **Rescan** to read the files again. Choose **Compare** and select a saved baseline.
+
+**View saved** opens the previous snapshot without reading the repository. **Rescan** starts a new scan. Use **Portfolio → Manage projects** to choose another folder. The desktop app never falls back to sample data. The separate CLI `demo` command is an explicit offline diagnostic for contributors.
+
+## Scan a project
+
+Choose the mode that matches what you want to verify.
+
+| Mode | What it checks | What leaves your device |
+|---|---|---|
+| **Local only** (default) | Discovered manifests, locked versions and dependency paths. Advisory checks are skipped. | Nothing |
+| **Offline OSV index** | Eligible packages against a previously imported advisory feed | Nothing |
+| **Authorized online** (desktop) | Public package versions you approve for this project | Approved ecosystem, package name and version, followed by returned advisory IDs for details |
+
+**Local inventory alone cannot tell you that a project is safe.** Check coverage, source age, excluded packages and unresolved references before interpreting a result.
+
+- **Overview** shows open findings, unchecked dependencies and recent history. Select a severity or workspace cell to filter **Fix first**.
+- **Dependencies** offers a searchable tree and graph. Use **⌘ K** or **Ctrl K** to search from the toolbar. Select a node to see its version and parent paths in **Risk inspector**.
+- **Findings** groups advisory evidence. Use **Review fixes** to examine candidate versions and constraints. Make changes with your own package manager, then select **Rescan** and **Compare**.
+- **Portfolio** searches saved projects by package or advisory. **Copy totals** excludes project names and paths.
+- **Reports** previews redacted Markdown and JSON. You can also generate a CycloneDX 1.6 inventory or compare a build SBOM with the same artifact name.
+
+### Enable advisory checks
+
+**Offline** — in **Settings → Offline advisory index**, enter the path to a trusted JSON or gzip feed. Select **Review file**, check its source, date, license, size and SHA-256 digest, then select **Import reviewed file**. Open the project in **Offline OSV index** mode. Only the latest imported ecosystem is active. Feeds older than seven days are stale. The [feed format and limits](docs/SUPPORT.md#optional-local-evidence) describe the required envelope.
+
+**Online** — open the project in **Authorized online** mode. If **OSV approval required** appears, the local scan has finished but public queries are waiting for permission. Select **Review public lookups** in Overview. Check the exact ecosystem, name and version combinations for `https://api.osv.dev`. Choose **Approve and rescan** only if you agree to send those keys. Approval lasts 30 days and new keys need review. Revoke access in Settings or under **Portfolio → Manage OSV approval**.
+
+**AI settings** are independent of scans. Saving a DeepSeek or other provider key does not start a scan or approve an OSV lookup. Provider credentials are held in memory for the current session. Closing the app clears them.
+
+The scanner reads dependency files as data. It does not install packages, run project scripts or edit the target. Private registries, local paths, Git sources and unverified origins are excluded from public lookups. Optional **Review local usage** reads JS/TS files only when requested. A static reference does not prove execution, exposure or compromise.
+
+## CLI guide
+
+Set `REPO` to the folder you want to inspect. Keep reports, databases and policy files outside that folder. The example below creates a temporary output directory. Use a persistent directory instead if you want to keep your history across restarts.
+
+```sh
+REPO="$HOME/projects/my-app"
+OUT="$(mktemp -d)"
+echo "$OUT"
+
+philon-radar discover --path "$REPO" --format human
+philon-radar scan --path "$REPO" --mode local-only --format human
+philon-radar explain --path "$REPO" --package lodash --format human
+philon-radar scan --path "$REPO" --db "$OUT/history.sqlite3" --format json > "$OUT/scan.json"
+```
+
+Replace `lodash` with a package in your project. Add `--check-installed` to a scan to inspect supported npm installation metadata. For an explicit JS/TS source review, run `philon-radar usage --path "$REPO" --package lodash`.
+
+### Save and compare snapshots
+
+Repeat the JSON scan after updating dependencies. Keep the same project path, database and scan mode. Save the second response under a new filename.
+
+```sh
+philon-radar scan --path "$REPO" --db "$OUT/history.sqlite3" --format json > "$OUT/after.json"
+philon-radar projects --db "$OUT/history.sqlite3" --format human
+```
+
+Read the top-level `scanId` from each JSON file and substitute those values below. An inventory-only comparison stays unverified. To verify advisory changes, capture both scans with a matching advisory source.
+
+```sh
+philon-radar compare --db "$OUT/history.sqlite3" --from BEFORE_ID --to AFTER_ID --format human
+```
+
+### Check advisories offline
+
+Set `FEED` to your feed file and replace `VERIFIED_SHA256` with the digest you verified against a trusted source. Use separate SQLite files for the index and scan history.
+
+```sh
+FEED="$HOME/Downloads/osv-npm.json.gz"
+philon-radar index preview --db "$OUT/osv.db" --input "$FEED"
+philon-radar index import --db "$OUT/osv.db" --input "$FEED" --sha256 VERIFIED_SHA256
+philon-radar index status --db "$OUT/osv.db"
+philon-radar scan --path "$REPO" --mode offline-index --index "$OUT/osv.db" \
+  --db "$OUT/history.sqlite3" --format json > "$OUT/checked.json"
+```
+
+The CLI supports local indexes and recorded responses. Use the desktop app for live OSV refresh. No external feed is bundled.
+
+### Export reports and run CI
+
+Raw scan JSON can include internal names and relative paths. Keep it private. Review portable reports before sharing them.
+
+```sh
+philon-radar export --input "$OUT/scan.json" --scanned-root "$REPO" \
+  --output "$OUT/report.md" --report-format markdown
+philon-radar export --input "$OUT/scan.json" --scanned-root "$REPO" \
+  --output "$OUT/report.json" --report-format json
+philon-radar sbom --input "$OUT/scan.json" --artifact build-1 > "$OUT/dependencies.cdx.json"
+philon-radar ci --input "$OUT/checked.json" > "$OUT/results.sarif"
+```
+
+The last command uses the advisory scan from the previous section. Add `--policy` for an owner-controlled severity threshold and `--baseline` for a new-findings-only review. See the [CI guide](docs/CI.md) for policy examples and exception handling.
+
+| Exit | Meaning |
+|---|---|
+| `0` | Requested work completed. Findings alone do not fail a scan. |
+| `1` | Invalid input or a fatal error |
+| `2` | A complete evaluation failed an explicit CI policy. |
+| `3` | Coverage is incomplete or the comparison is unverified. Inventory-only CI also returns this code. |
+| `130` | Operation canceled |
+
+## Supported formats
+
+| Ecosystem | Main inputs |
+|---|---|
+| JavaScript and TypeScript | npm `package-lock.json` v2/v3, pnpm `pnpm-lock.yaml` 9.0, Yarn Classic and modern `yarn.lock` |
+| Ruby and PHP | `Gemfile.lock`, `composer.lock` and `composer.json` |
+| Python and Rust | `uv.lock`, `poetry.lock`, `pyproject.toml`, `Cargo.lock` and `Cargo.toml` |
+| Go | `go.mod`, `go.work`, `go.sum` and an optional saved build list |
+| JVM and .NET | Maven `pom.xml`, Gradle `gradle.lockfile`, NuGet `packages.lock.json` and optional restore assets |
+| Dart and Flutter | `pubspec.lock`, `pubspec.yaml` and an optional saved dependency graph |
+
+Some formats contain only requested versions, checksums or a flat list of packages. The scanner flags missing evidence and leaves uncertain paths unresolved. See [format support](docs/SUPPORT.md) and [feature availability by interface](docs/PARITY.md).
+
+## Troubleshooting
+
+| Symptom | What to check |
+|---|---|
+| `philon-radar: command not found` | Check your `PATH` or run `./target/release/philon-radar` from the checkout. |
+| No visible progress | Check for **Scan finished** and its timestamp. If you see **Saved snapshot**, select **Rescan**. Run the native application to access project files. |
+| No dependencies or missing paths | Run `discover` on the repository root. Check the lockfile format, access permissions and scan issues. |
+| No advisories checked | Check the scan mode. Verify the index ecosystem and age, or review the project's public keys. A package name alone does not establish a public source. |
+| The editor cannot scan | Open a trusted local folder and install the VSIX for your host architecture. |
+| Export fails | Choose a new filename outside the scanned project. Existing reports are protected unless you pass `--overwrite`. |
+
+To update, verify the replacement package, close the running app and replace the old installation. There is no automatic updater. Back up saved history before downgrading. See [delivery and rollback](docs/DELIVERY.md).
+
+## Development
+
+Run these checks from the repository root after installing the prerequisites. Build the CLI before running editor integration tests.
+
+```sh
+pnpm install --frozen-lockfile
+cargo build --locked -p philon-radar-cli
+cargo test --locked --workspace
 pnpm check:contracts
 pnpm typecheck
-pnpm lint:js
+pnpm lint
 pnpm test:js
 pnpm build:web
 node tools/flow.mjs check
 ```
 
-Key documentation:
-- [Build & CLI Guide](docs/BUILD.md)
-- [Delivery, Packaging & Rollback](docs/DELIVERY.md)
-- [Release Matrix & Beta Gate](docs/RELEASE-MATRIX.md)
-- [Quality & Performance Report](docs/QUALITY.md)
-- [Privacy & Trust Boundaries](docs/PRIVACY.md)
-- [Security Policy](SECURITY.md)
-- [Contributing](CONTRIBUTING.md)
+[Contributing](CONTRIBUTING.md) · [Privacy](docs/PRIVACY.md) · [Security policy](SECURITY.md) · [Release status](docs/RELEASE-MATRIX.md) · [Quality and performance](docs/QUALITY.md)
 
-## Third-Party Attribution & Advisory Sources
+## Credits and license
 
-- Open-source packages are governed by their respective licenses (Apache-2.0, MIT, BSD, ISC, etc.).
-- Optional public advisory data sources (never queried without explicit per-project consent): [OSV.dev](https://osv.dev), [CISA KEV](https://www.cisa.gov/known-exploited-vulnerabilities-catalog), and [FIRST EPSS](https://www.first.org/epss/).
+Created by [Phil On](https://philon.net). [Support on Ko-fi](https://ko-fi.com/philon1988) is voluntary. All scanner features are free.
 
-## Credits & Support
-
-Created by **Phil On** — [https://philon.net](https://philon.net)
-
-Support development voluntarily: [Support on Ko-fi](https://ko-fi.com/philon1988) (`https://ko-fi.com/philon1988`)
-
-## License & Branding Clearance
-
-Proposed `Apache-2.0` (see [LICENSE](LICENSE)) — provisional pending final distribution, legal, and trademark clearance for the working display name **Dependency Radar** and `philon-radar` namespace.
+The proposed project license is [Apache-2.0](LICENSE), pending final distribution and branding review. Third-party packages retain their own licenses. See the [advisory source notes](docs/SOURCES.md) for data providers and coverage.

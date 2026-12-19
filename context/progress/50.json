@@ -1,0 +1,34 @@
+{
+  "id": "50",
+  "status": "done",
+  "summary": "Added local OSV JSON/gzip review, SHA-256 binding, atomic SQLite generation promotion, history, deletion, expiry and offline matching across desktop and CLI.",
+  "changed": [
+    "Cargo.lock",
+    "crates/advisory/Cargo.toml",
+    "crates/advisory/src/lib.rs",
+    "crates/advisory/src/offline.rs",
+    "crates/advisory/src/ranges.rs",
+    "crates/advisory/tests/index.rs",
+    "crates/cli/src/main.rs",
+    "crates/engine/src/lib.rs",
+    "crates/engine/src/scan.rs",
+    "apps/desktop/src-tauri/src/lib.rs",
+    "apps/desktop/src/App.tsx",
+    "apps/desktop/src/bridge.ts",
+    "apps/desktop/src/views/SettingsView.tsx",
+    "apps/desktop/src/views/OfflineIndex.tsx",
+    "apps/desktop/src/views/ProjectsHome.tsx",
+    "docs/PRIVACY.md",
+    "docs/SUPPORT.md",
+    "context/progress/50.json"
+  ],
+  "checks": [
+    "cargo test --offline -p philon-radar-advisory passed. Tested interrupted transactions, corrupt or incomplete feeds, budget, stale, withdrawn and missing ecosystem outcomes, and recorded lodash affected and fixed versions.",
+    "cargo check --offline -p philon-radar-desktop, cargo build --offline -p philon-radar-cli and pnpm typecheck passed. CLI index preview/import and scan on local synthetic gzip matched one advisory."
+  ],
+  "gaps": [
+    "Single active ecosystem per index. Local import only, no publisher verification. Restricted comparator profiles documented in SUPPORT.md."
+  ],
+  "next": "Continue with step 51. Run node tools/flow.mjs next and retain uncommitted changes. ",
+  "blocker": ""
+}

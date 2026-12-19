@@ -46,6 +46,8 @@ for (const file of fs.readdirSync(path.join(vscodeDir, "dist"))) {
   fs.copyFileSync(path.join(vscodeDir, "dist", file), path.join(extStage, "dist", file));
 }
 
+fs.copyFileSync(path.join(outDir, "THIRD-PARTY.md"), path.join(extStage, "THIRD-PARTY.md"));
+fs.copyFileSync(path.join(vscodeDir, "resources", "radar.png"), path.join(extStage, "resources", "radar.png"));
 const stagedBin = path.join(extStage, "bin", target, binName);
 fs.copyFileSync(cliBin, stagedBin);
 if (platform !== "win32") {
@@ -67,6 +69,7 @@ fs.writeFileSync(
   <Default Extension=".json" ContentType="application/json"/>
   <Default Extension=".js" ContentType="application/javascript"/>
   <Default Extension=".md" ContentType="text/markdown"/>
+  <Default Extension=".png" ContentType="image/png"/>
   <Default Extension=".svg" ContentType="image/svg+xml"/>
   <Default Extension=".vsixmanifest" ContentType="text/xml"/>
   <Default Extension=".xml" ContentType="text/xml"/>

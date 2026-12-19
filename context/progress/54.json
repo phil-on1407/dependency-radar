@@ -1,0 +1,28 @@
+{
+  "id": "54",
+  "status": "done",
+  "summary": "Added Portfolio with checked-history fallback, partial/stale overlays, package and advisory search, parent chains, local KEV import, aggregate-only copy, sequential cancelable refresh and expiring per-project OSV permissions. Connected native rescan.",
+  "changed": [
+    "apps/desktop/src-tauri/src/lib.rs",
+    "apps/desktop/src/App.tsx",
+    "apps/desktop/src/bridge.ts",
+    "apps/desktop/src/styles/demo.css",
+    "apps/desktop/src/views/Portfolio.tsx",
+    "apps/desktop/src/Portfolio.test.tsx",
+    "crates/engine/src/portfolio.rs",
+    "crates/engine/src/live.rs",
+    "crates/engine/src/lib.rs",
+    "crates/engine/src/scan.rs",
+    "crates/engine/tests/portfolio.rs",
+    "context/progress/54.json"
+  ],
+  "checks": [
+    "cargo test --offline -p philon-radar-engine --test portfolio and pnpm --filter @philon-radar/desktop exec vitest run src/Portfolio.test.tsx passed. Three-project shared CVE, partial retention, removal, revocation, expiry, KEV date, search and cancellation covered.",
+    "pnpm typecheck, pnpm lint:js, pnpm build:web passed. Chrome headless production web build with synthetic bridge, keyboard Enter, CVE search and chain expansion. No horizontal overflow. Captures in .local-review/step-54/portfolio-800-dark.png, portfolio-1280-light.png and portfolio-1440-dark.png."
+  ],
+  "gaps": [
+    "OSV tested with local fixtures, no external scanner queries initiated. Local KEV is session-only. Screen readers and cross-platform visual verification pending."
+  ],
+  "next": "Continue with step 55. Run node tools/flow.mjs next and retain uncommitted changes. ",
+  "blocker": ""
+}

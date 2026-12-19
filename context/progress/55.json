@@ -1,0 +1,49 @@
+{
+  "id": "55",
+  "status": "done",
+  "summary": "Mapped all 56 prompts to evidence and surface limits. Rehearsed an offline transfer. Fixed packaged sample discovery, native history compare, stale sample responses, settings callbacks, scoped fixes, editor fields, history placement and CI order. Cleared strict Clippy warnings.",
+  "changed": [
+    "docs/PARITY.md",
+    ".github/workflows/ci-smoke.yml",
+    "apps/desktop/src-tauri/src/lib.rs",
+    "apps/desktop/src/App.tsx",
+    "apps/desktop/src/SettingsCredits.test.tsx",
+    "apps/desktop/src/views/HistoryCompare.tsx",
+    "apps/desktop/src/views/SettingsView.tsx",
+    "apps/desktop/src/views/UpgradePlanView.tsx",
+    "apps/vscode/src/views.ts",
+    "apps/vscode/src/extension.test.ts",
+    "crates/core/src/compare.rs",
+    "crates/core/src/fixtures.rs",
+    "crates/core/src/planner.rs",
+    "crates/core/src/report.rs",
+    "crates/core/tests/offline_cases.rs",
+    "crates/cli/src/main.rs",
+    "crates/cli/tests/production_cli.rs",
+    "crates/engine/src/monitor.rs",
+    "crates/engine/src/dataset.rs",
+    "crates/engine/src/scan.rs",
+    "crates/engine/tests/scan_consent.rs",
+    "crates/local/src/drift.rs",
+    "crates/parsers/src/adapters/go.rs",
+    "crates/parsers/src/npm/mod.rs",
+    "crates/advisory/src/osv/batch.rs",
+    "crates/advisory/src/osv/details.rs",
+    "crates/advisory/src/offline.rs",
+    "crates/advisory/src/ranges.rs",
+    "crates/advisory/tests/advisory_details.rs",
+    "crates/advisory/tests/osv_batch.rs",
+    "crates/advisory/tests/cache_freshness.rs",
+    "context/progress/55.json"
+  ],
+  "checks": [
+    "node tools/test-flow.mjs and flow check/next passed in original and disposable copy. Clean locked offline CLI build and eight mixed-format tests passed in temporary copy.",
+    "cargo test --offline --locked --workspace passed 95 tests. cargo clippy --locked --offline --workspace --all-targets -- -D warnings passed. pnpm check:contracts, typecheck, lint:js, test:js (36 tests) and build:web passed.",
+    "Release CLI demo B outside checkout returned one affected route. Keyboard and narrow layout evidence in docs/PARITY.md."
+  ],
+  "gaps": [
+    "Cross-OS and Cursor results unavailable. Screen readers, real provider traffic and external sign-off pending. Background scheduling disabled, review panel session-local."
+  ],
+  "next": "Continue with step 56. Run node tools/flow.mjs next and retain uncommitted changes. ",
+  "blocker": ""
+}
