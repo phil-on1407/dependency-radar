@@ -83,3 +83,16 @@ it("restores projects, source groups and nested folders after leaving Project",a
   go("Expand local");
   expect(screen.getByText("src").closest("details")).toHaveAttribute("open");
 });
+
+it("uses singular and plural counts for files and affected projects",async()=>{
+  vi.mocked(invoke).mockReset().mockResolvedValue([0,1,2].map(n=>({
+    key:String(n),name:"project-"+n,files:Array.from({length:n},(_,i)=>i+"/package.json"),
+    mode:"authorized_online",packages:[],alerts:n===1?[{id:"ADV-1",aliases:[],paths:["one"]}]:[],
+    unchecked:0,ended:"2026-12-18T00:00:00Z",
+  })));
+  render(<ProjectList/>);
+  expect(await screen.findByText(/^0 files ·/)).toBeTruthy();
+  expect(screen.getByText(/^1 file ·/)).toBeTruthy();
+  expect(screen.getByText(/^2 files ·/)).toBeTruthy();
+  expect(screen.getByText(/1 affected project · 1 advisory path ·/)).toBeTruthy();
+});

@@ -121,7 +121,7 @@ export function Portfolio({branch,onGithub,onLocal,onOpen, onProjects, kev, setK
       <Button variant="secondary" onClick={onProjects}>Manage projects</Button>
       <Button variant="ghost" disabled={!visible.length} onClick={()=>void navigator.clipboard.writeText(JSON.stringify(summary)).then(()=>setNotice("Copied totals without names or paths."),()=>setNotice("Clipboard unavailable."))}>Copy totals</Button>
     </div>
-    <p role="status">{notice || (visible.length ? `${summary.advisories} distinct ${summary.advisories === 1 ? "advisory" : "advisories"} · ${summary.affectedProjects} affected projects · ${summary.paths} advisory paths · ${summary.unchecked} unchecked` : "No matching projects.")}</p>
+    <p role="status">{notice || (visible.length ? `${summary.advisories} distinct ${summary.advisories === 1 ? "advisory" : "advisories"} · ${summary.affectedProjects} affected project${summary.affectedProjects===1?"":"s"} · ${summary.paths} advisory path${summary.paths===1?"":"s"} · ${summary.unchecked} unchecked` : "No matching projects.")}</p>
     {[false,true].map(remote=>{
       const group=visible.filter(r=>!!r.github===remote);
       if(!group.length)return null;
@@ -138,7 +138,7 @@ export function Portfolio({branch,onGithub,onLocal,onOpen, onProjects, kev, setK
           onClick={toggle}>
           {open?<ChevronDownIcon size={16}/>:<ChevronRightIcon size={16}/>}
           <Folder/>
-          <span><strong>{r.name}</strong><small>{files.length} files · {new Date(r.ended).toLocaleDateString()}</small></span>
+          <span><strong>{r.name}</strong><small>{files.length} {files.length===1?"file":"files"} · {new Date(r.ended).toLocaleDateString()}</small></span>
         </button>
         <span>{pending.includes(r.key) ? "Queued" : failures[r.key] ? "Failed" : r.missing ? "Root missing" : r.partial ? "Partial" : r.status}{r.stale ? " · Stale" : ""}</span>
         <span>{new Set(r.alerts.map(a=>a.id)).size} {new Set(r.alerts.map(a=>a.id)).size === 1 ? "alert" : "alerts"} · KEV {kev ? new Set(r.alerts.flatMap(a=>[a.id,...a.aliases]).filter(id=>kev.ids.includes(id))).size + (kev.stale ? " (stale)" : "") : "unknown"}<br/>{r.unchecked} unchecked</span>
