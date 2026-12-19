@@ -1,0 +1,18 @@
+{
+  "mode": "fixture",
+  "revision": "sample-1",
+  "scope": [
+    "npm/lodash"
+  ],
+  "responses": {
+    "npm/lodash@4.17.20": {
+      "status": "ok",
+      "ids": [
+        "GHSA-35jh-r3h4-6jhm"
+      ]
+    },
+    "npm/lodash@4.17.21": {
+      "status": "timeout"
+    }
+  }
+}

@@ -1,0 +1,35 @@
+{
+  "id": "GHSA-35jh-r3h4-6jhm",
+  "aliases": [
+    "CVE-2021-23337"
+  ],
+  "modified": "2025-08-12T00:00:00Z",
+  "summary": "Synthetic training record for the npm lodash template advisory",
+  "affected": [
+    {
+      "package": {
+        "ecosystem": "npm",
+        "name": "lodash"
+      },
+      "ranges": [
+        {
+          "type": "SEMVER",
+          "events": [
+            {
+              "introduced": "0"
+            },
+            {
+              "fixed": "4.17.21"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "references": [
+    {
+      "type": "ADVISORY",
+      "url": "https://github.com/advisories/GHSA-35jh-r3h4-6jhm"
+    }
+  ]
+}

@@ -1,0 +1,42 @@
+# Engineering contracts
+
+## Ownership
+
+| Path to create | Responsibility |
+|---|---|
+| crates/core | Models, evidence rules, graph projections, planning, comparison, reporting and application services |
+| crates/parsers | Data-only inventory adapters with explicit supported formats |
+| crates/local | Bounded discovery, watched files and optional observed package metadata |
+| crates/advisory | Public source adapters, normalization, offline index and enrichment |
+| crates/storage | SQLite repository, migrations, retention and immutable scan snapshots |
+| crates/ai | Optional provider adapters, trusted secret boundary and response validation |
+| crates/cli | Versioned JSON transport, CI policy and human output |
+| apps/desktop | Tauri capabilities and React presentation using Vite and TypeScript |
+| apps/vscode | VS Code and Cursor integration using the packaged CLI |
+| packages/contracts and packages/ui | JSON Schema, TypeScript boundary and reusable presentation components |
+
+Keep domain models independent of GUI, network and storage. Use interfaces for clock, files, advisory data and secrets. Adapters depend on core types. Assemble services at the command boundary. Use an application-level orchestrator if needed to avoid cyclic crate imports. Avoid a local HTTP daemon.
+
+## Required data
+
+- Scan — stable project key, scope and lockfile hashes, parser version, start/end timestamps, mode, per-source revision and freshness, counts, failures and cancellation status.
+- Occurrence — stable relative locator, workspace, ecosystem, original name, canonical name, exact version or unresolved constraint, source classification, target platform and optional observation.
+- Edge — parent, target or unresolved reason, requested name and range, kind, source location and confidence. Directness and scope depend on the path from a root.
+- Advisory — source ID, validated aliases, modified/withdrawn times, affected entries, severity type and value, references and evidence provenance.
+- Finding — project, ecosystem, canonical package, advisory identity, versions and paths, evidence state, optional patch candidates, unknowns, review status and local installation state.
+- Exception — technical identity, workspace or scope, rationale, owner, expiry, decision history. Keep review decisions separate from technical results.
+- Comparison — A, B, effective evidence revisions, equivalent-scope flag, paths remaining, changes, unknowns, source changes and local drift.
+
+Count advisory groups, distinct affected versions, physical occurrences and logical routes independently. Only deduplicate outbound lookups by approved ecosystem, normalized public name and exact version under the same source policy. Avoid collisions between two registries. Do not put absolute paths into portable IDs. Mark capped path counts as lower bounds.
+
+## Coverage and comparison
+
+For each query key record one of checked, excluded, unsupported, unresolved, stale or failed, plus the exact reason. Retain last-known evidence separately. Explain denominator and scope. Distinguish missing enrichment from a missing primary match. Advisory absence needs successful complete matching. A failed details call keeps the hit pending. Unsupported or missing data is never a verified negative.
+
+Compare like-for-like identities across scans before comparing locations. Version moves or alias changes must not close an ongoing issue. If the source changed, re-evaluate A and B against a common revision when possible. Separate newly disclosed, withdrawn and changed-scope results. Declare resolved in lockfile only when every relevant path is accounted for and current checks support that conclusion. Preserve installation drift separately.
+
+## Protocol v1 design
+
+Use versioned JSON with schemaVersion, requestId, scanId, status, coverage, payload and issues. Reject unknown major protocol versions cleanly. Use one bounded final JSON result in noninteractive mode. Keep diagnostics on stderr. If streaming is needed use a separate negotiated JSON-lines mode. Version all event shapes. Drop stale progress and late responses for a canceled or changed project. Check paths before resolving any file link.
+
+CLI exit codes in descending precedence when several apply: 130 for cancellation, 1 for invalid input or fatal runtime error, 3 for materially incomplete coverage, 2 for a complete evaluation that fails an explicit CI policy, 0 for complete evaluation without policy failure. Presence of findings alone is not a command failure. Inventory-only success may return 0 with advisory coverage marked not requested. A requested but unavailable advisory check is incomplete. Define this in subprocess tests.

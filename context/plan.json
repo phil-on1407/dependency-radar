@@ -1,0 +1,820 @@
+[
+  {
+    "id": "01",
+    "title": "Bootstrap the shared workspace",
+    "file": "prompts/01-workspace.md",
+    "phase": "01 · Foundation and first working example",
+    "skills": [
+      "radar-contracts",
+      "radar-desktop"
+    ],
+    "checks": [
+      "Run the CLI version and a Rust unit test. Build the web assets and exercise the version bridge in an available host or test harness.",
+      "Check a clean development checkout can locate every documented command. Record untested native hosts and setup failures explicitly."
+    ]
+  },
+  {
+    "id": "02",
+    "title": "Define the scan protocol",
+    "file": "prompts/02-scan-protocol.md",
+    "phase": "01 · Foundation and first working example",
+    "skills": [
+      "radar-contracts",
+      "radar-verify"
+    ],
+    "checks": [
+      "Round-trip the two reports and compare normalized JSON including unknown or optional fields.",
+      "Reject an unsupported major and an invalid path without a crash. Prove severity and lookup failure stay distinct."
+    ]
+  },
+  {
+    "id": "03",
+    "title": "Load the four offline scenarios",
+    "file": "prompts/03-offline-cases.md",
+    "phase": "01 · Foundation and first working example",
+    "skills": [
+      "radar-advisory",
+      "radar-compare"
+    ],
+    "checks": [
+      "Assert A has two affected paths, B one, C zero and D incomplete according to docs/CASES.md once resolved. At this stage test the lookup keys directly.",
+      "Reject using sample answers for an arbitrary repository. Run without network, credentials or dependency installation in fixtures."
+    ]
+  },
+  {
+    "id": "04",
+    "title": "Read npm v3 and preserve physical copies",
+    "file": "prompts/04-npm-v3.md",
+    "phase": "01 · Foundation and first working example",
+    "skills": [
+      "radar-parse",
+      "radar-contracts"
+    ],
+    "checks": [
+      "Read the supplied files rather than hard-coding package names. Assert the nested copy and the distinct parent path in B.",
+      "Generate an additional shared-node diamond and a cycle. Traversal must terminate and counts must distinguish paths from copies."
+    ]
+  },
+  {
+    "id": "05",
+    "title": "Ship a runnable sample CLI",
+    "file": "prompts/05-sample-cli.md",
+    "phase": "01 · Foundation and first working example",
+    "skills": [
+      "radar-contracts",
+      "radar-compare"
+    ],
+    "checks": [
+      "Use subprocess tests for the A-to-B, B-to-C and B-to-D outcomes. Compare against the supplied expectations.",
+      "Verify an invalid case fails clearly and redirecting JSON produces a parsable file. Repeat with network disabled."
+    ]
+  },
+  {
+    "id": "06",
+    "title": "Build the design system and window shell",
+    "file": "prompts/06-design-foundation.md",
+    "phase": "01 · Foundation and first working example",
+    "skills": [
+      "radar-interface",
+      "radar-desktop"
+    ],
+    "checks": [
+      "Inspect light and dark gallery and shell at 1440, 1024 and 800 pixels. Check 200% zoom and keyboard focus order.",
+      "Confirm content and controls remain available when the inspector becomes a drawer. Record actual captures or missing native verification."
+    ]
+  },
+  {
+    "id": "07",
+    "title": "Deliver the first end-to-end demo",
+    "file": "prompts/07-desktop-demo.md",
+    "phase": "01 · Foundation and first working example",
+    "skills": [
+      "radar-desktop",
+      "radar-interface",
+      "radar-compare"
+    ],
+    "checks": [
+      "Walk from B to report-builder and then to C using the keyboard. Return to D and verify no false resolution.",
+      "Diff CLI and desktop normalized results. Render and inspect both themes with no API keys."
+    ]
+  },
+  {
+    "id": "08",
+    "title": "Bound repository discovery",
+    "file": "prompts/08-discovery.md",
+    "phase": "02 · Repository scanning and data quality",
+    "skills": [
+      "radar-scanner",
+      "radar-privacy"
+    ],
+    "checks": [
+      "Test a nested project, a symlink or junction escape, oversized input, denied path and mid-scan cancellation.",
+      "Use synthetic canaries to prove no file mutations, code execution or network activity."
+    ]
+  },
+  {
+    "id": "09",
+    "title": "Complete npm v2/v3 resolution",
+    "file": "prompts/09-npm-resolution.md",
+    "phase": "02 · Repository scanning and data quality",
+    "skills": [
+      "radar-parse",
+      "radar-verify"
+    ],
+    "checks": [
+      "Test overlapping peer contexts, local aliases, mixed scopes, nested duplicates, public/private collisions and a manifest-only folder.",
+      "Compare expected graphs with saved trusted reference results and assert unsupported inputs never appear checked."
+    ]
+  },
+  {
+    "id": "10",
+    "title": "Check installed package drift",
+    "file": "prompts/10-local-drift.md",
+    "phase": "02 · Repository scanning and data quality",
+    "skills": [
+      "radar-scanner",
+      "radar-compare"
+    ],
+    "checks": [
+      "Test missing node_modules, a nested mismatched copy, unreadable metadata, an alias and an out-of-root link.",
+      "Demonstrate that a clean lockfile cannot hide an older installed copy, and a missing local file does not prove machine-wide absence."
+    ]
+  },
+  {
+    "id": "11",
+    "title": "Persist projects and atomic snapshots",
+    "file": "prompts/11-storage.md",
+    "phase": "02 · Repository scanning and data quality",
+    "skills": [
+      "radar-desktop",
+      "radar-contracts",
+      "radar-privacy"
+    ],
+    "checks": [
+      "Simulate interruption halfway through a write, disk error and reopening an earlier schema. Verify the previous valid snapshot survives.",
+      "Check no raw lockfiles, provider credentials or source code are stored. Deleting one project must not remove its files or another project."
+    ]
+  },
+  {
+    "id": "12",
+    "title": "Build the local scan and consent workflow",
+    "file": "prompts/12-scan-modes.md",
+    "phase": "02 · Repository scanning and data quality",
+    "skills": [
+      "radar-privacy",
+      "radar-desktop",
+      "radar-interface"
+    ],
+    "checks": [
+      "Scan a real temporary repository offline with an empty cache. The result must say Not checked and include counts.",
+      "Capture an allowlisted fake request. Assert no paths, private names, raw files, hidden redirects or traffic after revocation."
+    ]
+  },
+  {
+    "id": "13",
+    "title": "Implement OSV batch lookups",
+    "file": "prompts/13-osv-batch.md",
+    "phase": "03 · Vulnerability intelligence",
+    "skills": [
+      "radar-advisory",
+      "radar-privacy"
+    ],
+    "checks": [
+      "Replay a batch where only the second and fourth keys paginate and one later fails. Assert no cross-assignment or lost successful pages.",
+      "Test duplicate keys, zero matches, short results, invalid data and cancellation. A missing page must block a clean result."
+    ]
+  },
+  {
+    "id": "14",
+    "title": "Resolve records and normalize advisory identity",
+    "file": "prompts/14-advisory-details.md",
+    "phase": "03 · Vulnerability intelligence",
+    "skills": [
+      "radar-advisory",
+      "radar-contracts"
+    ],
+    "checks": [
+      "Test same package name in two ecosystems, one withdrawn alias and an active peer, disputed aliases, no-CVE entries and multiple fix lines.",
+      "Assert no invented patch from last_affected, limit or a version from another package. Missing detail keeps a visible unresolved hit."
+    ]
+  },
+  {
+    "id": "15",
+    "title": "Add freshness, cache and manual refresh",
+    "file": "prompts/15-cache.md",
+    "phase": "03 · Vulnerability intelligence",
+    "skills": [
+      "radar-advisory",
+      "radar-desktop"
+    ],
+    "checks": [
+      "Use a fake clock to expire both positive and negative entries. Demonstrate a new advisory with unchanged lockfile hash.",
+      "Simulate offline cold start, stale fallback and a record withdrawn on refresh. No offline network events are permitted."
+    ]
+  },
+  {
+    "id": "16",
+    "title": "Enrich with CISA KEV and FIRST EPSS",
+    "file": "prompts/16-prioritization.md",
+    "phase": "03 · Vulnerability intelligence",
+    "skills": [
+      "radar-advisory",
+      "radar-privacy"
+    ],
+    "checks": [
+      "Test a multi-alias finding, a legitimate zero score, no CVE, malformed feed and stale KEV data.",
+      "Show that missing enrichment cannot erase an OSV hit or become a zero score. Include a ranking explanation in the report."
+    ]
+  },
+  {
+    "id": "17",
+    "title": "Complete the real CLI and source status",
+    "file": "prompts/17-production-cli.md",
+    "phase": "03 · Vulnerability intelligence",
+    "skills": [
+      "radar-contracts",
+      "radar-privacy",
+      "radar-verify"
+    ],
+    "checks": [
+      "Run subprocess tests for success with findings, no matches, incomplete data, usage error and cancellation.",
+      "Compare normalized output against desktop and exercise non-ASCII locations, denied private targets and an unchanged dependency graph."
+    ]
+  },
+  {
+    "id": "18",
+    "title": "Create Projects and Overview",
+    "file": "prompts/18-projects.md",
+    "phase": "04 · Desktop workflows and upgrade verification",
+    "skills": [
+      "radar-interface",
+      "radar-desktop"
+    ],
+    "checks": [
+      "Test first use offline, a previously opened project, a vanished root, cancel and switching during a scan.",
+      "Ensure zero findings with 0% coverage cannot look like a clean scan. Verify all actions using the keyboard."
+    ]
+  },
+  {
+    "id": "19",
+    "title": "Build the dependency explorer",
+    "file": "prompts/19-dependency-tree.md",
+    "phase": "04 · Desktop workflows and upgrade verification",
+    "skills": [
+      "radar-interface",
+      "radar-parse"
+    ],
+    "checks": [
+      "Use a large synthetic graph with long scoped names, two copies, a shared node and a cycle. Check scroll stability and bounded expansion.",
+      "Navigate using arrows, Enter, Escape and search. Verify focus and selected path survive filter changes and rescan."
+    ]
+  },
+  {
+    "id": "20",
+    "title": "Add a focused dependency graph",
+    "file": "prompts/20-why-installed.md",
+    "phase": "04 · Desktop workflows and upgrade verification",
+    "skills": [
+      "radar-interface",
+      "radar-parse"
+    ],
+    "checks": [
+      "Compare path IDs in tree and graph for nested, shared, cyclic and disconnected packages.",
+      "Exercise the short-list limit and graph expansion with zoom and reduced motion. Confirm no silent truncation."
+    ]
+  },
+  {
+    "id": "21",
+    "title": "Build Findings and Risk Inspector",
+    "file": "prompts/21-risk-inspector.md",
+    "phase": "04 · Desktop workflows and upgrade verification",
+    "skills": [
+      "radar-interface",
+      "radar-advisory",
+      "radar-compare"
+    ],
+    "checks": [
+      "Use the design reference to find the remaining path in B without a terminal. Repeat after filtering and navigating back.",
+      "Verify the locked-only, installed-different and insufficient-evidence cases never imply compromise. Check malicious text renders inertly."
+    ]
+  },
+  {
+    "id": "22",
+    "title": "Implement the upgrade planner",
+    "file": "prompts/22-upgrade-planner.md",
+    "phase": "04 · Desktop workflows and upgrade verification",
+    "skills": [
+      "radar-compare",
+      "radar-advisory",
+      "radar-interface"
+    ],
+    "checks": [
+      "Test a blocker on one of two paths, a major-only option, a candidate with another advisory and a missing fix.",
+      "Ensure a parent release is never invented. Verify previewing the plan leaves dependencies and project files unchanged."
+    ]
+  },
+  {
+    "id": "23",
+    "title": "Compare real scans and verify fixes",
+    "file": "prompts/23-compare.md",
+    "phase": "04 · Desktop workflows and upgrade verification",
+    "skills": [
+      "radar-compare",
+      "radar-contracts",
+      "radar-interface"
+    ],
+    "checks": [
+      "Run A to B, B to C and B to D plus a moved affected package, removed workspace and unchanged lock with a new advisory.",
+      "Check an older installed copy stays visible after C. Verify a source outage cannot appear as remediation."
+    ]
+  },
+  {
+    "id": "24",
+    "title": "Add local risk review decisions",
+    "file": "prompts/24-review-decisions.md",
+    "phase": "04 · Desktop workflows and upgrade verification",
+    "skills": [
+      "radar-compare",
+      "radar-desktop",
+      "radar-interface"
+    ],
+    "checks": [
+      "Test expiry with a fake clock, a changed version, alias conflicts, revocation and reopening the project.",
+      "Prove an accepted risk does not become a resolved CVE. Validate no exception details are included in AI requests by default."
+    ]
+  },
+  {
+    "id": "25",
+    "title": "Export portable JSON and Markdown",
+    "file": "prompts/25-report-export.md",
+    "phase": "04 · Desktop workflows and upgrade verification",
+    "skills": [
+      "radar-contracts",
+      "radar-privacy",
+      "radar-interface"
+    ],
+    "checks": [
+      "Test long package names, pipes, markup, embedded tokens and denied output. Compare exported counts with the selected scope.",
+      "Assert no keys, absolute roots, private project data or raw payloads leak in default reports. Round-trip JSON and inspect rendered Markdown."
+    ]
+  },
+  {
+    "id": "26",
+    "title": "Watch open projects and new advisories",
+    "file": "prompts/26-monitor.md",
+    "phase": "04 · Desktop workflows and upgrade verification",
+    "skills": [
+      "radar-desktop",
+      "radar-privacy",
+      "radar-advisory"
+    ],
+    "checks": [
+      "Use a fake clock for overnight sleep, repeated saves, revocation, notification denial and changed source data with identical files.",
+      "Verify local-only mode emits no external requests. Check close or project removal stops its watcher and queue."
+    ]
+  },
+  {
+    "id": "27",
+    "title": "Finish settings, privacy and Credits",
+    "file": "prompts/27-credits.md",
+    "phase": "04 · Desktop workflows and upgrade verification",
+    "skills": [
+      "radar-interface",
+      "radar-privacy"
+    ],
+    "checks": [
+      "Check offline launch sends no link request. With a mocked opener assert the exact destination of each click and denial of other schemes.",
+      "Verify credits remain accessible with no project or AI. Check reset and deletion behavior on two independent projects."
+    ]
+  },
+  {
+    "id": "28",
+    "title": "Run usability and accessibility review",
+    "file": "prompts/28-usability.md",
+    "phase": "05 · Desktop beta readiness",
+    "skills": [
+      "radar-interface",
+      "radar-verify"
+    ],
+    "checks": [
+      "Verify screenshots in both themes and the required viewport matrix. Demonstrate the three key journeys without a mouse.",
+      "Attach evidence of corrections, remaining limitations and manual assistive-technology checks. Do not invent user-test results."
+    ]
+  },
+  {
+    "id": "29",
+    "title": "Harden the scanner and measure performance",
+    "file": "prompts/29-hardening.md",
+    "phase": "05 · Desktop beta readiness",
+    "skills": [
+      "radar-scanner",
+      "radar-privacy",
+      "radar-verify"
+    ],
+    "checks": [
+      "Record hardware, build profile, sample size, p95 and memory. Rerun after each material optimization.",
+      "Exercise the entire fixture regression suite. Document uncovered critical paths and defer unsupported host claims explicitly."
+    ]
+  },
+  {
+    "id": "30",
+    "title": "Package desktop and CLI beta builds",
+    "file": "prompts/30-desktop-packages.md",
+    "phase": "05 · Desktop beta readiness",
+    "skills": [
+      "radar-desktop",
+      "radar-release",
+      "radar-verify"
+    ],
+    "checks": [
+      "Run available native build and clean-profile checks. For other hosts create explicit matrix jobs and mark pending until they return.",
+      "Confirm packages exclude context, keys, scan history and unrelated tools. Verify displayed version and Credits in a build."
+    ]
+  },
+  {
+    "id": "31",
+    "title": "Evaluate the no-account beta",
+    "file": "prompts/31-beta-gate.md",
+    "phase": "05 · Desktop beta readiness",
+    "skills": [
+      "radar-release",
+      "radar-verify",
+      "radar-privacy"
+    ],
+    "checks": [
+      "Check that a new user can complete the sample without network, subscription or AI. Validate references and creator links.",
+      "Record actual platform outcomes and a reasoned go or hold decision. No tag, release, submission or upload."
+    ]
+  },
+  {
+    "id": "32",
+    "title": "Create the AI boundary and secret storage",
+    "file": "prompts/32-ai-credentials.md",
+    "phase": "06 · Optional AI with user-owned keys",
+    "skills": [
+      "radar-providers",
+      "radar-desktop",
+      "radar-privacy"
+    ],
+    "checks": [
+      "Exercise a locked vault, wrong key, endpoint switch, credential deletion, cancellation and multiple provider profiles.",
+      "Check synthetic markers against request destinations, UI errors, process arguments, SQLite, logs and exports. Verify no provider request on startup."
+    ]
+  },
+  {
+    "id": "33",
+    "title": "Add OpenAI and Anthropic adapters",
+    "file": "prompts/33-ai-native.md",
+    "phase": "06 · Optional AI with user-owned keys",
+    "skills": [
+      "radar-providers",
+      "radar-contracts"
+    ],
+    "checks": [
+      "Use independent fixtures for both protocols. Cover success, invalid model, denied credentials, rate limit, no content, truncation and cancellation.",
+      "Run both through the same redaction and schema tests. Record live use as unverified unless a user separately authorizes a probe."
+    ]
+  },
+  {
+    "id": "34",
+    "title": "Support DeepSeek, OpenRouter and compatible endpoints",
+    "file": "prompts/34-ai-compatible.md",
+    "phase": "06 · Optional AI with user-owned keys",
+    "skills": [
+      "radar-providers",
+      "radar-privacy"
+    ],
+    "checks": [
+      "Replay one success and one failure per preset, including a base URL ending in /v1 and an unsupported structured output feature.",
+      "Prove a redirected or edited destination cannot receive the old key. Unknown cost remains unknown."
+    ]
+  },
+  {
+    "id": "35",
+    "title": "Add Gemini and local inference profiles",
+    "file": "prompts/35-ai-more.md",
+    "phase": "06 · Optional AI with user-owned keys",
+    "skills": [
+      "radar-providers",
+      "radar-privacy"
+    ],
+    "checks": [
+      "Test malformed responses, denied models, local server unavailable and no-key loopback use with mock transports.",
+      "Verify no implicit fallback to a hosted model and no traffic until user action. Document unsupported options per preset."
+    ]
+  },
+  {
+    "id": "36",
+    "title": "Deliver grounded AI actions",
+    "file": "prompts/36-ai-actions.md",
+    "phase": "06 · Optional AI with user-owned keys",
+    "skills": [
+      "radar-providers",
+      "radar-compare",
+      "radar-interface"
+    ],
+    "checks": [
+      "Test an invented CVE, a fabricated fix version, hostile text, unknown reachability and a provider outage. A model cannot change scanner state.",
+      "Verify all seven actions with a fake provider. Check deletion, re-generation after changed evidence and no exposure of private names."
+    ]
+  },
+  {
+    "id": "37",
+    "title": "Build the editor transport",
+    "file": "prompts/37-editor-bridge.md",
+    "phase": "07 · VS Code and Cursor",
+    "skills": [
+      "radar-editor",
+      "radar-contracts"
+    ],
+    "checks": [
+      "Test untrusted folders, unsupported targets, ambiguous roots, executable shadowing, truncated output, cancellation and extension disposal.",
+      "Demonstrate an approved root produces the same normalized report as CLI without secrets on argv."
+    ]
+  },
+  {
+    "id": "38",
+    "title": "Create editor views and commands",
+    "file": "prompts/38-editor-views.md",
+    "phase": "07 · VS Code and Cursor",
+    "skills": [
+      "radar-editor",
+      "radar-interface",
+      "radar-privacy"
+    ],
+    "checks": [
+      "Check scan, locate, review, compare, remove diagnostics, deny trust, cancel and credits. Verify hostile strings remain text.",
+      "Compare A/B/C/D and an observed drift record with desktop/CLI results and inspect a 360-pixel sidebar."
+    ]
+  },
+  {
+    "id": "39",
+    "title": "Package and check VSIX distributions",
+    "file": "prompts/39-vsix.md",
+    "phase": "07 · VS Code and Cursor",
+    "skills": [
+      "radar-editor",
+      "radar-release",
+      "radar-verify"
+    ],
+    "checks": [
+      "Inspect each available VSIX manifest and file inventory. Run a clean editor-profile smoke test including the credits links.",
+      "Record unavailable editor or OS tests as pending and check no runtime download or project-supplied executable is required."
+    ]
+  },
+  {
+    "id": "40",
+    "title": "Support RubyGems and Rails",
+    "file": "prompts/40-ruby.md",
+    "phase": "08 · Additional ecosystems",
+    "skills": [
+      "radar-parse",
+      "radar-advisory",
+      "radar-verify"
+    ],
+    "checks": [
+      "Test two native platforms, pre-release gems, a local engine, a pinned git source and a Rails project with an npm frontend.",
+      "Run the shared adapter conformance suite, a malformed sample and a mixed npm plus RubyGems and Rails project. Confirm one parser failure does not erase another parser’s results."
+    ]
+  },
+  {
+    "id": "41",
+    "title": "Support pnpm workspaces",
+    "file": "prompts/41-pnpm.md",
+    "phase": "08 · Additional ecosystems",
+    "skills": [
+      "radar-parse",
+      "radar-advisory",
+      "radar-verify"
+    ],
+    "checks": [
+      "Test two importers resolving the same version with different peers, scoped names, patched dependencies and a missing workspace target.",
+      "Run the shared adapter conformance suite, a malformed sample and a mixed npm plus pnpm workspaces project. Confirm one parser failure does not erase another parser’s results."
+    ]
+  },
+  {
+    "id": "42",
+    "title": "Support Yarn Classic and modern Yarn",
+    "file": "prompts/42-yarn.md",
+    "phase": "08 · Additional ecosystems",
+    "skills": [
+      "radar-parse",
+      "radar-advisory",
+      "radar-verify"
+    ],
+    "checks": [
+      "Test multi-selector entries, modern metadata, aliases and patched locators. A missing root manifest must keep uncertain parentage visible.",
+      "Run the shared adapter conformance suite, a malformed sample and a mixed npm plus Yarn Classic and modern Yarn project. Confirm one parser failure does not erase another parser’s results."
+    ]
+  },
+  {
+    "id": "43",
+    "title": "Support Composer",
+    "file": "prompts/43-composer.md",
+    "phase": "08 · Additional ecosystems",
+    "skills": [
+      "radar-parse",
+      "radar-advisory",
+      "radar-verify"
+    ],
+    "checks": [
+      "Test stable and dev constraints, a private VCS fork, platform-only php requirements, an ambiguous provider and a replaced package.",
+      "Run the shared adapter conformance suite, a malformed sample and a mixed npm plus Composer project. Confirm one parser failure does not erase another parser’s results."
+    ]
+  },
+  {
+    "id": "44",
+    "title": "Support Python with uv and Poetry",
+    "file": "prompts/44-python.md",
+    "phase": "08 · Additional ecosystems",
+    "skills": [
+      "radar-parse",
+      "radar-advisory",
+      "radar-verify"
+    ],
+    "checks": [
+      "Test normalized hyphen/underscore identities, PEP 440 pre/post releases, mutually exclusive marker branches and local editable packages.",
+      "Run the shared adapter conformance suite, a malformed sample and a mixed npm plus Python with uv and Poetry project. Confirm one parser failure does not erase another parser’s results."
+    ]
+  },
+  {
+    "id": "45",
+    "title": "Support Cargo",
+    "file": "prompts/45-cargo.md",
+    "phase": "08 · Additional ecosystems",
+    "skills": [
+      "radar-parse",
+      "radar-advisory",
+      "radar-verify"
+    ],
+    "checks": [
+      "Test two crate versions, a git revision, a path dependency and a target-specific dependency with uncertain activation.",
+      "Run the shared adapter conformance suite, a malformed sample and a mixed npm plus Cargo project. Confirm one parser failure does not erase another parser’s results."
+    ]
+  },
+  {
+    "id": "46",
+    "title": "Support Go modules",
+    "file": "prompts/46-go.md",
+    "phase": "08 · Additional ecosystems",
+    "skills": [
+      "radar-parse",
+      "radar-advisory",
+      "radar-verify"
+    ],
+    "checks": [
+      "Test unused historical hashes, replaced module paths, a pseudo-version, a local replacement and a module list from a different workspace.",
+      "Run the shared adapter conformance suite, a malformed sample and a mixed npm plus Go modules project. Confirm one parser failure does not erase another parser’s results."
+    ]
+  },
+  {
+    "id": "47",
+    "title": "Support JVM Maven and Gradle",
+    "file": "prompts/47-jvm.md",
+    "phase": "08 · Additional ecosystems",
+    "skills": [
+      "radar-parse",
+      "radar-advisory",
+      "radar-verify"
+    ],
+    "checks": [
+      "Test a dependency management BOM, property references, multiple configurations and an unresolved range. No Maven or Gradle execution is allowed.",
+      "Run the shared adapter conformance suite, a malformed sample and a mixed npm plus JVM Maven and Gradle project. Confirm one parser failure does not erase another parser’s results."
+    ]
+  },
+  {
+    "id": "48",
+    "title": "Support .NET NuGet",
+    "file": "prompts/48-nuget.md",
+    "phase": "08 · Additional ecosystems",
+    "skills": [
+      "radar-parse",
+      "radar-advisory",
+      "radar-verify"
+    ],
+    "checks": [
+      "Test multiple targets, a central version reference, prereleases, floating requests and a private feed. Ensure per-target evidence cannot suppress another target.",
+      "Run the shared adapter conformance suite, a malformed sample and a mixed npm plus .NET NuGet project. Confirm one parser failure does not erase another parser’s results."
+    ]
+  },
+  {
+    "id": "49",
+    "title": "Support Flutter and Dart",
+    "file": "prompts/49-pub.md",
+    "phase": "08 · Additional ecosystems",
+    "skills": [
+      "radar-parse",
+      "radar-advisory",
+      "radar-verify"
+    ],
+    "checks": [
+      "Test direct development scope, a custom host, Flutter SDK and ambiguous transitive relationships. Do not fabricate a path to a transitive entry.",
+      "Run the shared adapter conformance suite, a malformed sample and a mixed npm plus Flutter and Dart project. Confirm one parser failure does not erase another parser’s results."
+    ]
+  },
+  {
+    "id": "50",
+    "title": "Build an offline advisory index",
+    "file": "prompts/50-offline-index.md",
+    "phase": "09 · Offline use, automation and portfolio",
+    "skills": [
+      "radar-advisory",
+      "radar-privacy",
+      "radar-desktop"
+    ],
+    "checks": [
+      "Test corrupt archives, interrupted imports, insufficient disk, withdrawal, rollback, incomplete feeds and a stale generation.",
+      "Compare local and recorded API outcomes for the same source date. Assert zero egress when scanning offline."
+    ]
+  },
+  {
+    "id": "51",
+    "title": "Add SBOM import and export",
+    "file": "prompts/51-sbom.md",
+    "phase": "09 · Offline use, automation and portfolio",
+    "skills": [
+      "radar-parse",
+      "radar-contracts",
+      "radar-privacy"
+    ],
+    "checks": [
+      "Validate a generated document against its pinned official schema and round-trip a shared dependency without losing identity.",
+      "Test missing graph edges, unknown PURLs, private components, duplicate references and mismatched build identity."
+    ]
+  },
+  {
+    "id": "52",
+    "title": "Add optional local usage evidence",
+    "file": "prompts/52-usage-evidence.md",
+    "phase": "09 · Offline use, automation and portfolio",
+    "skills": [
+      "radar-scanner",
+      "radar-compare",
+      "radar-privacy"
+    ],
+    "checks": [
+      "Exercise unused import, indirect alias, dynamic import, unrelated same-name symbol, parse error and a call site in a test-only file.",
+      "Confirm missing evidence stays unknown. Prove opt-out prevents source reads and no source text escapes."
+    ]
+  },
+  {
+    "id": "53",
+    "title": "Export SARIF and enforce a CI policy",
+    "file": "prompts/53-ci.md",
+    "phase": "09 · Offline use, automation and portfolio",
+    "skills": [
+      "radar-contracts",
+      "radar-release",
+      "radar-privacy"
+    ],
+    "checks": [
+      "Validate SARIF against the selected schema. Test baseline drift, a new blocked issue, an expired exception, partial coverage and zero findings.",
+      "Check CLI exit codes, report redaction and example syntax. No real external report submission in tests."
+    ]
+  },
+  {
+    "id": "54",
+    "title": "Build the multi-project dashboard",
+    "file": "prompts/54-portfolio.md",
+    "phase": "09 · Offline use, automation and portfolio",
+    "skills": [
+      "radar-interface",
+      "radar-advisory",
+      "radar-privacy"
+    ],
+    "checks": [
+      "Test three synthetic projects with one shared CVE, one offline project and another with a partial latest scan. Ensure counts are clearly defined.",
+      "Verify removal, expiry, permission revocation and search never mix local data or disclose one project to another provider."
+    ]
+  },
+  {
+    "id": "55",
+    "title": "Check feature parity and handoff recovery",
+    "file": "prompts/55-parity.md",
+    "phase": "10 · Final checks and packaging",
+    "skills": [
+      "radar-verify",
+      "radar-interface",
+      "radar-resume"
+    ],
+    "checks": [
+      "Produce a feature-by-surface matrix with working, partial, unsupported or unverified status. Fix any reproducible high-impact discrepancies.",
+      "Confirm a new assistant can locate the current task and actual checks from files alone. Preserve the original project state during the drill."
+    ]
+  },
+  {
+    "id": "56",
+    "title": "Prepare the release candidate",
+    "file": "prompts/56-release-candidate.md",
+    "phase": "10 · Final checks and packaging",
+    "skills": [
+      "radar-release",
+      "radar-verify",
+      "radar-privacy"
+    ],
+    "checks": [
+      "Check that every advertised feature has supporting tests or is explicitly marked unavailable. Record artifact integrity and tests on actual hosts.",
+      "Run the handoff validator, record remaining owner actions, and leave an accurate final release decision. No action should publish, tag or send data."
+    ]
+  }
+]

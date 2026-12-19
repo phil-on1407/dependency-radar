@@ -1,0 +1,35 @@
+{
+  "A": {
+    "affectedRoutes": [
+      "order-api",
+      "report-builder"
+    ],
+    "unknownRoutes": [],
+    "issues": 1
+  },
+  "B": {
+    "affectedRoutes": [
+      "report-builder"
+    ],
+    "unknownRoutes": [],
+    "issues": 1
+  },
+  "C": {
+    "affectedRoutes": [],
+    "unknownRoutes": [],
+    "issues": 0
+  },
+  "D": {
+    "affectedRoutes": [],
+    "unknownRoutes": [
+      "order-api",
+      "report-builder"
+    ],
+    "issues": null
+  },
+  "comparisons": {
+    "A:B": "remaining",
+    "B:C": "resolved_in_lockfile",
+    "B:D": "unverified"
+  }
+}
