@@ -175,6 +175,16 @@ pub(crate) fn is_ignored_dir(name: &str) -> bool {
     DEFAULT_IGNORED_DIRS.iter().any(|d| name.eq_ignore_ascii_case(d))
 }
 
+/// Share the local input allowlist with anonymous GitHub imports.
+pub fn supported_input(path: &str) -> Option<RecognizedFormat> {
+    let mut parts = path.split('/').rev();
+    let name = parts.next()?;
+    if is_sensitive_filename(name) || parts.any(|d| is_ignored_dir(d) || is_sensitive_filename(d)) {
+        return None;
+    }
+    classify_filename(name).filter(|(_, supported)| *supported).map(|(format, _)| format)
+}
+
 fn classify_filename(name: &str) -> Option<(RecognizedFormat, bool)> {
     match name {
         "package-lock.json" => Some((RecognizedFormat::NpmLockfile, true)),

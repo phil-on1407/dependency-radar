@@ -202,7 +202,8 @@ pub fn explain_package_paths(root: &Path, package_name: &str) -> Result<ExplainR
 
     let project_key = crate::project_key_for_root(root)?;
     let (inventory, _) = crate::scan::read_inventory(
-        root, &project_key, &preview.supported_files, limits.max_file_bytes, &CancellationFlag::new(), |_| {},
+        |path|philon_radar_local::read_bounded_file(root,path,limits.max_file_bytes).map_err(|e|e.to_string()),
+        &project_key, &preview.supported_files, &CancellationFlag::new(), |_| {},
     );
     let target = package_name.trim().to_ascii_lowercase();
     let aliases: std::collections::BTreeSet<_> = inventory.edges.iter().filter_map(|edge| {

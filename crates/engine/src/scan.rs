@@ -48,10 +48,9 @@ pub struct RepositoryScanOptions<'a> {
 }
 
 pub(crate) fn read_inventory(
-    root: &Path,
+    mut read: impl FnMut(&str) -> Result<String,String>,
     project_key: &str,
     files: &[DiscoveredFile],
-    max_bytes: u64,
     cancel: &CancellationFlag,
     mut progress: impl FnMut(usize),
 ) -> (ParsedInventory, BTreeMap<String, String>) {
@@ -72,7 +71,7 @@ pub(crate) fn read_inventory(
             .rsplit_once('/')
             .map(|(d, _)| d.to_string())
             .unwrap_or_else(|| ".".to_string());
-        let content = match read_bounded_file(root, &file.relative_path, max_bytes) {
+        let content = match read(&file.relative_path) {
             Ok(c) => c,
             Err(err) => {
                 issues.push(DiagnosticIssue {
@@ -252,8 +251,30 @@ pub fn scan_with_index(opts: RepositoryScanOptions<'_>, db: &Path) -> Result<Pro
 pub fn scan_with_progress(
     opts: RepositoryScanOptions<'_>,
     index_path: Option<&Path>,
-    mut send: impl FnMut(ProgressEvent),
+    send: impl FnMut(ProgressEvent),
 ) -> Result<ProtocolEnvelope<ScanReport>, EngineError> {
+    scan_source(opts,index_path,None,send)
+}
+
+pub fn scan_github(
+    repo:&crate::github::Repository,
+    store:&mut Storage,
+    cancel:&CancellationFlag,
+    consent_policy:Option<&ProjectConsentPolicy>,
+    lookup:Option<&dyn AdvisoryLookup>,
+    send:impl FnMut(ProgressEvent),
+) -> Result<ProtocolEnvelope<ScanReport>,EngineError> {
+    scan_source(RepositoryScanOptions{
+        root:Path::new(""), mode:ScanMode::AuthorizedOnline,check_installed:false,
+        destination:OSV_API_DESTINATION,consent_policy,lookup,storage:Some(store),cancel,
+    },None,Some(repo),send)
+}
+
+fn scan_source(
+    opts:RepositoryScanOptions<'_>,index_path:Option<&Path>,github:Option<&crate::github::Repository>,
+    mut send:impl FnMut(ProgressEvent),
+) -> Result<ProtocolEnvelope<ScanReport>,EngineError>{
+
     if index_path.is_some() && (opts.mode != ScanMode::OfflineIndex || opts.lookup.is_some()) {
         return Err(EngineError::Lookup("Use offline-index mode without a second source.".into()));
     }
@@ -262,7 +283,7 @@ pub fn scan_with_progress(
     }
 
     let started_at = Utc::now().to_rfc3339();
-    let project_key = project_key_for_root(opts.root)?;
+    let project_key = match github { Some(repo)=>repo.key(),None=>project_key_for_root(opts.root)? };
     let scan_id = stable_id("scan", &[&project_key, &started_at]);
     let request_id = stable_id("req", &[&scan_id]);
 
@@ -280,10 +301,17 @@ pub fn scan_with_progress(
             message: message.into(),
         });
     };
-    report(ProgressStage::Discovering, 0, None, "Looking for dependency files");
     let limits = DiscoveryLimits::default();
-    let preview = discover_repository(opts.root, limits, opts.cancel)
-        .map_err(|e| EngineError::Lookup(e.to_string()))?;
+    let (preview,mut remote_files) = if let Some(repo)=github {
+        report(ProgressStage::Discovering,0,None,"Reading the public GitHub tree");
+        let data=repo.download(opts.cancel,|n,total|report(ProgressStage::Discovering,n,Some(total),"Downloading dependency files from GitHub"))
+            .map_err(EngineError::Github)?;
+        (data.preview,Some(data.files))
+    }else{
+        report(ProgressStage::Discovering, 0, None, "Looking for dependency files");
+        (discover_repository(opts.root, limits, opts.cancel)
+            .map_err(|e| EngineError::Lookup(e.to_string()))?,None)
+    };
 
     let mut issues: Vec<DiagnosticIssue> = preview.issues.clone();
 
@@ -303,7 +331,10 @@ pub fn scan_with_progress(
     }
 
     let (mut inventory, lockfile_hashes) = read_inventory(
-        opts.root, &project_key, &preview.supported_files, limits.max_file_bytes,
+        |path| match &mut remote_files {
+            Some(files)=>files.remove(path).ok_or_else(||"Missing remote dependency file".into()),
+            None=>read_bounded_file(opts.root,path,limits.max_file_bytes).map_err(|e|e.to_string()),
+        }, &project_key, &preview.supported_files,
         opts.cancel, |read| report(ProgressStage::Parsing, read, Some(preview.supported_files.len()), "Reading dependency files"),
     );
     issues.append(&mut inventory.issues);
@@ -728,9 +759,10 @@ pub fn scan_with_progress(
             report(ProgressStage::Canceled, 0, None, "Scan canceled");
             return Ok(canceled_envelope(request_id, scan_id, project_key, preview.root_display_name, opts.mode, envelope.payload.scan.started_at, Utc::now().to_rfc3339(), envelope.issues));
         }
-        let root_str = fs::canonicalize(opts.root)
-            .map(|p| p.to_string_lossy().to_string())
-            .unwrap_or_default();
+        let root_str = match github {
+            Some(repo)=>repo.url(),
+            None=>fs::canonicalize(opts.root).map(|p| p.to_string_lossy().to_string()).unwrap_or_default(),
+        };
         store.upsert_project(&project_key, &preview.root_display_name, &root_str).map_err(|_|EngineError::Lookup("Cannot save project.".into()))?;
         store.save_scan_snapshot(&envelope).map_err(|_|EngineError::Lookup("Cannot save scan history.".into()))?;
     }

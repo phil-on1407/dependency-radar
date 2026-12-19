@@ -8,6 +8,7 @@ rust-version.workspace = true
 description = "Shared application orchestrator connecting core rules, parsers, and transports for Dependency Radar."
 
 [dependencies]
+ureq.workspace = true
 philon-radar-core.workspace = true
 philon-radar-parsers.workspace = true
 philon-radar-local.workspace = true

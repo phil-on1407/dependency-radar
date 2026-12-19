@@ -16,6 +16,7 @@ pub fn index_action(db:&std::path::Path,operation:&str,input:Option<&std::path::
     }
     index.history(now)
 }
+pub mod github;
 pub mod monitor;
 pub mod scan;
 
@@ -46,6 +47,8 @@ use thiserror::Error;
 
 #[derive(Debug, Error)]
 pub enum EngineError {
+    #[error("GitHub import: {0}")]
+    Github(String),
     #[error(transparent)]
     Fixture(#[from] FixtureError),
     #[error("Sample fixture fallback is forbidden for normal repository scan inputs.")]
