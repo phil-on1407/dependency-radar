@@ -40,3 +40,15 @@ export function lookupCounts(coverage: CoverageSummary) {
   const unresolved = Math.max(0, coverage.unresolvedCount - pending);
   return {pending, total, unresolved};
 }
+
+export function findingWorkspaces(f: Finding, occurrences: ReadonlyMap<string,{workspace:string}>) {
+  const names = new Set<string>();
+  for (const path of [...f.affectedPaths, ...f.unknownPaths]) {
+    const root = occurrences.get(path.occurrenceIds[0] ?? "");
+    if (root) names.add(root.workspace || ".");
+  }
+  if (!names.size) {
+    for (const id of f.affectedOccurrenceIds) names.add(occurrences.get(id)?.workspace || ".");
+  }
+  return names.size ? [...names].sort() : ["."];
+}

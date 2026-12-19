@@ -6,13 +6,15 @@ import { tauriBridge, type ScanModeKey } from "../bridge.js";
 type Alert = { id:string; package:string; versions:string[]; paths:string[]; aliases:string[] };
 type Project = { key:string; name:string; status:string; ended:string; mode:ScanModeKey; missing:boolean; partial:boolean; stale:boolean; approved:boolean; candidates:string[]; unchecked:number; kev:number|null; alerts:Alert[]; packages:string[] };
 
-export function Portfolio({onOpen, onProjects}: {onOpen:(key:string)=>void; onProjects:()=>void}) {
+export type KevCatalog = {date:string; ids:string[]; stale:boolean};
+export function Portfolio({onOpen, onProjects, kev, setKev}: {
+  kev:KevCatalog|undefined; setKev:(value:KevCatalog|undefined)=>void;
+  onOpen:(key:string)=>void; onProjects:()=>void}) {
   const [rows, setRows] = useState<Project[]>([]);
   const [query, setQuery] = useState("");
   const [notice, setNotice] = useState("Loading saved projects…");
   const [pending, setPending] = useState<string[]>([]);
   const [failures, setFailures] = useState<Record<string,string>>({});
-  const [kev, setKev] = useState<{date:string; ids:string[]; stale:boolean}>();
   async function catalog(file: File) {
     try {
       if (file.size>16777216) throw new Error("KEV file exceeds 16 MiB.");

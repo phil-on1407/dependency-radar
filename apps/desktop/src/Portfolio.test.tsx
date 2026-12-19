@@ -12,7 +12,7 @@ it("counts shared advisories once and scopes search and refresh to eligible proj
   }));
   vi.mocked(invoke).mockResolvedValue(rows);
   const open=vi.fn();
-  render(<Portfolio onOpen={open} onProjects={vi.fn()}/>);
+  render(<Portfolio kev={undefined} setKev={vi.fn()} onOpen={open} onProjects={vi.fn()}/>);
   expect(await screen.findByText(/1 distinct advisory · 3 affected projects/)).toBeTruthy();
   fireEvent.click(screen.getByText("Refresh eligible (2)"));
   await waitFor(()=>expect(vi.mocked(invoke).mock.calls.filter(([n])=>n==="refresh_project")).toHaveLength(2));
@@ -28,7 +28,7 @@ it("cancels a pending job and never starts its queued sibling", async()=>{
   let release!:()=>void;
   const wait=new Promise<void>(resolve=>{release=resolve;});
   vi.mocked(invoke).mockResolvedValueOnce(rows).mockReturnValueOnce(wait);
-  render(<Portfolio onOpen={vi.fn()} onProjects={vi.fn()}/>);
+  render(<Portfolio kev={undefined} setKev={vi.fn()} onOpen={vi.fn()} onProjects={vi.fn()}/>);
   fireEvent.click(await screen.findByText("Refresh eligible (2)"));
   fireEvent.click(await screen.findByText("Cancel refresh (2)"));
   release();

@@ -36,7 +36,7 @@ import {
   type ScanModeKey,
 } from "./bridge.js";
 import { ProjectsHome } from "./views/ProjectsHome.js";
-import { fixFor, lookupCounts, severity, severityDetail } from "./views/evidence.js";
+import { findingWorkspaces, fixFor, lookupCounts, severity, severityDetail } from "./views/evidence.js";
 import { OverviewView } from "./views/OverviewView.js";
 import { UpgradePlanView } from "./views/UpgradePlanView.js";
 import {
@@ -44,7 +44,7 @@ import {
   type LocalReviewDecisionItem,
 } from "./views/ReviewDecisionPanel.js";
 import { HistoryCompare } from "./views/HistoryCompare.js";
-import { Portfolio } from "./views/Portfolio.js";
+import { Portfolio, type KevCatalog } from "./views/Portfolio.js";
 import { DependencyNetwork, NetworkInspector } from "./views/DependencyNetwork.js";
 import { Usage } from "./views/Usage.js";
 import { ReportsView } from "./views/ReportsView.js";
@@ -94,6 +94,7 @@ export function App({ bridge = tauriBridge }: AppProps) {
   const [activeProjectKey, setActiveProjectKey] = useState<string | null>(null);
   const [activeProjectName, setActiveProjectName] = useState<string | null>(null);
   const [activeRootExists, setActiveRootExists] = useState<boolean>(true);
+  const [kev, setKev] = useState<KevCatalog>();
   const [scanMode, setScanMode] = useState<ScanModeKey>("local_only");
   const [scanning, setScanning] = useState<boolean>(false);
   const [activeJobId, setActiveJobId] = useState<string | null>(null);
@@ -214,6 +215,8 @@ export function App({ bridge = tauriBridge }: AppProps) {
 
   const findingRows: readonly FindingTableRow[] = useMemo(() => {
     if (!scanEnvelope) return [];
+    const occurrences = new Map(scanEnvelope.payload.occurrences.map(o=>[o.id,o]));
+    const listed = new Set(kev?.ids);
     const advById = new Map(scanEnvelope.payload.advisories.map((a) => [a.id, a]));
     return scanEnvelope.payload.findings.map((f) => {
       const adv = advById.get(f.advisoryId);
@@ -233,7 +236,8 @@ export function App({ bridge = tauriBridge }: AppProps) {
             ? "Runtime"
             : scopes.has("optional")
               ? "Optional"
-              : "Dev / CI";
+              : scopes.has("dev") || scopes.has("build") ? "Dev / CI" : scopes.has("peer") ? "Peer" : "Unknown";
+      const workspaces = findingWorkspaces(f,occurrences);
       const fixedVersion = fixFor(f) ?? null;
       return {
         id: f.id,
@@ -241,7 +245,8 @@ export function App({ bridge = tauriBridge }: AppProps) {
         version: f.affectedVersions.join(", ") || "unknown",
         advisoryId: f.advisoryId,
         aliases: f.aliases,
-        workspace: ".",
+        workspace: workspaces.join(", "),
+        workspaces,
         impact: f.evidenceState,
         severityLabel: sevLabel,
         severityScore: score,
@@ -249,13 +254,14 @@ export function App({ bridge = tauriBridge }: AppProps) {
         pathCount: f.affectedPaths.length + f.unknownPaths.length,
         fixedVersion,
         scope,
-        kevListed: false,
+        kevListed: kev ? [f.advisoryId, ...f.aliases].some(id=>listed.has(id)) : null,
+        kevStale: kev?.stale ?? false,
         coverageComplete: scanEnvelope.coverage.complete,
         directParents: parents,
         summary: adv?.summary ?? "No upstream summary recorded.",
       };
     });
-  }, [scanEnvelope]);
+  }, [scanEnvelope, kev]);
 
   const activeFindingDetail: RiskInspectorDetail | null = useMemo(() => {
     if (!scanEnvelope || activeNav !== "findings" || findingRows.length === 0) return null;
@@ -283,7 +289,7 @@ export function App({ bridge = tauriBridge }: AppProps) {
             : "Not checked (lockfile-only evidence)",
       affectedRange: row.fixedVersion ? `Fixed in ${row.fixedVersion}` : "Not specified by source",
       conditions: row.summary,
-      affectedProcess: row.scope === "Runtime" || row.scope === "Mixed" ? "Runtime dependency path" : "Dev / CI path only in this lockfile",
+      affectedProcess: row.scope === "Unknown" ? "Dependency scope is unknown" : row.scope + " dependency path",
       remainingUnknowns: [
         ...(f?.unknowns ?? []),
         ...(!scanEnvelope.coverage.complete
@@ -584,7 +590,7 @@ export function App({ bridge = tauriBridge }: AppProps) {
     if (scanning && (activeNav === "overview" || activeNav === "portfolio")) return null;
 
     if (activeNav === "portfolio") {
-      return <Portfolio onOpen={key => void handleSelectRealProject(key)} onProjects={()=>{
+      return <Portfolio kev={kev} setKev={setKev} onOpen={key => void handleSelectRealProject(key)} onProjects={()=>{
         ++requestGenRef.current;
         setActiveProjectKey(null);
         setActiveProjectName(null);

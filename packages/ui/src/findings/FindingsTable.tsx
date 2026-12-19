@@ -9,14 +9,16 @@ export interface FindingTableRow {
   advisoryId: string;
   aliases: readonly string[];
   workspace: string;
+  workspaces?: readonly string[];
   impact: "affected" | "unverified" | "clean_verified" | "not_requested" | "unknown";
   severityLabel: string;
   severityScore?: number | undefined;
   severityRank: number; // higher = more severe; -1 when unavailable
   pathCount: number;
   fixedVersion: string | null;
-  scope: "Runtime" | "Dev / CI" | "Mixed" | "Optional";
-  kevListed: boolean;
+  scope: "Runtime" | "Dev / CI" | "Mixed" | "Optional" | "Peer" | "Unknown";
+  kevListed: boolean | null;
+  kevStale?: boolean;
   coverageComplete: boolean;
   directParents: readonly string[];
   summary: string;
@@ -47,19 +49,20 @@ export function FindingsTable({
   const [sortDesc, setSortDesc] = useState(true);
 
   const workspaces = useMemo(
-    () => Array.from(new Set(rows.map((r) => r.workspace))).sort(),
+    () => Array.from(new Set(rows.flatMap((r) => r.workspaces ?? [r.workspace]))).sort(),
     [rows],
   );
 
+  const hasKev = rows.some(r=>r.kevListed != null);
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
     const out = rows.filter((r) => {
-      if (workspaceFilter !== "all" && r.workspace !== workspaceFilter) return false;
+      if (workspaceFilter !== "all" && !(r.workspaces ?? [r.workspace]).includes(workspaceFilter)) return false;
       if (envFilter !== "all" && r.scope !== envFilter && r.scope !== "Mixed") return false;
       if (sevFilter !== "all" && (r.severityLabel === "Unavailable" ? "unknown" : r.severityLabel.toLowerCase()) !== sevFilter) return false;
       if (fixFilter === "fix_available" && !r.fixedVersion) return false;
       if (fixFilter === "no_fix" && r.fixedVersion) return false;
-      if (kevOnly && !r.kevListed) return false;
+      if (hasKev && kevOnly && !r.kevListed) return false;
       if (coverageFilter === "complete" && !r.coverageComplete) return false;
       if (coverageFilter === "unverified" && r.coverageComplete) return false;
       if (!q) return true;
@@ -84,7 +87,7 @@ export function FindingsTable({
       return sortDesc ? -cmp : cmp;
     });
     return out;
-  }, [rows, query, workspaceFilter, envFilter, sevFilter, fixFilter, kevOnly, coverageFilter, sortKey, sortDesc]);
+  }, [rows, query, workspaceFilter, envFilter, sevFilter, fixFilter, kevOnly, hasKev, coverageFilter, sortKey, sortDesc]);
 
   const toggleSort = (key: SortKey) => {
     if (sortKey === key) setSortDesc((d) => !d);
@@ -173,10 +176,11 @@ export function FindingsTable({
         <label style={{ display: "inline-flex", alignItems: "center", gap: "6px", fontSize: "12px", cursor: "pointer" }}>
           <input
             type="checkbox"
-            checked={kevOnly}
+            disabled={!hasKev}
+            checked={hasKev && kevOnly}
             onChange={(e) => setKevOnly(e.target.checked)}
           />
-          KEV only
+          KEV only{!hasKev && " (load catalog in Portfolio)"}
         </label>
       </div>
 
@@ -278,7 +282,7 @@ export function FindingsTable({
                       <span>{row.severityLabel}{row.severityScore !== undefined && ` · ${row.severityScore.toFixed(1)}`}</span>
                       {row.kevListed && (
                         <span style={{ marginLeft: "6px" }}>
-                          <StatusBadge tone="critical">KEV</StatusBadge>
+                          <StatusBadge tone="critical">KEV{row.kevStale && " (stale)"}</StatusBadge>
                         </span>
                       )}
                     </td>

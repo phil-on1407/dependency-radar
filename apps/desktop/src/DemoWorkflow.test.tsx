@@ -484,3 +484,29 @@ it("keeps the selected advisory when several findings share one package version"
   expect(screen.getByText(first.advisoryId)).toBeTruthy();
   expect(screen.queryByText(second.advisoryId)).toBeNull();
 });
+
+it("filters on the actual workspace and a session KEV catalog imported in Portfolio", async()=>{
+  const scan=testScan("B");
+  const project={...scan,payload:{...scan.payload,occurrences:scan.payload.occurrences.map(o=>
+    o.id==="occ_root" ? {...o,workspace:"apps/worker"} : o)}};
+  vi.mocked(invoke).mockImplementation(async cmd=>cmd==="kev_catalog"
+    ? {date:"2026-12-18",ids:["CVE-2021-23337"],stale:true} : []);
+  render(<App bridge={{
+    getAppInfo:async()=>({brand:DEFAULT_BRAND,version:"0.1.0",protocolMajor:1,protocolSchemaVersion:"1.0.0",localOnlyDefault:true}),
+    openProject:async()=>project,
+  }}/>);
+  fireEvent.click(screen.getByRole("button",{name:"Open project"}));
+  fireEvent.change(screen.getByLabelText("Local repository path"),{target:{value:"/test/scan"}});
+  fireEvent.click(screen.getByRole("button",{name:"Scan locally"}));
+  await screen.findByRole("heading",{name:"Security overview"});
+  fireEvent.click(screen.getByRole("button",{name:"Findings"}));
+  expect(screen.getByRole("option",{name:"apps/worker"})).toBeTruthy();
+  expect(screen.getByLabelText(/KEV only/)).toBeDisabled();
+  fireEvent.click(screen.getByRole("button",{name:"Portfolio"}));
+  fireEvent.change(screen.getByLabelText(/Session only/),{target:{files:[{size:2,text:async()=>"{}"}]}});
+  await screen.findByText(/Local KEV catalog · 2026-12-18/);
+  fireEvent.click(screen.getByRole("button",{name:"Findings"}));
+  fireEvent.change(screen.getByLabelText("Filter by workspace"),{target:{value:"apps/worker"}});
+  fireEvent.click(screen.getByLabelText(/KEV only/));
+  expect(screen.getByRole("table")).toHaveTextContent("KEV (stale)");
+});
