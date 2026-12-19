@@ -1,0 +1,26 @@
+{
+  "id": "10",
+  "status": "done",
+  "summary": "Added opt-in local node_modules installation drift checks in crates/local/src/drift.rs with canonical root containment and symlink-escape rejection, extended LocalObservation with backward-compatible status/observedName/observedLookupKey fields in Rust and TypeScript (regenerating protocol-v1.schema.json), carried installed drift forward in compare_scans independently of lockfile fixes, and displayed lockfile vs observed versions side by side in the desktop Risk Inspector.",
+  "changed": [
+    "crates/core/src/model.rs",
+    "crates/core/src/compare.rs",
+    "crates/local/src/drift.rs",
+    "crates/local/src/lib.rs",
+    "crates/local/tests/local_drift.rs",
+    "packages/contracts/src/protocol.ts",
+    "packages/contracts/schemas/protocol-v1.schema.json",
+    "apps/desktop/src/demo-model.ts",
+    "apps/desktop/src/App.tsx"
+  ],
+  "checks": [
+    "macOS 15.7.7 arm64: cargo run --offline -p philon-radar-core --bin export-schema && cargo test --workspace --offline — PASS with zero warnings (including local_drift.rs covering missing node_modules, nested mismatched copy 4.17.20 vs 4.17.21, unreadable corrupt package.json, alias match, out-of-root symlink escape, and comparison carry-forward).",
+    "macOS 15.7.7 arm64: pnpm check:contracts && pnpm typecheck && pnpm lint:js && pnpm test:js — PASS (contracts 4/4, desktop 6/6)."
+  ],
+  "gaps": [
+    "Windows junction escapes on node_modules packages are deferred to Windows CI runs.",
+    "Opt-in installed check UI toggle is wired into the real Project Setup flow in step 12."
+  ],
+  "next": "Begin step 11 (prompts/11-storage.md) to add SQLite persistence, versioned migrations, separate local root mappings, atomic snapshots, retention, and delete/clear controls.",
+  "blocker": ""
+}

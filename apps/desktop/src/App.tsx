@@ -423,8 +423,10 @@ export function App({ bridge = tauriBridge }: AppProps) {
             </>
           ) : (
             <>
+              <dt>Lockfile version</dt>
+              <dd className="radar-mono">{selectedRow.version}</dd>
               <dt>Installed locally</dt>
-              <dd>Not checked</dd>
+              <dd>{selectedRow.observationLabel}</dd>
               <dt>Patched for CVE</dt>
               <dd className="radar-mono">{selectedRow.fixedVersion ?? "4.17.21"}</dd>
             </>

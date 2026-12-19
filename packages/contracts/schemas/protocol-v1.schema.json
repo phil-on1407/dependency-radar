@@ -779,8 +779,30 @@
         "observedAt": {
           "type": "string"
         },
+        "observedLookupKey": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "observedName": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
         "sourceLocation": {
           "$ref": "#/definitions/RelativeSourceLocation"
+        },
+        "status": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/LocalObservationStatus"
+            },
+            {
+              "type": "null"
+            }
+          ]
         }
       },
       "required": [
@@ -788,6 +810,17 @@
         "sourceLocation"
       ],
       "type": "object"
+    },
+    "LocalObservationStatus": {
+      "enum": [
+        "matched",
+        "different",
+        "not_found_in_scope",
+        "unreadable",
+        "unchecked",
+        "unknown"
+      ],
+      "type": "string"
     },
     "LookupCoverageStatus": {
       "enum": [

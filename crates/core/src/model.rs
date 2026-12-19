@@ -87,11 +87,29 @@ impl ResolvedVersion {
     }
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum LocalObservationStatus {
+    Matched,
+    Different,
+    NotFoundInScope,
+    Unreadable,
+    Unchecked,
+    #[serde(other)]
+    Unknown,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct LocalObservation {
     pub installed_version: Option<String>,
     pub matches_lockfile: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub status: Option<LocalObservationStatus>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub observed_name: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub observed_lookup_key: Option<String>,
     pub observed_at: String,
     pub source_location: RelativeSourceLocation,
     #[serde(skip_serializing_if = "Option::is_none")]

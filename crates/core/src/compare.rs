@@ -2,7 +2,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use crate::model::{
     ComparisonGroup, ComparisonOutcome, ComparisonReport, CoverageSummary, EvidenceState, Finding,
-    LookupCoverageStatus, ScanReport,
+    LocalObservationStatus, LookupCoverageStatus, ScanReport,
 };
 
 fn sorted_direct_parents(paths: &[crate::model::DependencyPath]) -> Vec<String> {
@@ -255,6 +255,40 @@ pub fn compare_scans(
         ComparisonOutcome::NoApplicableFindings
     };
 
+    let mut local_drift_notes = Vec::new();
+    let mut observed_any = false;
+    for occ in &target.occurrences {
+        if let Some(obs) = &occ.observation {
+            observed_any = true;
+            if obs.status == Some(LocalObservationStatus::Different)
+                || obs.matches_lockfile == Some(false)
+            {
+                local_drift_notes.push(format!(
+                    "Installed drift at {}: lockfile expects {}, observed {} installed.",
+                    occ.relative_locator,
+                    occ.version.exact_value().unwrap_or("unresolved"),
+                    obs.installed_version.as_deref().unwrap_or("unknown")
+                ));
+            } else if obs.status == Some(LocalObservationStatus::Unreadable) {
+                local_drift_notes.push(format!(
+                    "Installed copy at {} could not be read: {}.",
+                    occ.relative_locator,
+                    obs.note.as_deref().unwrap_or("unreadable metadata")
+                ));
+            }
+        }
+    }
+    if !observed_any {
+        local_drift_notes.push(
+            "Installed node_modules copies are not checked in lockfile-only mode.".to_string(),
+        );
+    } else if local_drift_notes.is_empty() {
+        local_drift_notes.push(
+            "All checked installed copies matched the target lockfile (unchecked entries remain separate)."
+                .to_string(),
+        );
+    }
+
     ComparisonReport {
         baseline_scan_id: baseline_scan_id.to_string(),
         target_scan_id: target_scan_id.to_string(),
@@ -265,8 +299,6 @@ pub fn compare_scans(
         overall_outcome,
         groups,
         source_changes,
-        local_drift_notes: vec![
-            "Installed node_modules copies are not checked in lockfile-only mode.".to_string(),
-        ],
+        local_drift_notes,
     }
 }

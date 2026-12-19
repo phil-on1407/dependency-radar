@@ -27,6 +27,8 @@ export interface DemoTreeRow {
   readonly locator: string;
   readonly fixedVersion: string | null;
   readonly queryKey: string | null;
+  readonly observedVersion: string | null;
+  readonly observationLabel: string;
 }
 
 function scopeLabel(kind: EdgeKind | null, isDev: boolean): "Project" | "Runtime" | "Dev / CI" {
@@ -72,6 +74,8 @@ export function buildDemoTreeRows(envelope: ProtocolEnvelope<ScanReport>): DemoT
       locator: root.relativeLocator || "package-lock.json",
       fixedVersion: null,
       queryKey: null,
+      observedVersion: null,
+      observationLabel: "Not checked",
     },
   ];
 
@@ -123,6 +127,8 @@ export function buildDemoTreeRows(envelope: ProtocolEnvelope<ScanReport>): DemoT
       locator: parentOcc.relativeLocator,
       fixedVersion: null,
       queryKey: null,
+      observedVersion: null,
+      observationLabel: "Not checked",
     });
 
     const childEdges = report.edges
@@ -170,6 +176,16 @@ export function buildDemoTreeRows(envelope: ProtocolEnvelope<ScanReport>): DemoT
         locator: childOcc.relativeLocator,
         fixedVersion: fixedVersionFor(report, advisoryId),
         queryKey: qk,
+        observedVersion: childOcc.observation?.installedVersion ?? null,
+        observationLabel: childOcc.observation?.status === "matched"
+          ? "Matches lockfile"
+          : childOcc.observation?.status === "different"
+            ? `Drift (${childOcc.observation.installedVersion ?? "unknown"})`
+            : childOcc.observation?.status === "not_found_in_scope"
+              ? "Not found in scope"
+              : childOcc.observation?.status === "unreadable"
+                ? "Unreadable"
+                : "Not checked",
       });
     }
   }

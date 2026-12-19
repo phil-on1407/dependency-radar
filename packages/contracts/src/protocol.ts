@@ -65,9 +65,20 @@ export type ResolvedVersion =
       readonly reason: string;
     };
 
+export type LocalObservationStatus =
+  | "matched"
+  | "different"
+  | "not_found_in_scope"
+  | "unreadable"
+  | "unchecked"
+  | "unknown";
+
 export interface LocalObservation {
   readonly installedVersion: string | null;
   readonly matchesLockfile: boolean | null;
+  readonly status?: LocalObservationStatus | undefined;
+  readonly observedName?: string | undefined;
+  readonly observedLookupKey?: string | undefined;
   readonly observedAt: string;
   readonly sourceLocation: RelativeSourceLocation;
   readonly note?: string | undefined;
