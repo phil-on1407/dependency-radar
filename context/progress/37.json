@@ -1,0 +1,23 @@
+{
+  "id": "37",
+  "status": "done",
+  "summary": "Completed Step 37 VS Code and Cursor CLI transport: scaffolded apps/vscode with zero external npm dependencies (self-contained src/env.d.ts for offline tsc/eslint/node:test); implemented strict bundled binary resolution inside extensionDir/bin/<platform>-<arch>/ with zero PATH or workspace lookup (preventing executable shadowing), version handshake verifying protocolMajor 1 and Phil On attribution, shell:false spawn, bounded 8 MiB stdout/stderr caps, timeout/AbortSignal cancellation, argv secret rejection, workspace trust enforcement, and disposal; verified against both the real compiled target/release/philon-radar binary and fake Node child processes.",
+  "changed": [
+    "apps/vscode/package.json",
+    "apps/vscode/tsconfig.json",
+    "apps/vscode/src/env.d.ts",
+    "apps/vscode/src/cli-bridge.ts",
+    "apps/vscode/src/cli-bridge.test.ts",
+    "context/progress/37.json"
+  ],
+  "checks": [
+    "NPM_CONFIG_USERCONFIG=/dev/null pnpm --filter philon-radar test -> PASS (3/3 including real CLI handshake + case B parity + shadowing + truncated/oversized/cancel)",
+    "NPM_CONFIG_USERCONFIG=/dev/null pnpm typecheck && pnpm lint:js -> PASS"
+  ],
+  "gaps": [
+    "Live VS Code and Cursor GUI activation tests arrive after views and VSIX packaging in Steps 38-39.",
+    "Windows and Linux bundled CLI builds remain Pending CI."
+  ],
+  "next": "Begin Step 38 (prompts/38-editor-views.md): Create VS Code/Cursor views, diagnostics, HTML-escaped inspector, SecretStorage adapter, and all 7 commands.",
+  "blocker": ""
+}

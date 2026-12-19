@@ -1,0 +1,38 @@
+{
+  "name": "philon-radar",
+  "displayName": "Dependency Radar",
+  "description": "Local-first, read-only dependency risk scanner sharing the Rust engine with Dependency Radar Desktop and CLI.",
+  "version": "0.1.0",
+  "publisher": "philon",
+  "license": "Apache-2.0",
+  "author": {
+    "name": "Phil On",
+    "url": "https://philon.net"
+  },
+  "homepage": "https://philon.net",
+  "engines": {
+    "vscode": "^1.90.0"
+  },
+  "categories": [
+    "Security",
+    "Other"
+  ],
+  "capabilities": {
+    "untrustedWorkspaces": {
+      "supported": "limited",
+      "description": "Scanning project folders requires explicit Workspace Trust. Offline sample exploration and Credits remain available."
+    }
+  },
+  "activationEvents": [
+    "onView:philonRadar.findingsView",
+    "onCommand:philonRadar.scanWorkspace",
+    "onCommand:philonRadar.openCredits"
+  ],
+  "main": "./dist/extension.js",
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "build": "tsc -p tsconfig.json",
+    "test": "tsc -p tsconfig.json && node --test dist/*.test.js"
+  }
+}
