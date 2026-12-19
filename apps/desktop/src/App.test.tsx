@@ -1,11 +1,11 @@
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { DEFAULT_BRAND, type AppInfo } from "@philon-radar/contracts";
 import { App } from "./App.js";
 import type { DesktopBridge } from "./bridge.js";
 
 describe("App version bridge", () => {
-  it("renders the version returned by the Rust command bridge", async () => {
+  it("renders the version returned by the Rust command bridge and exposes Credits", async () => {
     const info: AppInfo = {
       brand: DEFAULT_BRAND,
       version: "0.1.0",
@@ -20,7 +20,7 @@ describe("App version bridge", () => {
     };
     render(<App bridge={bridge} />);
     expect(await screen.findByTestId("app-version")).toHaveTextContent("0.1.0");
-    expect(screen.getByText("Dependency Radar")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "About & Credits", hidden: false }));
     expect(screen.getByText("Phil On")).toHaveAttribute("href", "https://philon.net");
     expect(screen.getByText("Support on Ko-fi")).toHaveAttribute(
       "href",

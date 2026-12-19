@@ -1,0 +1,29 @@
+{
+  "id": "06",
+  "status": "done",
+  "summary": "Implemented the Dependency Radar design token system (packages/ui/src/styles/tokens.css), open-source inline line icon set, accessible primitives (Button, StatusBadge, SearchInput, VirtualRow, Skeleton, EmptyState, Callout), responsive AppShell matching UI.md breakpoints (212px/56px rail, 56px toolbar, resizable 352px inspector with persisted widths and reset, <960px Escape-dismissible overlay drawer with focus restoration, <720px single pane with back nav, system/light/dark modes, reduced motion), and dev-only ComponentGallery with long-label stress test.",
+  "changed": [
+    "packages/ui/package.json",
+    "packages/ui/src/index.ts",
+    "packages/ui/src/styles/tokens.css",
+    "packages/ui/src/icons/Icons.tsx",
+    "packages/ui/src/components/Primitives.tsx",
+    "packages/ui/src/components/AppShell.tsx",
+    "packages/ui/src/gallery/ComponentGallery.tsx",
+    "apps/desktop/package.json",
+    "apps/desktop/src/vite-env.d.ts",
+    "apps/desktop/src/main.tsx",
+    "apps/desktop/src/App.tsx",
+    "apps/desktop/src/App.test.tsx",
+    "apps/desktop/src/AppShell.test.tsx"
+  ],
+  "checks": [
+    "macOS 15.7.7 arm64: pnpm typecheck && pnpm lint:js && pnpm test:js && pnpm build:web — PASS (contracts 4/4, desktop 5/5 including theme switch, 800px drawer Escape + focus restoration, and 1440px keyboard resize/reset persistence).",
+    "macOS 15.7.7 arm64 (headless Chrome against local Vite dev server, sanitized captures in gitignored .local-review/step-06/): inspected gallery-1440x900-light.png, gallery-1440x900-dark.png, gallery-1024x768-light.png, gallery-800x600-light.png, and gallery-200pct-zoom.png. Fixed two issues found in review: synchronous data-theme application via useLayoutEffect/main.tsx (resolved dark-mode button/nav transition flash) and flex-shrink: 0 on .radar-row > svg (resolved icon shrinking on wrapped long-label rows)."
+  ],
+  "gaps": [
+    "Native Tauri desktop window captures (macOS WKWebView, Windows WebView2, Ubuntu WebKitGTK) and screen-reader testing are pending interactive/native host runs."
+  ],
+  "next": "Begin step 07 (prompts/07-desktop-demo.md) to wire Tauri demo commands sharing philon-radar-engine with the CLI and deliver the end-to-end offline desktop demo for A, B, C, and D.",
+  "blocker": ""
+}
