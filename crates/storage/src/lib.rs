@@ -89,6 +89,12 @@ pub struct Storage {
     conn: Connection,
 }
 
+fn read_snapshot(raw: &str) -> Result<ProtocolEnvelope<ScanReport>,StorageError> {
+    let mut scan:ProtocolEnvelope<ScanReport> = serde_json::from_str(raw)?;
+    scan.payload.derive_patch_candidates();
+    Ok(scan)
+}
+
 impl Storage {
     pub fn open(db_path: &Path) -> Result<Self, StorageError> {
         if let Some(parent) = db_path.parent() {
@@ -347,7 +353,7 @@ impl Storage {
             )
             .optional()?;
         match json_opt {
-            Some(raw) => Ok(Some(serde_json::from_str(&raw)?)),
+            Some(raw) => read_snapshot(&raw).map(Some),
             None => Ok(None),
         }
     }
@@ -365,7 +371,7 @@ impl Storage {
             )
             .optional()?;
         match json_opt {
-            Some(raw) => Ok(Some(serde_json::from_str(&raw)?)),
+            Some(raw) => read_snapshot(&raw).map(Some),
             None => Ok(None),
         }
     }

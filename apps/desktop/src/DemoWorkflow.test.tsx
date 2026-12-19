@@ -308,7 +308,7 @@ function makeScanEnvelope(caseId: DemoCaseId): ProtocolEnvelope<ScanReport> {
                 pathCountIsLowerBound: false,
                 evidenceState: "affected",
                 severity: { state: "unavailable", reason: "synthetic" },
-                patchCandidates: [],
+                patchCandidates: [{directParent:"report-builder",packageName:"lodash",targetVersion:"4.17.21",isEstimate:true}],
                 unknowns: [],
                 reviewStatus: "open",
                 localInstallationState: "not_checked",

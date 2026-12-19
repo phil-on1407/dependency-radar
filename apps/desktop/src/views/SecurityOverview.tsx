@@ -71,7 +71,7 @@ export function SecurityOverview({envelope,onPick,onSeeAll,onDependencies,onGaps
     const workspaces=new Set(paths.map(p=>occurrences.get(p.occurrenceIds[0]??"")?.workspace??"."));
     if(!workspaces.size) for(const id of f.affectedOccurrenceIds)workspaces.add(occurrences.get(id)?.workspace??".");
     if(!workspaces.size)workspaces.add(".");
-    return {f,level:severity(f),workspaces,fix:fixFor(payload,f),scope:[...new Set(paths.map(p=>p.effectiveScope==="dev"?"Dev / CI":p.effectiveScope))].join(", ")||"Unknown"};
+    return {f,level:severity(f),workspaces,fix:fixFor(f),scope:[...new Set(paths.map(p=>p.effectiveScope==="dev"?"Dev / CI":p.effectiveScope))].join(", ")||"Unknown"};
   }).sort((a,b)=>levels.indexOf(a.level)-levels.indexOf(b.level)|| (b.f.severity.state==="known"?b.f.severity.score??-1:-1)-(a.f.severity.state==="known"?a.f.severity.score??-1:-1)||b.f.affectedPaths.length-a.f.affectedPaths.length);
   const names=[...new Set([...payload.occurrences.filter(o=>!o.relativeLocator).map(o=>o.workspace),...details.flatMap(d=>[...d.workspaces])])];
   const visible=details.filter(d=>!filter || (d.level===filter.level && (!filter.workspace||d.workspaces.has(filter.workspace))));

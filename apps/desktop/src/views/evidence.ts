@@ -1,4 +1,4 @@
-import type { CoverageSummary, Finding, ScanReport } from "@philon-radar/contracts";
+import type { CoverageSummary, Finding } from "@philon-radar/contracts";
 
 export const levels = ["Critical", "High", "Medium", "Low", "Unknown", "None"] as const;
 export type Level = typeof levels[number];
@@ -24,11 +24,10 @@ export function severityDetail(f: Finding) {
   return `${band} · ${scheme} · ${s.score.toFixed(1)}`;
 }
 
-export function fixFor(report: ScanReport, finding: Finding) {
-  const advisory = report.advisories.find(a => a.id === finding.advisoryId);
-  const fixes = new Set(advisory?.affected
-    .filter(a => a.packageName === finding.canonicalPackage && a.ecosystem === finding.ecosystem)
-    .flatMap(a => a.ranges.flatMap(r => r.events.flatMap(e => e.fixed ? [e.fixed] : []))));
+export function fixFor(finding: Finding) {
+  const fixes = new Set(finding.patchCandidates
+    .filter(c => c.packageName === finding.canonicalPackage)
+    .map(c => c.targetVersion));
   return fixes.size === 1 ? [...fixes][0] : undefined;
 }
 

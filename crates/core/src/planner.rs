@@ -103,36 +103,62 @@ fn is_major_bump(current_versions: &[String], candidate: &str) -> bool {
     false
 }
 
-fn collect_fixed_versions(advisory: Option<&Advisory>, ecosystem: &str, pkg: &str) -> Vec<String> {
-    let Some(adv) = advisory else {
-        return vec![];
-    };
-    let mut set = BTreeSet::new();
-    for aff in &adv.affected {
-        if !aff.ecosystem.eq_ignore_ascii_case(ecosystem)
-            && !aff.package_name.eq_ignore_ascii_case(pkg)
-        {
-            continue;
-        }
-        if !aff.package_name.eq_ignore_ascii_case(pkg) {
-            continue;
-        }
-        for r in &aff.ranges {
-            for ev in &r.events {
-                if let Some(fixed) = &ev.fixed {
-                    if !fixed.trim().is_empty() {
-                        set.insert(fixed.trim().to_string());
+/// A fixed event closes one interval. Only suggest it for versions in that
+/// interval, and never combine same-named packages from different ecosystems.
+fn collect_fixed_versions(advisory: Option<&Advisory>, ecosystem: &str, pkg: &str, versions: &[String]) -> Vec<String> {
+    let Some(adv) = advisory.filter(|a| a.withdrawn.is_none()) else { return vec![] };
+    let mut fixes = BTreeSet::new();
+    let semver_versions: Vec<_> = versions.iter().filter_map(|v| parse_semver_loose(v)).collect();
+    for affected in &adv.affected {
+        if affected.ecosystem != ecosystem || affected.package_name != pkg { continue; }
+        for range in &affected.ranges {
+            if range.range_type != "SEMVER" { continue; }
+            let mut introduced = None;
+            for event in &range.events {
+                if let Some(start) = &event.introduced {
+                    introduced = Some(start.as_str());
+                } else if event.last_affected.is_some() {
+                    introduced = None;
+                } else if let Some(end) = &event.fixed {
+                    let (Some(start), Some(fix)) = (introduced.take(), parse_semver_loose(end)) else { continue };
+                    if !semver_versions.is_empty() && semver_versions.len() == versions.len()
+                        && semver_versions.iter().all(|v| {
+                            (start == "0" || parse_semver_loose(start).is_some_and(|min| !v.cmp_precedence(&min).is_lt()))
+                                && v.cmp_precedence(&fix).is_lt()
+                        })
+                    {
+                        fixes.insert((fix, end.clone()));
                     }
                 }
             }
         }
     }
-    let mut out: Vec<String> = set.into_iter().collect();
-    out.sort_by(|a, b| match (parse_semver_loose(a), parse_semver_loose(b)) {
-        (Some(va), Some(vb)) => va.cmp(&vb),
-        _ => a.cmp(b),
-    });
-    out
+    fixes.into_iter().map(|(_,raw)|raw).collect()
+}
+
+impl ScanReport {
+    /// Recompute the presentation projection without modifying stored snapshots.
+    pub fn derive_patch_candidates(&mut self) {
+        let advisories: BTreeMap<_,_> = self.advisories.iter().map(|a|(a.id.as_str(),a)).collect();
+        for finding in &mut self.findings {
+            if finding.evidence_state != EvidenceState::Affected { continue; }
+            let Some(adv) = advisories.get(finding.advisory_id.as_str()) else { continue };
+            let versions = collect_fixed_versions(Some(adv), &finding.ecosystem, &finding.canonical_package, &finding.affected_versions);
+            let parents:BTreeSet<_>=finding.affected_paths.iter().map(|p|p.direct_parent.clone()).collect();
+            finding.patch_candidates.clear();
+            for parent in parents {
+                for target in &versions {
+                    finding.patch_candidates.push(crate::PatchCandidate {
+                        direct_parent:parent.clone(),
+                        package_name:finding.canonical_package.clone(),
+                        target_version:target.clone(),
+                        is_estimate:true,
+                        note:Some("Matching upstream fixed event. Recheck before updating.".into()),
+                    });
+                }
+            }
+        }
+    }
 }
 
 fn recheck_candidate(
@@ -236,7 +262,7 @@ pub fn build_upgrade_plan(
 
     for finding in report.findings.iter().filter(|f| f.evidence_state == EvidenceState::Affected) {
         let adv = adv_by_id.get(finding.advisory_id.as_str()).copied();
-        let fixed_versions = collect_fixed_versions(adv, &finding.ecosystem, &finding.canonical_package);
+        let fixed_versions = collect_fixed_versions(adv, &finding.ecosystem, &finding.canonical_package, &finding.affected_versions);
         let upstream_links = adv
             .map(|a| filter_safe_https_references(&a.references.iter().map(|r| r.url.clone()).collect::<Vec<_>>()))
             .unwrap_or_default();

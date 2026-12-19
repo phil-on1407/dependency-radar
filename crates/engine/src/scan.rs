@@ -646,7 +646,7 @@ pub fn scan_with_progress(
     };
 
     let ended_at = Utc::now().to_rfc3339();
-    let envelope = ProtocolEnvelope {
+    let mut envelope = ProtocolEnvelope {
         schema_version: PROTOCOL_SCHEMA_VERSION.to_string(),
         request_id: request_id.clone(),
         scan_id: scan_id.clone(),
@@ -696,6 +696,7 @@ pub fn scan_with_progress(
         issues,
     };
 
+    envelope.payload.derive_patch_candidates();
     if let Some(store) = opts.storage {
         report(ProgressStage::Persisting, 0, None, "Saving the local snapshot");
         if opts.cancel.is_canceled() {

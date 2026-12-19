@@ -81,7 +81,7 @@ function makeScanWithFinding(): ProtocolEnvelope<ScanReport> {
           pathCountIsLowerBound: false,
           evidenceState: "affected",
           severity: { state: "unavailable", reason: "test" },
-          patchCandidates: [],
+          patchCandidates: [{directParent:"report-builder",packageName:"lodash",targetVersion:"4.17.21",isEstimate:true}],
           unknowns: [],
           reviewStatus: "open",
           localInstallationState: "not_checked",

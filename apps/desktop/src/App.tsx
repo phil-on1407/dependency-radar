@@ -36,7 +36,7 @@ import {
   type ScanModeKey,
 } from "./bridge.js";
 import { ProjectsHome } from "./views/ProjectsHome.js";
-import { lookupCounts, severity, severityDetail } from "./views/evidence.js";
+import { fixFor, lookupCounts, severity, severityDetail } from "./views/evidence.js";
 import { OverviewView } from "./views/OverviewView.js";
 import { UpgradePlanView } from "./views/UpgradePlanView.js";
 import {
@@ -234,17 +234,11 @@ export function App({ bridge = tauriBridge }: AppProps) {
             : scopes.has("optional")
               ? "Optional"
               : "Dev / CI";
-      const fixedVersion =
-        adv?.affected
-          .filter(a => a.ecosystem === f.ecosystem && a.packageName === f.canonicalPackage)
-          .flatMap((a) => a.ranges)
-          .flatMap((r) => r.events)
-          .map((e) => e.fixed)
-          .find((v): v is string => Boolean(v)) ?? null;
+      const fixedVersion = fixFor(f) ?? null;
       return {
         id: f.id,
         packageName: f.canonicalPackage,
-        version: f.affectedVersions[0] ?? "unknown",
+        version: f.affectedVersions.join(", ") || "unknown",
         advisoryId: f.advisoryId,
         aliases: f.aliases,
         workspace: ".",

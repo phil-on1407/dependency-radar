@@ -1,3 +1,4 @@
+import { fixFor } from "./evidence.js";
 import { useMemo } from "react";
 import type { ProtocolEnvelope, ScanReport } from "@philon-radar/contracts";
 import { AlertTriangleIcon, Button, Callout, EmptyState, StatusBadge, filterSafeHttpsUrl } from "@philon-radar/ui";
@@ -25,13 +26,7 @@ export function buildPlanPreviewFromEnvelope(envelope: ProtocolEnvelope<ScanRepo
   for (const f of report.findings) {
     if (f.evidenceState !== "affected") continue;
     const adv = advById.get(f.advisoryId);
-    const fixedVersion =
-      adv?.affected
-        .filter(a => a.ecosystem === f.ecosystem && a.packageName === f.canonicalPackage)
-        .flatMap((a) => a.ranges)
-        .flatMap((r) => r.events)
-        .map((e) => e.fixed)
-        .find((v): v is string => Boolean(v)) ?? null;
+    const fixedVersion = fixFor(f) ?? null;
     const links = (adv?.references.map((r) => filterSafeHttpsUrl(r.url)) ?? []).filter(
       (u): u is string => u !== null,
     );
@@ -40,7 +35,7 @@ export function buildPlanPreviewFromEnvelope(envelope: ProtocolEnvelope<ScanRepo
     const parents = paths.length > 0 ? Array.from(new Set(paths.map((p) => p.directParent || f.canonicalPackage))) : [f.canonicalPackage];
 
     for (const parent of parents) {
-      const key = `${parent}:${f.canonicalPackage}`;
+      const key = `${parent}:${f.ecosystem}:${f.canonicalPackage}:${f.advisoryId}`;
       const existing = grouped.get(key) ?? {
         directParent: parent,
         targetPackage: f.canonicalPackage,
@@ -145,7 +140,7 @@ export function UpgradePlanView({ envelope, findingId, onOpenCompare }: UpgradeP
         <div style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
           {groups.map((g) => (
             <section
-              key={`${g.directParent}:${g.targetPackage}`}
+              key={`${g.directParent}:${g.targetPackage}:${g.advisoryIds.join(",")}`}
               style={{
                 padding: "16px",
                 border: "1px solid var(--radar-border)",
@@ -176,7 +171,7 @@ export function UpgradePlanView({ envelope, findingId, onOpenCompare }: UpgradeP
                       : g.changeKind === "parent_blocked"
                         ? "Blocked by parent range"
                         : g.changeKind === "upstream_no_fix"
-                          ? "No upstream fix"
+                          ? "No single verified target"
                           : "Manifest change"}
                 </StatusBadge>
               </div>

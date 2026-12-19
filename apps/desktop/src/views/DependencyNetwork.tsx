@@ -34,7 +34,7 @@ function state(scan:Scan, row:Row) {
   const occurrence=scan.payload.occurrences.find(o=>o.id===row.occurrenceId);
   const checked=occurrence?.sourceClassification==="public_registry" && scan.coverage.entries.some(e=>e.ecosystem===occurrence.ecosystem && e.packageName===row.canonicalName && e.version===row.version && e.status==="checked");
   if(!checked)return "Unchecked";
-  const fixed=scan.payload.findings.some(f=>f.ecosystem===occurrence.ecosystem && f.canonicalPackage===row.canonicalName && fixFor(scan.payload,f)===row.version);
+  const fixed=scan.payload.findings.some(f=>f.ecosystem===occurrence.ecosystem && f.canonicalPackage===row.canonicalName && fixFor(f)===row.version);
   return fixed?"Patched":"Checked";
 }
 
@@ -170,7 +170,7 @@ export function NetworkInspector({scan,node,nodes,selectedFindingId,onFinding,on
   const adv=scan.payload.advisories.find(a=>a.id===finding?.advisoryId);
   const status=state(scan,node);
   const parent=nodes.find(n=>n.pathId===node.parentPathId);
-  const fix=finding?fixFor(scan.payload,finding):undefined;
+  const fix=finding?fixFor(finding):undefined;
   const id=finding?.aliases.find(a=>a.startsWith("CVE-"))??finding?.advisoryId;
   return <div className="net-detail">
     <h2>{node.canonicalName}{node.version!=="unresolved" && "@"+node.version}</h2>
