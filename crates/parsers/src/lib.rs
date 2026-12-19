@@ -1,16 +1,9 @@
 //! Data-only inventory parsers for Dependency Radar.
-//! Format parsers are added incrementally starting in step 04 (npm v3).
+
+pub mod npm;
+
+pub use npm::{parse_npm_v3, ParsedInventory, DEFAULT_MAX_PATHS_PER_TARGET, NPM_V3_PARSER_VERSION};
 
 pub fn supported_formats() -> &'static [&'static str] {
-    &[]
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn placeholder_reports_no_formats_yet() {
-        assert!(supported_formats().is_empty());
-    }
+    &["npm-lockfile-v3"]
 }

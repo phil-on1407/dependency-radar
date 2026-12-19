@@ -1,0 +1,21 @@
+{
+  "id": "04",
+  "status": "done",
+  "summary": "Implemented the pure-data npm lockfile v3 parser preserving physical copies, nested-before-ancestor resolution, hoisted shared diamonds, cycle-safe DFS path enumeration with per-path scope, reverse edges, scoped package names, source URL classification, and structured diagnostics for malformed JSON, missing targets, and unsupported lockfile versions.",
+  "changed": [
+    "crates/parsers/Cargo.toml",
+    "crates/parsers/src/lib.rs",
+    "crates/parsers/src/npm/mod.rs",
+    "crates/parsers/src/npm/README.md",
+    "crates/parsers/tests/npm_v3.rs",
+    "docs/SUPPORT.md"
+  ],
+  "checks": [
+    "macOS 15.7.7 arm64: cargo test --offline -p philon-radar-parsers — PASS (5/5 tests: case A two copies, case B distinct parent paths and scopes, hoisted diamond 1 copy vs 2 routes, cycle termination, malformed JSON / missing dependency / unsupported lockfileVersion 2)."
+  ],
+  "gaps": [
+    "npm lockfile v2, npm: aliases, workspaces, overrides, and link entries are intentionally deferred to step 09 (documented in docs/SUPPORT.md and crates/parsers/src/npm/README.md)."
+  ],
+  "next": "Begin step 05 (prompts/05-sample-cli.md) to add snapshot comparison in core, the shared crates/engine orchestrator, runnable demo CLI subcommands, and subprocess tests against expected.json.",
+  "blocker": ""
+}
