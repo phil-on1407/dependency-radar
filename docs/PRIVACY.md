@@ -51,3 +51,9 @@ OS credential vault access is user initiated. Session-only storage is the defaul
 The GitHub tab is separate from the local folder workflow. Only a user-initiated import or manual refresh of a GitHub project can request its default-branch tree from api.github.com. The transport is anonymous, blocks redirects and builds blob requests from validated object IDs. It ignores repository-provided URLs. The same dependency filename allowlist and ignored directories apply. No checkout or target execution occurs. Tree responses are capped at 16 MiB and selected inputs at 50 files and 64 MiB total. Incomplete downloads fail before snapshot promotion.
 
 The stored mapping for a GitHub project holds its canonical public URL and uses a separate identity from local folders. Saved views remain offline. Refreshing an approved online scan can additionally send only previously approved keys to OSV. Automatic scheduled refresh, folder relocation and usage review are unavailable on this source.
+
+## Add and Scan
+
+Adding a project stores its location and prepares an in-memory inventory. This step does not grant OSV approval or write a scan snapshot. Public GitHub imports still need the explicitly requested repository download. In online mode the Scan button authorizes the public versions shown in the preview. The backend checks the preparation ID, project mapping and exact list before creating the scoped permission. Offline mode takes no approved outbound list. Editing the target after adding does not change the prepared inventory. Use Scan… again to reread the inputs before selecting a source.
+
+The desktop can read older inventory-only snapshots. A manual vulnerability check is needed to obtain advisory evidence. Project tree choices live only for the current UI session. The scanner omits top-level examples, fixtures and dist-local from the parent inventory and reports those scope exclusions.

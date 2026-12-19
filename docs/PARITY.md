@@ -15,13 +15,13 @@ Each row links the assignment and its evidence record including implementation f
 | [09](../prompts/09-npm-resolution.md) | Complete npm v2/v3 resolution | W | W | P | U | npm_resolution. Editor inventory view is narrower · [evidence](../context/progress/09.json) |
 | [10](../prompts/10-local-drift.md) | Check installed package drift | W | W | – | U | Optional npm metadata on desktop and CLI · [evidence](../context/progress/10.json) |
 | [11](../prompts/11-storage.md) | Persist projects and atomic snapshots | W | W | – | U | SQLite migration and restart tests · [evidence](../context/progress/11.json) |
-| [12](../prompts/12-scan-modes.md) | Build the local scan and consent workflow | W | W | P | U | Local-only scans, project consent checks. No editor online lookup · [evidence](../context/progress/12.json) |
+| [12](../prompts/12-scan-modes.md) | Build the local scan and consent workflow | W | W | P | U | Choose OSV online or offline after Add. CLI and editor still support inventory-only scans · [evidence](../context/progress/12.json) |
 | [13](../prompts/13-osv-batch.md) | Implement OSV batch lookups | P | P | – | U | OSV batch and partial-hit replay. Live refresh only after desktop project approval · [evidence](../context/progress/13.json) |
 | [14](../prompts/14-advisory-details.md) | Resolve records and normalize advisory identity | P | P | – | U | CVSS 3.0/3.1/4.0 bases, alias and branch tests. No universal advisory merge across feeds · [evidence](../context/progress/14.json) |
 | [15](../prompts/15-cache.md) | Add freshness, cache and manual refresh | P | P | – | U | Cache unit tests. Manual refresh and index age · [evidence](../context/progress/15.json) |
 | [16](../prompts/16-prioritization.md) | Enrich with CISA KEV and FIRST EPSS | P | P | – | U | Local KEV and EPSS parsers. Session KEV and dated local EPSS JSON. No hosted downloads · [evidence](../context/progress/16.json) |
 | [17](../prompts/17-production-cli.md) | Complete the real CLI and source status | P | W | P | U | Production CLI integration and editor handshake · [evidence](../context/progress/17.json) |
-| [18](../prompts/18-projects.md) | Create Projects and Overview | W | W | – | U | Project lifecycle, saved history and filters · [evidence](../context/progress/18.json) |
+| [18](../prompts/18-projects.md) | Create Projects and Overview | W | W | – | U | Separate Add and Scan actions, saved snapshots, filters and session tree state · [evidence](../context/progress/18.json) |
 | [19](../prompts/19-dependency-tree.md) | Build the dependency explorer | W | W | P | U | Tree adapter and explain. Editor locks grouped where locators carry file IDs · [evidence](../context/progress/19.json) |
 | [20](../prompts/20-why-installed.md) | Add a focused dependency graph | W | W | P | U | Why installed graph and CLI paths. Editor shows selected locator · [evidence](../context/progress/20.json) |
 | [21](../prompts/21-risk-inspector.md) | Build Findings and Risk Inspector | W | W | P | U | Findings inspector and typed scan fields · [evidence](../context/progress/21.json) |

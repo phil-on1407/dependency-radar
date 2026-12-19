@@ -91,3 +91,7 @@ This matrix tracks **actual observed verification** on real hosts. Targets that 
 | Wide | 5,001 | 5,000 | 19.76 ms | 20.38 ms | < 3 s |
 | Deep | 5,002 | 5,025 | 445.72 ms | 448.13 ms | < 3 s |
 | Cyclic | 5,002 | 7,001 | 502.05 ms | 511.20 ms | < 3 s |
+
+## Desktop build 3 · staged update
+
+The Project fixes and explicit Add → mode selection → Scan workflow are in `dist-local/Project-update/Dependency Radar.app`. The earlier build 2 artifacts above remain unchanged so the active desktop session can retain its in-memory key. The staged ZIP SHA-256 is `fe735d6dd08093d97ac9f61aafe1a645724e74e4176ea42a057f04a1d42dd841`. The extracted signature and embedded preparation and scan commands were verified. The release build was not launched over the existing session. This pass ran 123 Rust and 61 JS/TS tests. The opt-in live GitHub smoke was excluded. No new online advisory or AI request was made. See the step 56 receipt for details.
