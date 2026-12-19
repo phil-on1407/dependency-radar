@@ -38,6 +38,7 @@ export function activateWithHost(
   };
 
   const scanWorkspace = async (demoCase?: "A" | "B" | "C" | "D", cwdOverride?: string) => {
+    const root = host.workspaceRoot;
     // Root switch clears stale diagnostics before running.
     if (host.workspaceRoot !== lastRoot) {
       clearAllDiagnostics();
@@ -71,6 +72,8 @@ export function activateWithHost(
         workspaceTrusted: host.isWorkspaceTrusted,
       });
 
+      if (controller.signal.aborted || root !== host.workspaceRoot) return;
+      if (!envelope.scanId) throw new Error("Scan response is missing its identifier.");
       clearAllDiagnostics();
       treeProvider.setEnvelope(envelope);
       if (host.workspaceRoot) {
@@ -85,6 +88,7 @@ export function activateWithHost(
           : "Dependency Radar scan completed with partial coverage (findings remain unverified).",
       );
     } catch (err: unknown) {
+      if (controller.signal.aborted || root !== host.workspaceRoot) return;
       const msg = err instanceof Error ? err.message : "Dependency Radar scan failed.";
       host.showErrorMessage(msg);
       treeProvider.setEmpty(msg);
@@ -136,8 +140,12 @@ export function activateWithHost(
       );
     }),
     host.registerCommand("philonRadar.compareScans", async (fromCase?: unknown, toCase?: unknown, cwdOverride?: unknown) => {
-      const from = typeof fromCase === "string" ? fromCase : "B";
-      const to = typeof toCase === "string" ? toCase : "D";
+      if (typeof fromCase !== "string" || typeof toCase !== "string") {
+        host.showInformationMessage("Use Compare in Dependency Radar Desktop to compare saved repository scans.");
+        return undefined;
+      }
+      const from = fromCase;
+      const to = toCase;
       try {
         const bridge = ensureBridge();
         const env = await bridge.runEnvelope<{ overallOutcome?: string; sourceChanges?: string[]; localDriftNotes?: string[] }>(
@@ -182,7 +190,7 @@ export function activateWithHost(
     }),
   ];
 
-  context.subscriptions.push(...subs);
+  context.subscriptions.push(...subs, { dispose: () => activeAbort?.abort() });
 
   return {
     treeProvider,

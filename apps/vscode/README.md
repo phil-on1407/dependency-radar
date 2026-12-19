@@ -20,7 +20,7 @@ cursor --install-extension philon-radar-0.1.0-<platform>-<arch>.vsix
 ## Local-Only & Security Posture
 
 - Bundles the platform-specific `philon-radar` binary strictly under `bin/<platform>-<arch>/`. **Never** searches `PATH` or executes binaries inside your workspace.
-- Scanning real project folders requires **Workspace Trust**. Untrusted workspaces remain restricted to offline sample exploration and Credits.
+- Scanning real project folders requires **Workspace Trust**. Untrusted workspaces cannot start project scans.
 - Remote SSH/WSL/Container host bundles are currently excluded from beta support; install on local desktop hosts.
 - If you install a mismatched platform/architecture `.vsix`, the extension shows a clear recovery message directing you to install the matching `.vsix` or self-build from source.
 
@@ -29,7 +29,7 @@ cursor --install-extension philon-radar-0.1.0-<platform>-<arch>.vsix
 - **Dependency Radar: Scan Workspace**
 - **Dependency Radar: Why Installed?**
 - **Dependency Radar: Open Finding**
-- **Dependency Radar: Compare Scans**
+- **Dependency Radar: Compare Scans** directs you to saved snapshots in the desktop app.
 - **Dependency Radar: Cancel Scan**
 - **Dependency Radar: Clear Diagnostics**
 - **Dependency Radar: Open Credits**

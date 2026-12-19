@@ -38,7 +38,7 @@ export interface EditorHostApi {
   readonly isWorkspaceTrusted: boolean;
   readonly workspaceRoot: string | undefined;
   registerCommand(command: string, handler: (...args: unknown[]) => unknown): DisposableLike;
-  registerTreeDataProvider<T>(viewId: string, provider: TreeDataProviderLike<T>): DisposableLike;
+  registerTreeDataProvider(viewId: string, provider: TreeDataProviderLike<TreeItemLike>): DisposableLike;
   createDiagnosticCollection(name: string): DiagnosticCollectionLike;
   createWebviewPanel(viewType: string, title: string): WebviewPanelLike;
   showInformationMessage(message: string): void;

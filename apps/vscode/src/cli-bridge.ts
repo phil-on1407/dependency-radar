@@ -34,7 +34,7 @@ export interface ProtocolEnvelopeLike<T = Record<string, unknown>> {
     [k: string]: unknown;
   };
   payload: T;
-  issues?: Array<{ code: string; level: string; message: string; [k: string]: unknown }>;
+  issues?: Array<{ code: string; level: string; message: string; location?: { file: string; line?: number }; [k: string]: unknown }>;
 }
 
 export class MissingBundledCliError extends Error {

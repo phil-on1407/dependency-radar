@@ -9,6 +9,7 @@ import {
   CREATOR_URL,
   EditorAiSecretAdapter,
   SUPPORT_URL,
+  FindingsTreeProvider,
   buildDiagnosticsByFile,
   isSafeRelativeSourcePath,
   renderInspectorHtml,
@@ -98,6 +99,11 @@ describe("VS Code / Cursor views, diagnostics, HTML isolation, and commands (Ste
       assert.ok(children.length >= 2);
       assert.ok(children[0]?.label.includes("Sample"));
 
+      // A real editor command must never substitute fixture snapshots.
+      await commands.get("philonRadar.compareScans")?.();
+      assert.ok(messages.some(m => m.includes("saved repository scans")));
+      assert.equal(panels.length, 0);
+
       // Compare B -> D reports Unverified honestly.
       await commands.get("philonRadar.compareScans")?.("B", "D", repoRoot);
       const cmpPanel = panels.at(-1);
@@ -119,6 +125,39 @@ describe("VS Code / Cursor views, diagnostics, HTML isolation, and commands (Ste
       ext.dispose();
       bridge.dispose();
     }
+  });
+
+  it("reads pnpm inventory through the CLI and locates incomplete workspace links", async () => {
+    const root = resolve(process.cwd(), "../../fixtures/pnpm");
+    const bridge = new CliBridge(findLocalCliBinary());
+    const { host, context, commands } = makeMockHost(true, root);
+    const ext = activateWithHost(context, host, bridge);
+    try {
+      await commands.get("philonRadar.scanWorkspace")?.();
+      const nodes = ext.treeProvider.getChildren();
+      const lock = nodes.find((n) => n.label === "pnpm-lock.yaml");
+      assert.ok(lock);
+      assert.equal(lock.children?.filter((n) => n.label === "@demo/widget@2.0.0").length, 2);
+      assert.ok(nodes.some((n) => n.label.includes("Advisory data has not been checked")));
+    } finally {
+      ext.dispose();
+      bridge.dispose();
+    }
+    const partial = {
+      schemaVersion: "1.0.0", status: "incomplete",
+      coverage: { complete: false, denominator: 1, checkedCount: 0 },
+      payload: { findings: [] },
+      issues: [
+        { code: "pnpm_missing_workspace", level: "error", message: "Missing importer.", location: { file: "pnpm-lock.yaml", line: 15 } },
+        { code: "pnpm_invalid_importer", level: "error", message: "Unsafe path.", location: { file: "../pnpm-lock.yaml" } },
+      ],
+    };
+    const tree = new FindingsTreeProvider();
+    tree.setEnvelope(partial);
+    assert.ok(tree.getChildren().some((n) => n.label === "Missing importer."));
+    const diagnostics = buildDiagnosticsByFile(root, partial);
+    assert.equal(diagnostics.size, 1);
+    assert.equal(diagnostics.get(join(root, "pnpm-lock.yaml"))?.[0]?.startLine, 14);
   });
 
   it("escapes hostile strings in webview HTML, blocks path traversal diagnostics, and isolates SecretStorage", async () => {
@@ -176,4 +215,14 @@ describe("VS Code / Cursor views, diagnostics, HTML isolation, and commands (Ste
     await aiSecrets.deleteKey("openai");
     assert.equal(await aiSecrets.hasKey("openai"), false);
   });
+});
+
+it("displays real protocol field names and versions for shared advisories", () => {
+  const tree = new FindingsTreeProvider();
+  tree.setEnvelope({
+    schemaVersion: "1.0.0", status: "completed",
+    coverage: {complete:true, denominator:1, checkedCount:1},
+    payload:{ findings:[{canonicalPackage:"@demo/widget",affectedVersions:["1.0.0","2.0.0"],advisoryId:"TEST-1"}] },
+  });
+  assert.ok(tree.getChildren().some(row=>row.label==="@demo/widget@1.0.0, 2.0.0"));
 });

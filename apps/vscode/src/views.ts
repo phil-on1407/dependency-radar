@@ -1,4 +1,4 @@
-import { isAbsolute, normalize, resolve } from "node:path";
+import { isAbsolute, normalize, resolve, sep } from "node:path";
 import { randomBytes } from "node:crypto";
 import type { ProtocolEnvelopeLike } from "./cli-bridge.js";
 import type { DiagnosticLike, SecretStorageLike, TreeDataProviderLike, TreeItemLike } from "./vscode-api.js";
@@ -12,6 +12,8 @@ export interface ScanFindingLike {
   advisoryId?: string;
   packageName?: string;
   canonicalName?: string;
+  canonicalPackage?: string;
+  affectedVersions?: string[];
   version?: string;
   evidenceState?: string;
   severity?: { label?: string; level?: string } | string;
@@ -22,7 +24,11 @@ export interface ScanFindingLike {
 }
 
 export interface ScanPayloadLike {
-  scan?: { projectName?: string; isSample?: boolean; mode?: string };
+  scan?: { projectName?: string; isSample?: boolean; mode?: string; lockfileHashes?: Record<string, string> };
+  occurrences?: Array<{
+    id: string; canonicalName: string; relativeLocator: string;
+    version: { kind: string; value?: string };
+  }>;
   counts?: {
     advisoryGroups?: number | null;
     physicalOccurrences?: number;
@@ -47,7 +53,7 @@ export function isSafeRelativeSourcePath(workspaceRoot: string, relPath: string)
   if (normalized.startsWith("../") || normalized === ".." || normalized.startsWith("/")) return false;
   const resolvedRoot = resolve(workspaceRoot);
   const resolvedTarget = resolve(workspaceRoot, relPath);
-  return resolvedTarget.startsWith(resolvedRoot + "/") || resolvedTarget === resolvedRoot;
+  return resolvedTarget.startsWith(resolvedRoot + sep) || resolvedTarget === resolvedRoot;
 }
 
 export function isAllowedHttpsLink(rawUrl: string): boolean {
@@ -92,19 +98,51 @@ export class FindingsTreeProvider implements TreeDataProviderLike<TreeItemLike> 
       },
     ];
 
+    for (const [index, issue] of (envelope.issues ?? []).slice(0, 50).entries()) {
+      rootNodes.push({
+        id: `issue:${index}`, label: issue.message,
+        description: issue.location?.file ?? issue.code,
+        collapsibleState: "none", contextValue: "status",
+      });
+    }
+
+    const files = Object.keys(envelope.payload.scan?.lockfileHashes ?? {});
+    const locks = new Map<string, TreeItemLike[]>();
+    for (const file of files) {
+      locks.set(file, []);
+    }
+    for (const occ of envelope.payload.occurrences ?? []) {
+      const [file, ...parts] = occ.relativeLocator.split("#");
+      const locator = parts.join("#");
+      if (!file || !locator) continue;
+      locks.get(file)?.push({
+        id: occ.id, label: `${occ.canonicalName}@${occ.version.value ?? "unresolved"}`,
+        description: locator, collapsibleState: "none", contextValue: "dependency",
+      });
+    }
+    for (const [file, children] of locks) {
+      if (!children.length) continue;
+      rootNodes.push({
+        id: `lock:${file}`, label: file, children,
+        collapsibleState: children.length ? "collapsed" : "none", contextValue: "lockfile",
+      });
+    }
+
     const findings = envelope.payload.findings ?? [];
     if (findings.length === 0) {
       rootNodes.push({
         id: "findings:none",
-        label: isComplete
-          ? "No affected versions found in checked scope"
-          : "No verified findings (incomplete coverage cannot clear risk)",
+        label: envelope.payload.scan?.mode === "local_only"
+          ? "Advisory data has not been checked."
+          : isComplete
+            ? "No affected versions found in checked scope"
+            : "No verified findings (incomplete coverage cannot clear risk)",
         collapsibleState: "none",
         contextValue: "emptyFindings",
       });
     } else {
       for (const f of findings) {
-        const pkg = f.canonicalName ?? f.packageName ?? "unknown-package";
+        const pkg = f.canonicalPackage ?? f.canonicalName ?? f.packageName ?? "unknown-package";
         const adv = f.advisoryId ?? f.id ?? "unclassified";
         const state = f.evidenceState ?? "unverified";
         const pathChildren: TreeItemLike[] = (f.affectedPaths ?? []).map((p, idx) => ({
@@ -123,7 +161,7 @@ export class FindingsTreeProvider implements TreeDataProviderLike<TreeItemLike> 
         }
         rootNodes.push({
           id: `finding:${adv}:${pkg}:${f.version ?? ""}`,
-          label: `${pkg}@${f.version ?? "?"}`,
+          label: `${pkg}@${f.affectedVersions?.join(", ") ?? f.version ?? "?"}`,
           description: `${adv} · ${state} · ${formatSeverityLabel(f.severity)}`,
           tooltip: `${pkg} (${state})`,
           collapsibleState: pathChildren.length > 0 ? "collapsed" : "none",
@@ -154,6 +192,18 @@ export function buildDiagnosticsByFile(
   envelope: ProtocolEnvelopeLike<ScanPayloadLike>,
 ): Map<string, DiagnosticLike[]> {
   const result = new Map<string, DiagnosticLike[]>();
+  for (const issue of envelope.issues ?? []) {
+    const loc = issue.location;
+    if (!loc || !isSafeRelativeSourcePath(workspaceRoot, loc.file)) continue;
+    const file = resolve(workspaceRoot, loc.file);
+    const line = Math.max(0, (loc.line ?? 1) - 1);
+    const list = result.get(file) ?? [];
+    list.push({
+      message: issue.message, severity: issue.level === "error" ? "error" : "warning",
+      startLine: line, endLine: line, source: "Dependency Radar", code: issue.code,
+    });
+    result.set(file, list);
+  }
   const findings = envelope.payload.findings ?? [];
 
   for (const f of findings) {
@@ -165,14 +215,14 @@ export function buildDiagnosticsByFile(
     const line = Math.max(0, (loc.startLine ?? 1) - 1);
     const endLine = Math.max(line, (loc.endLine ?? loc.startLine ?? 1) - 1);
     const state = f.evidenceState ?? "unverified";
-    const pkg = f.canonicalName ?? f.packageName ?? "unknown";
+    const pkg = f.canonicalPackage ?? f.canonicalName ?? f.packageName ?? "unknown";
     const adv = f.advisoryId ?? f.id ?? "unknown";
     const severity: DiagnosticLike["severity"] =
       state === "affected_verified" ? "warning" : state === "unverified" ? "information" : "information";
 
     const list = result.get(targetPath) ?? [];
     list.push({
-      message: `${pkg}@${f.version ?? "?"} (${adv}) — status: ${state}, ${formatSeverityLabel(f.severity)}`,
+      message: `${pkg}@${f.affectedVersions?.join(", ") ?? f.version ?? "?"} (${adv}) — status: ${state}, ${formatSeverityLabel(f.severity)}`,
       severity,
       startLine: line,
       endLine,

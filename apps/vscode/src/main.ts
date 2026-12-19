@@ -1,0 +1,108 @@
+import * as vscode from "vscode";
+import { activateWithHost } from "./extension.js";
+import type { EditorHostApi, TreeItemLike } from "./vscode-api.js";
+
+export function activate(context: vscode.ExtensionContext) {
+  const { workspace, window } = vscode;
+  const changed = new vscode.EventEmitter<void>();
+  let selected: vscode.WorkspaceFolder | undefined;
+  const localFolders = () => vscode.env.remoteName ? [] : workspace.workspaceFolders?.filter((f) => f.uri.scheme === "file") ?? [];
+  const host: EditorHostApi = {
+    get isWorkspaceTrusted() { return workspace.isTrusted; },
+    get workspaceRoot() { return selected?.uri.fsPath; },
+    registerCommand(name, handler) {
+      return vscode.commands.registerCommand(name, async (...args: unknown[]) => {
+        if (name === "philonRadar.scanWorkspace") {
+          const folders = localFolders();
+          selected = folders.length > 1
+            ? (await window.showQuickPick(folders.map((folder) => ({
+                label: folder.name, description: folder.uri.fsPath, folder,
+              })), { placeHolder: "Select a local folder to scan" }))?.folder
+            : folders[0];
+          if (folders.length > 1 && !selected) return;
+          // Only the native picker selects a real scan root or working directory.
+          args = [];
+        }
+        if (name === "philonRadar.compareScans") args = [];
+        try {
+          await handler(...args);
+        } finally {
+          changed.fire();
+        }
+      });
+    },
+    registerTreeDataProvider(view, provider) {
+      return window.registerTreeDataProvider<TreeItemLike>(view, {
+        onDidChangeTreeData: changed.event,
+        getChildren: (item) => provider.getChildren(item),
+        getTreeItem(item) {
+          const states = vscode.TreeItemCollapsibleState;
+          const result = new vscode.TreeItem(item.label,
+            item.collapsibleState === "none" ? states.None :
+              item.collapsibleState === "expanded" ? states.Expanded : states.Collapsed);
+          result.id = item.id;
+          if (item.description) result.description = item.description;
+          if (item.contextValue) result.contextValue = item.contextValue;
+          if (item.tooltip) result.tooltip = item.tooltip;
+          if (item.contextValue === "dependency") {
+            result.command = {
+              command: "philonRadar.whyInstalled", title: "Inspect dependency",
+              arguments: [item.label, item.description],
+            };
+          }
+          return result;
+        },
+      });
+    },
+    createDiagnosticCollection(name) {
+      const collection = vscode.languages.createDiagnosticCollection(name);
+      const levels = vscode.DiagnosticSeverity;
+      return {
+        set(file, items) {
+          collection.set(vscode.Uri.file(file), items.map((item) => {
+            const diagnostic = new vscode.Diagnostic(
+              new vscode.Range(item.startLine, 0, item.endLine, 0), item.message,
+              item.severity === "error" ? levels.Error : item.severity === "warning" ? levels.Warning : levels.Information,
+            );
+            diagnostic.source = item.source;
+            if (item.code) diagnostic.code = item.code;
+            return diagnostic;
+          }));
+        },
+        delete: (file) => collection.delete(vscode.Uri.file(file)),
+        clear: () => collection.clear(),
+        dispose: () => collection.dispose(),
+      };
+    },
+    createWebviewPanel(view, title) {
+      const panel = window.createWebviewPanel(view, title, vscode.ViewColumn.Beside, {
+        enableScripts: false, localResourceRoots: [],
+      });
+      return {
+        title,
+        get html() { return panel.webview.html; },
+        set html(content) { panel.webview.html = content; },
+        dispose: () => panel.dispose(),
+      };
+    },
+    showInformationMessage: (message) => window.showInformationMessage(message),
+    showWarningMessage: (message) => window.showWarningMessage(message),
+    showErrorMessage: (message) => window.showErrorMessage(message),
+    openExternalUrl: async (url) => vscode.env.openExternal(vscode.Uri.parse(url)),
+  };
+
+  context.subscriptions.push(changed, workspace.onDidChangeWorkspaceFolders(() => {
+    selected = undefined;
+    void vscode.commands.executeCommand("philonRadar.cancelScan");
+    void vscode.commands.executeCommand("philonRadar.clearDiagnostics");
+  }));
+  return activateWithHost({
+    extensionPath: context.extensionPath,
+    subscriptions: context.subscriptions,
+    secrets: {
+      get: async (key) => context.secrets.get(key),
+      store: async (key, value) => context.secrets.store(key, value),
+      delete: async (key) => context.secrets.delete(key),
+    },
+  }, host);
+}

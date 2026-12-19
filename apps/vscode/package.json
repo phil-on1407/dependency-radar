@@ -3,6 +3,7 @@
   "displayName": "Dependency Radar",
   "description": "Local-first, read-only dependency risk scanner sharing the Rust engine with Dependency Radar Desktop and CLI.",
   "version": "0.1.0",
+  "icon": "resources/radar.png",
   "publisher": "philon",
   "license": "Apache-2.0",
   "author": {
@@ -82,11 +83,14 @@
       }
     ]
   },
-  "main": "./dist/extension.js",
-  "type": "module",
+  "main": "./dist/main.js",
+  "type": "commonjs",
   "scripts": {
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "build": "tsc -p tsconfig.json",
     "test": "tsc -p tsconfig.json && node --test dist/*.test.js"
+  },
+  "devDependencies": {
+    "@types/vscode": "1.90.0"
   }
 }
