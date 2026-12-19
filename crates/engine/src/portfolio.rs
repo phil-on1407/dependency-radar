@@ -62,7 +62,16 @@ pub fn rows(store: &Storage) -> Result<Vec<Row>, StorageError> {
     for project in store.list_projects()? {
         let key = project.project_key;
         let scans = store.list_scans(&key)?;
-        let Some(last) = scans.first() else { continue };
+        let Some(last) = scans.first() else {
+            rows.push(Row {
+                github:key.starts_with("github_"),
+                missing:!store.get_local_root(&key)?.is_some_and(|p|crate::github::available(&key,&p)),
+                key,name:project.display_name,files:vec![],status:"ready".into(),ended:project.updated_at,
+                partial:true,stale:false,checked:0,unchecked:0,alerts:vec![],packages:BTreeSet::new(),
+                mode:"authorized_online".into(),approved:false,candidates:vec![],
+            });
+            continue;
+        };
         let Some(latest) = store.get_scan(&last.scan_id)? else {
             continue;
         };

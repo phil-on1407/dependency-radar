@@ -1,3 +1,4 @@
+mod setup;
 mod assistant;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -72,6 +73,7 @@ fn default_db_path() -> PathBuf {
 pub struct DesktopState {
     pub db_path: PathBuf,
     pub active_jobs: Arc<Mutex<HashMap<String, CancellationFlag>>>,
+    pending:Arc<Mutex<Option<setup::Pending>>>,
     ai_jobs: Arc<Mutex<HashMap<String,CancellationHandle>>>,
     pub ai_registry: Arc<Mutex<ProviderRegistry>>,
     pub ai_secrets: Arc<SessionSecretStore>,
@@ -82,6 +84,7 @@ impl Default for DesktopState {
         Self {
             db_path: default_db_path(),
             active_jobs: Arc::new(Mutex::new(HashMap::new())),
+            pending:Default::default(),
             ai_jobs: Default::default(),
             ai_registry: Arc::new(Mutex::new(ProviderRegistry::new())),
             ai_secrets: Arc::new(SessionSecretStore::new()),
@@ -94,6 +97,7 @@ impl DesktopState {
         Self {
             db_path,
             active_jobs: Arc::new(Mutex::new(HashMap::new())),
+            pending:Default::default(),
             ai_jobs: Default::default(),
             ai_registry: Arc::new(Mutex::new(ProviderRegistry::new())),
             ai_secrets: Arc::new(SessionSecretStore::new()),
@@ -373,11 +377,11 @@ pub fn get_project_filters_with_state(
 
 // Register before scheduling so an immediate Cancel reaches the worker.
 // Keep cleanup on this side of the join, including failed reads and panics.
-async fn run_job(
+async fn run_job<T:Send+'static>(
     state: &DesktopState,
     id: String,
-    work: impl FnOnce(&DesktopState,&CancellationFlag)->Result<ProtocolEnvelope<ScanReport>,String> + Send + 'static,
-) -> Result<ProtocolEnvelope<ScanReport>,String> {
+    work: impl FnOnce(&DesktopState,&CancellationFlag)->Result<T,String> + Send + 'static,
+) -> Result<T,String> {
     let cancel=state.register_job(&id)?;
     let worker_state=state.clone();
     let result=tauri::async_runtime::spawn_blocking(move || work(&worker_state,&cancel)).await;
@@ -455,6 +459,16 @@ mod commands {
             if key.starts_with("github_") {
                 let repo=github::Repository::parse(&root)?;
                 if scheduled_scan.is_some() || repo.key()!=key {return Err("Reopen the public repository to refresh it.".into());}
+                if store.get_project_preferences(&key).map_err(|_|"Missing project settings.")?
+                    .is_some_and(|p|p.scan_mode=="offline_index") {
+                    let project=philon_radar_engine::scan::PreparedProject::read(Path::new(""),Some(&repo),cancel,|_,_,_,_|{})
+                        .map_err(|e|e.to_string())?;
+                    let mut store=store;
+                    return project.scan(RepositoryScanOptions{
+                        root:Path::new(""),mode:ScanMode::OfflineIndex,check_installed:false,destination:OSV_API_DESTINATION,
+                        consent_policy:None,lookup:None,storage:Some(&mut store),cancel,
+                    },Some(&state.db_path.with_extension("osv.sqlite3")),|event|{let _=on_progress.send(event);}).map_err(|e|e.to_string());
+                }
                 return fetch_repository(state,repo,cancel,on_progress);
             }
             if philon_radar_engine::project_key_for_root(Path::new(&root)).map_err(|_|"Root unavailable.")?!=key{return Err("Project root changed. Open the new location first.".into())}
@@ -1000,6 +1014,7 @@ pub fn run() {
         })
         .manage(DesktopState::default())
         .invoke_handler(tauri::generate_handler![
+            setup::prepare_project,setup::scan_prepared,
             commands::import_github,commands::usage,
             commands::review_snapshot_keys,
             commands::epss_catalog,commands::kev_catalog,commands::portfolio,commands::portfolio_consent,commands::refresh_project,
