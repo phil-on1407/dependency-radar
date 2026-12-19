@@ -1,104 +1,18 @@
-import { fixFor, severityDetail } from "./evidence.js";
-import { useMemo } from "react";
+import { useEffect, useRef, useState } from "react";
+import { invoke } from "@tauri-apps/api/core";
 import type { ProtocolEnvelope, ScanReport } from "@philon-radar/contracts";
-import { AlertTriangleIcon, Button, Callout, EmptyState, StatusBadge, filterSafeHttpsUrl } from "@philon-radar/ui";
+import { Button, filterSafeHttpsUrl } from "@philon-radar/ui";
+import { severityDetail } from "./evidence.js";
 
-export interface UpgradePlanGroupItem {
-  directParent: string;
-  targetPackage: string;
-  currentVersions: string[];
-  advisoryIds: string[];
-  fixedVersion: string | null;
-  severity: string;
-  cves: string[];
-  indirect: boolean;
-  changeKind: "review_range" | "manifest_minor_or_patch" | "manifest_major" | "parent_blocked" | "upstream_no_fix";
-  constraints: string[];
-  blockers: string[];
-  recheckNote: string;
-  regressionAreas: string[];
-  upstreamLinks: string[];
-  touchedWorkspaces: string[];
-}
-
-export function buildPlanPreviewFromEnvelope(envelope: ProtocolEnvelope<ScanReport>): UpgradePlanGroupItem[] {
-  const report = envelope.payload;
-  const advById = new Map(report.advisories.map((a) => [a.id, a]));
-  const occById = new Map(report.occurrences.map((o) => [o.id, o]));
-  const grouped = new Map<string, UpgradePlanGroupItem>();
-
-  for (const f of report.findings) {
-    if (f.evidenceState !== "affected") continue;
-    const adv = advById.get(f.advisoryId);
-    const fixedVersion = fixFor(f) ?? null;
-    const links = (adv?.references.map((r) => filterSafeHttpsUrl(r.url)) ?? []).filter(
-      (u): u is string => u !== null,
-    );
-
-    const paths = f.affectedPaths.length > 0 ? f.affectedPaths : [];
-    const parents = paths.length > 0 ? Array.from(new Set(paths.map((p) => p.directParent || f.canonicalPackage))) : [f.canonicalPackage];
-
-    for (const parent of parents) {
-      const key = `${parent}:${f.ecosystem}:${f.canonicalPackage}:${f.advisoryId}`;
-      const existing = grouped.get(key) ?? {
-        directParent: parent,
-        targetPackage: f.canonicalPackage,
-        currentVersions: [],
-        advisoryIds: [],
-        fixedVersion,
-        severity:severityDetail(f),
-        cves:f.aliases.filter(id=>id.startsWith("CVE-") && id!==f.advisoryId),
-        indirect:paths.some(path=>path.directParent===parent && path.occurrenceIds.length>2),
-        changeKind: fixedVersion ? "review_range" : "upstream_no_fix",
-        constraints: [],
-        blockers: [],
-        recheckNote: "Estimate only. Check parent constraints and rescan after updating. The candidate has not been checked for other advisories.",
-        regressionAreas: [],
-        upstreamLinks: links,
-        touchedWorkspaces: [],
-      };
-      for (const v of f.affectedVersions) {
-        if (!existing.currentVersions.includes(v)) existing.currentVersions.push(v);
-      }
-      if (!existing.advisoryIds.includes(f.advisoryId)) existing.advisoryIds.push(f.advisoryId);
-
-      // Check simple semver major change & parent edge ranges.
-      const curVer = f.affectedVersions[0];
-      const curMajor = curVer?.split(".")[0];
-      const fixMajor = fixedVersion?.split(".")[0];
-      if (fixedVersion && curMajor && fixMajor && curMajor !== fixMajor) {
-        existing.changeKind = "manifest_major";
-      }
-
-      for (const p of paths.filter((item) => item.directParent === parent)) {
-        const leafId = p.occurrenceIds[p.occurrenceIds.length - 1];
-        const parentId = p.occurrenceIds.at(-2);
-        const ws = occById.get(p.occurrenceIds[0] ?? "")?.workspace ?? ".";
-        if (!existing.touchedWorkspaces.includes(ws)) existing.touchedWorkspaces.push(ws);
-        const area = p.effectiveScope === "dev" || p.effectiveScope === "build"
-          ? `CI / build tooling via '${parent}'`
-          : `Runtime behavior via '${parent}'`;
-        if (!existing.regressionAreas.includes(area)) existing.regressionAreas.push(area);
-        for (const edge of report.edges) {
-          if (edge.target.kind === "occurrence" && edge.target.id === leafId && edge.parentId === parentId) {
-            const issuer = occById.get(edge.parentId)?.canonicalName ?? parent;
-            const constraint = `${issuer} requests ${edge.requestedName} ${edge.requestedRange} (${edge.kind}, ${edge.sourceLocation.file})`;
-            if (!existing.constraints.includes(constraint)) existing.constraints.push(constraint);
-            const pin = f.ecosystem === "npm" && edge.requestedRange.match(/^=?(\d+\.\d+\.\d+)$/)?.[1];
-            if (fixedVersion && pin && pin !== fixedVersion) {
-              existing.changeKind = "parent_blocked";
-              const msg = `Pinned range '${edge.requestedRange}' excludes ${fixedVersion}.`;
-              if (!existing.blockers.includes(msg)) existing.blockers.push(msg);
-            }
-          }
-        }
-      }
-      if (existing.touchedWorkspaces.length === 0) existing.touchedWorkspaces.push(".");
-      grouped.set(key, existing);
-    }
-  }
-  return Array.from(grouped.values());
-}
+type Compatibility = "allowed" | "blocked" | "unknown";
+type Parent = {parent:string;range:string;kind:string;file:string;workspace:string;status:Compatibility};
+type Release = {current:string;target:string|null;major:boolean;public:boolean;advisoryIds:string[];compatibility:Compatibility;parents:Parent[]};
+type Check = {state:"clean_verified"} | {state:"has_other_advisories";advisory_ids:string[]} | {state:"unavailable";reason:string};
+type Review = {
+  plan:{ecosystem:string;package:string;cves:string[];advisoryIds:string[];releases:Release[]};
+  keys:string[];checks:Record<string,Check>;recommended:string[];
+  checkedAt:number|null;expiresAt:number|null;
+};
 
 export interface UpgradePlanViewProps {
   envelope: ProtocolEnvelope<ScanReport>;
@@ -106,131 +20,115 @@ export interface UpgradePlanViewProps {
   onOpenCompare: () => void;
 }
 
-export function UpgradePlanView({ envelope, findingId, onOpenCompare }: UpgradePlanViewProps) {
-  const groups = useMemo(() => {
-    const selected = envelope.payload.findings.find(f=>f.id===findingId);
-    return buildPlanPreviewFromEnvelope(selected
-      ? {...envelope, payload:{...envelope.payload, findings:[selected]}}
-      : envelope);
-  }, [envelope,findingId]);
-
-  return (
-    <div style={{ maxWidth: "900px", display: "flex", flexDirection: "column", gap: "16px" }}>
-      <div>
-        <h1 className="demo-heading">Review fixes</h1>
-        <p className="demo-subtitle" style={{ marginBottom: 0 }}>
-          Read-only estimated remediation grouped by direct parent. No project files or dependencies are modified, and no parent release version is invented.
-        </p>
-      </div>
-
-      <Callout
-        tone="warning"
-        icon={<AlertTriangleIcon size={16} />}
-        title="Estimates only — verify after upgrading"
-        description="Proposed candidates are derived strictly from observed advisory fixed versions. Candidate recheck requires an approved advisory source or offline dataset."
-        action={
-          <Button variant="secondary" onClick={onOpenCompare}>
-            Open Compare
-          </Button>
-        }
-      />
-
-      {groups.length === 0 ? (
-        <EmptyState
-          title="No affected findings to plan"
-          description={
-            envelope.coverage.complete
-              ? "No affected findings are active in this snapshot."
-              : "Coverage is incomplete; retry failed lookups before assuming no upgrades are needed."
-          }
-          action={
-            <Button variant="secondary" onClick={onOpenCompare}>
-              Compare snapshots
-            </Button>
-          }
-        />
-      ) : (
-        <div style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
-          {groups.map((g) => (
-            <section
-              key={`${g.directParent}:${g.targetPackage}:${g.advisoryIds.join(",")}`}
-              style={{
-                padding: "16px",
-                border: "1px solid var(--radar-border)",
-                borderRadius: "var(--radar-radius-panel)",
-                background: "var(--radar-surface-subtle)",
-                display: "flex",
-                flexDirection: "column",
-                gap: "8px",
-              }}
-            >
-              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
-                <div className="radar-mono" style={{ fontWeight: 600 }}>
-                  {g.directParent} → {g.targetPackage} ({g.currentVersions.join(", ")})
-                </div>
-                <StatusBadge
-                  tone={
-                    g.changeKind === "review_range"
-                      ? "unknown"
-                      : g.changeKind === "upstream_no_fix" || g.changeKind === "parent_blocked"
-                        ? "warning"
-                        : "sample"
-                  }
-                >
-                  {g.changeKind === "review_range"
-                    ? "Review parent constraints"
-                    : g.changeKind === "manifest_major"
-                      ? "Major change required"
-                      : g.changeKind === "parent_blocked"
-                        ? "Blocked by parent range"
-                        : g.changeKind === "upstream_no_fix"
-                          ? "No single verified target"
-                          : "Manifest change"}
-                </StatusBadge>
-              </div>
-              <div style={{ fontSize: "13px" }}>
-                <strong>Candidate target:</strong>{" "}
-                <span className="radar-mono">{g.fixedVersion ?? "No verified fix established"}</span> ·{" "}
-                <strong>Advisory:</strong>{" "}
-                <span className="radar-mono">{g.advisoryIds.join(", ")}</span>
-                {g.cves.length>0 && <span> · {g.cves.join(", ")}</span>} · {g.severity}
-              </div>
-              {g.fixedVersion ? <ol>
-                <li>{g.indirect
-                  ? g.blockers.length
-                    ? `Update ${g.directParent} to a release that allows ${g.targetPackage} ${g.fixedVersion}. Verify that release with its maintainer.`
-                    : `Check whether ${g.directParent} allows ${g.targetPackage} ${g.fixedVersion}. If blocked, review a compatible parent update.`
-                  : `Check the manifest constraint for ${g.targetPackage} and allow the fixed version ${g.fixedVersion} if compatible.`}</li>
-                <li>Regenerate the lockfile with your package manager. Check every affected path and run the relevant tests.</li>
-                <li>Rescan and compare against this snapshot before closing the finding.</li>
-              </ol> : <p>No unambiguous patch was reported for all these versions. Check the upstream advisory for a fix on each affected branch.</p>}
-              {g.constraints.map(c=><div key={c} style={{overflowWrap:"anywhere"}}>{c}</div>)}
-              {g.blockers.length > 0 && (
-                <ul style={{ margin: "2px 0", paddingLeft: "18px", fontSize: "12px", color: "var(--radar-warning)" }}>
-                  {g.blockers.map((b, i) => (
-                    <li key={i}>{b}</li>
-                  ))}
-                </ul>
-              )}
-              <div style={{ fontSize: "12px", color: "var(--radar-subtle)" }}>
-                <strong>Workspaces:</strong> {g.touchedWorkspaces.join(", ")} ·{" "}
-                <strong>Regression areas:</strong> {g.regressionAreas.join("; ") || "Inspect affected package usage"}
-              </div>
-              <div style={{ fontSize: "12px", color: "var(--radar-subtle)" }}>{g.recheckNote}</div>
-              {g.upstreamLinks.length > 0 && (
-                <div style={{ fontSize: "12px" }}>
-                  <strong>Upstream:</strong>{" "}
-                  {g.upstreamLinks.map((url) => (
-                    <a key={url} href={url} target="_blank" rel="noreferrer" style={{ color: "var(--radar-primary)", marginRight: "10px" }}>
-                      {url}
-                    </a>
-                  ))}
-                </div>
-              )}
-            </section>
-          ))}
-        </div>
-      )}
+function ReleasePlan({release,review}:{release:Release;review:Review}){
+  const {current,target,major,parents,compatibility}=release;
+  const result=target && release.public ? review.checks[target] : undefined;
+  const recommended=result?.state==="clean_verified" && compatibility==="allowed" && review.recommended.includes(current);
+  const blocked=parents.filter(p=>p.status==="blocked");
+  const title=!target ? "No single verified target" : result?.state==="has_other_advisories" ? "Target still affected"
+    : compatibility==="blocked" ? "Blocked by parent range" : compatibility==="unknown" ? "Constraint review required"
+    : recommended ? "Recommended target" : "Candidate only";
+  return <section className="v2-panel upgrade-release">
+    <div className="v2-between">
+      <h2 className="radar-mono">{current}{target && " → "+target}</h2>
+      <strong style={{color:recommended?"var(--radar-success)":"var(--radar-warning)"}}>{title}</strong>
     </div>
-  );
+    <small>{release.advisoryIds.length} {release.advisoryIds.length===1?"advisory":"advisories"} on this version{major && " · Major upgrade"}</small>
+    <p>{!target ? "No supported fixed event clears all recorded ranges for this release line. Check upstream guidance or consider replacing the dependency."
+      : !result ? "Recheck this exact version against the advisory source before relying on it."
+      : result.state==="has_other_advisories" ? "Do not use this target as a complete fix. Matches: "+result.advisory_ids.join(", ")
+      : result.state==="unavailable" ? "Unverified · "+result.reason : "No matching advisory returned for this target."}</p>
+    {parents.length>0 && <div className="v2-table-wrap">
+      <table className="v2-table"><thead><tr><th>Immediate parent</th><th>Requires</th><th>Constraint</th><th>Source</th></tr></thead>
+        <tbody>{parents.map((p,i)=><tr key={i}>
+          <td>{p.parent}</td><td className="radar-mono">{p.range}</td>
+          <td style={{color:p.status==="blocked"?"var(--radar-critical)":undefined}}>{p.status}</td>
+          <td>{p.kind} · {p.file}</td>
+        </tr>)}</tbody>
+      </table>
+    </div>}
+    {!!blocked.length && <p>Review {Array.from(new Set(blocked.map(p=>p.parent))).join(", ")}. Check for a compatible parent release before changing the lockfile. Do not force an override.</p>}
+    {target && compatibility==="unknown" && <p>Some parent paths or ranges could not be verified. Check the constraints with your package manager.</p>}
+    {recommended && <p>Confirm the release is available and compatible{major?" with the new major version":""}. Update the dependency, regenerate the lockfile, run affected tests, then rescan and compare.</p>}
+  </section>;
+}
+
+export function UpgradePlanView({envelope,findingId,onOpenCompare}:UpgradePlanViewProps){
+  const {payload,scanId}=envelope;
+  const selected=payload.findings.find(f=>f.id===findingId)??payload.findings[0];
+  const id=selected?.id;
+  const online=payload.scan.mode==="authorized_online";
+  const [review,setReview]=useState<Review>();
+  const [error,setError]=useState("");
+  const [busy,setBusy]=useState(false);
+  const job=useRef("");
+
+  function cancel(){
+    if(job.current) void invoke("cancel_scan",{jobId:job.current}).catch(()=>{});
+    job.current="";
+  }
+
+  useEffect(()=>{
+    if(!id)return;
+    let active=true;
+    setReview(undefined);setError("");setBusy(false);
+    void invoke<Review>("review_upgrade",{scanId,findingId:id,approved:null,jobId:crypto.randomUUID()})
+      .then(r=>{if(active && r?.plan)setReview(r);})
+      .catch(()=>{if(active)setError("Cannot load this package. Reopen its saved scan.");});
+    return ()=>{active=false;cancel();};
+  },[scanId,id]);
+
+  useEffect(()=>{
+    if(!review?.expiresAt)return;
+    const timer=window.setTimeout(()=>{
+      setReview({...review,checks:{},recommended:[],checkedAt:null,expiresAt:null});
+      setError("Check expired. Recheck the targets to refresh the evidence.");
+    },Math.max(0,review.expiresAt*1000-Date.now()));
+    return ()=>window.clearTimeout(timer);
+  },[review]);
+
+  async function check(){
+    if(!review || busy)return;
+    const jobId=crypto.randomUUID();job.current=jobId;
+    setBusy(true);setError("");
+    setReview({...review,checks:{},recommended:[],checkedAt:null,expiresAt:null});
+    try{
+      const r=await invoke<Review>("review_upgrade",{scanId,findingId:id,approved:review.keys,jobId});
+      if(job.current===jobId)setReview(r);
+    }catch(e){if(job.current===jobId)setError(typeof e==="string"?e:"Check failed. Retry before upgrading.");}
+    finally{if(job.current===jobId){job.current="";setBusy(false);}}
+  }
+
+  const findings=payload.findings.filter(f=>f.ecosystem===selected?.ecosystem && f.canonicalPackage===selected.canonicalPackage);
+  const links=new Set(payload.advisories.filter(a=>findings.some(f=>f.advisoryId===a.id))
+    .flatMap(a=>a.references.map(r=>filterSafeHttpsUrl(r.url))).filter((s):s is string=>!!s));
+  return <div className="upgrade-review">
+    <div className="v2-between"><h1 className="demo-heading">Review fixes</h1>
+      <Button onClick={onOpenCompare}>Open Compare</Button></div>
+    {selected && <p><strong>{selected.ecosystem} / {selected.canonicalPackage}</strong> · Selected <code>{selected.advisoryId}</code></p>}
+    {error && <p role="alert">{error}</p>}
+    {!review && !error && <p role="status">Checking saved ranges and parent constraints…</p>}
+    {review && <>
+      <section className="v2-panel">
+        <h2>{review.plan.cves.length} CVEs · {review.plan.advisoryIds.length} advisories</h2>
+        <p>{review.plan.cves.join(", ") || "No CVE aliases supplied."}</p>
+        <details><summary>Advisories and severity</summary>
+          {findings.map(f=><p key={f.id}>{f.advisoryId} · {f.affectedVersions.join(", ")} · {severityDetail(f)}</p>)}
+          {[...links].map(link=><div key={link}><a href={link} target="_blank" rel="noreferrer">{link}</a></div>)}
+        </details>
+      </section>
+      {review.keys.length>0 && <section className="v2-panel">
+        <h2>Verify candidate versions</h2>
+        <p>{online ? "Check once with api.osv.dev. Only the public package versions below will be sent. This does not extend project permissions." :
+          "Check the versions below against the current offline OSV index. No network access."}</p>
+        <pre>{review.keys.join("\n")}</pre>
+        {busy ? <Button onClick={()=>{cancel();setBusy(false);setError("Check canceled.");}}>Cancel check</Button> :
+          <Button variant="primary" onClick={()=>void check()}>{online?"Check targets with OSV":"Check offline index"}</Button>}
+        <p role="status">{busy?"Checking exact targets…":review.checkedAt?
+          "Checked "+new Date(review.checkedAt*1000).toLocaleString()+" · Valid for 15 minutes":"No current verification"}</p>
+      </section>}
+      {review.plan.releases.map(r=><ReleasePlan key={r.current} release={r} review={review}/>)}
+      <small>Read-only estimates. No parent release version is invented. A clear advisory check does not establish registry availability, runtime compatibility or a resolved finding.</small>
+    </>}
+  </div>;
 }

@@ -404,7 +404,7 @@ describe("Project comparison",()=>{
     });
     const refresh=vi.fn().mockResolvedValueOnce(testScan("C")).mockResolvedValueOnce(testScan("D"));
     await openTestProject(refresh);
-    fireEvent.click(screen.getByRole("button",{name:/Review fix 4.17.21/}));
+    fireEvent.click(screen.getByRole("button",{name:/Review target 4.17.21/}));
     expect(screen.getByRole("complementary",{name:"Risk inspector"})).toHaveTextContent("report-builder");
     for(const outcome of ["resolved in lockfile","unverified"]){
       fireEvent.click(screen.getByRole("button",{name:"Rescan"}));
@@ -440,7 +440,7 @@ it("filters the workspace heatmap by an unknown score and opens both evidence pa
   const cell=await screen.findByRole("button",{name:/Unknown, 1 known findings/});
   fireEvent.click(cell);
   expect(cell).toHaveAttribute("aria-pressed","true");
-  fireEvent.click(screen.getByRole("button",{name:/Review fix 4.17.21/}));
+  fireEvent.click(screen.getByRole("button",{name:/Review target 4.17.21/}));
   expect(screen.getByText("shop-demo → order-api → lodash")).toBeTruthy();
   expect(screen.getByText("shop-demo → report-builder → lodash")).toBeTruthy();
   expect(screen.getByRole("complementary",{name:"Risk inspector"})).toHaveTextContent("Unknown");

@@ -186,7 +186,7 @@ export function NetworkInspector({scan,node,nodes,selectedFindingId,onFinding,on
       <dt>Scope</dt><dd>{node.scope}</dd>
       <dt>Workspace</dt><dd>{node.workspace}</dd>
       <dt>Installed</dt><dd>{occ?.observation?.installedVersion ?? occ?.observation?.note ?? "Not checked"}</dd>
-      {fix && <><dt>Patched in</dt><dd>{fix}</dd></>}
+      {fix && <><dt>Candidate</dt><dd>{fix}</dd></>}
       {node.sourceLocator && <><dt>Source</dt><dd>{node.sourceLocator}{node.sourceLineSpan && ":"+node.sourceLineSpan[0]}</dd></>}
     </dl>
     <div className="net-guidance">

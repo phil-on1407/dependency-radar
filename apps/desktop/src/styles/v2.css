@@ -332,3 +332,10 @@
 .scan-setup pre { white-space:pre-wrap; padding:12px; border:1px solid var(--radar-border); border-radius:6px; background:var(--radar-surface); }
 .scan-setup small { color:var(--radar-subtle); }
 .scan-setup [role=alert] { color:var(--radar-warning); }
+
+.upgrade-review { display:grid; gap:14px; max-width:980px; overflow-wrap:anywhere; }
+.upgrade-review .v2-panel { padding:16px; }
+.upgrade-review :is(p,pre) { margin:8px 0; white-space:pre-wrap; }
+.upgrade-review :is(small,summary) { color:var(--radar-subtle); }
+.upgrade-review summary { cursor:pointer; }
+.upgrade-review .v2-panel pre { background:var(--radar-surface); padding:10px; max-height:160px; overflow:auto; }

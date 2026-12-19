@@ -88,7 +88,7 @@ export function SecurityOverview({envelope,onPick,onSeeAll,onDependencies,onGaps
     <div className="v2-panel metrics">
       <button onClick={onDependencies}>Dependencies<strong>{payload.occurrences.filter(o=>o.relativeLocator).length}</strong></button>
       <button onClick={onSeeAll}>Open findings<strong style={{color:open.length?"var(--radar-critical)":undefined}}>{number(open.length)}</strong></button>
-      <div>Fixes available<strong style={{color:"var(--radar-success)"}}>{number(details.filter(d=>d.fix).length)}</strong></div>
+      <div>Candidate targets<strong>{number(details.filter(d=>d.fix).length)}</strong></div>
       <button onClick={onGaps}>Unchecked<strong>{unchecked}</strong></button>
     </div>
     <div className="v2-charts">
@@ -128,7 +128,7 @@ export function SecurityOverview({envelope,onPick,onSeeAll,onDependencies,onGaps
             <br/><small>{f.aliases.find(a=>a.startsWith("CVE-"))??f.advisoryId}</small>
           </td>
           <td><i style={{background:`var(--severity-${levels.indexOf(level)})`}}/>{f.severity.state==="known" ? severityDetail(f) : level}</td>
-          <td>{scope}</td><td><button className="v2-link" onClick={e=>{e.stopPropagation();onPick(f);}}>{fix ? "Review fix "+fix:"Review finding"} →</button></td>
+          <td>{scope}</td><td><button className="v2-link" onClick={e=>{e.stopPropagation();onPick(f);}}>{fix ? "Review target "+fix:"Review finding"} →</button></td>
         </tr>)}</tbody>
       </table></div> : <p className="v2-empty">{checked?"No matching open findings.":"No verified priority list for this scan."}</p>}
     </section>

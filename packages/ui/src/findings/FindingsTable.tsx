@@ -161,8 +161,8 @@ export function FindingsTable({
           onChange={(e) => setFixFilter(e.target.value as "all" | "fix_available" | "no_fix")}
         >
           <option value="all">Any fix status</option>
-          <option value="fix_available">Fix available</option>
-          <option value="no_fix">No fix recorded</option>
+          <option value="fix_available">Candidate available</option>
+          <option value="no_fix">No single candidate</option>
         </select>
         <select
           aria-label="Filter by coverage"
@@ -228,7 +228,7 @@ export function FindingsTable({
                 </th>
                 <th style={{ padding: "8px 10px" }}>
                   <button type="button" className="radar-btn radar-btn-ghost" style={{ minHeight: "26px", padding: "0 4px", fontWeight: 600 }} onClick={() => toggleSort("fix")}>
-                    Fix {sortKey === "fix" ? (sortDesc ? "▾" : "▴") : ""}
+                    Candidate {sortKey === "fix" ? (sortDesc ? "▾" : "▴") : ""}
                   </button>
                 </th>
                 <th style={{ padding: "8px 10px", fontSize: "12px", color: "var(--radar-subtle)" }}>Scope</th>

@@ -303,7 +303,7 @@ export function App({ bridge = tauriBridge }: AppProps) {
             : f?.localInstallationState === "missing"
               ? "Not found in the checked locations"
               : f?.localInstallationState === "unknown" ? "Incomplete installation evidence" : "Not checked (lockfile-only evidence)",
-      affectedRange: row.fixedVersion ? `Fixed in ${row.fixedVersion}` : "Not specified by source",
+      affectedRange: row.fixedVersion ? `Candidate ${row.fixedVersion} · Recheck required` : "Not specified by source",
       conditions: row.summary,
       affectedProcess: row.scope === "Unknown" ? "Dependency scope is unknown" : row.scope + " dependency path",
       remainingUnknowns: [
