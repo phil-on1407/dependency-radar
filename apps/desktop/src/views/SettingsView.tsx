@@ -30,6 +30,30 @@ const AI_PRESETS: readonly AiProviderPreset[] = [
     capabilities: "Structured output, usage accounting, manual model entry",
     costNotice: "Your Anthropic account is billed directly. Exact cost is unknown unless reported by the provider.",
   },
+  {
+    id: "deepseek",
+    label: "DeepSeek (Chat Completions)",
+    defaultBaseUrl: "https://api.deepseek.com",
+    requiresKey: true,
+    capabilities: "Chat completions, usage accounting, no structured output flag",
+    costNotice: "Your DeepSeek account is billed directly. Cost remains Unknown unless returned by the provider.",
+  },
+  {
+    id: "openrouter",
+    label: "OpenRouter (Chat Completions)",
+    defaultBaseUrl: "https://openrouter.ai/api/v1",
+    requiresKey: true,
+    capabilities: "Chat completions, structured JSON output, usage accounting",
+    costNotice: "Your OpenRouter account is billed directly. Cost remains Unknown unless returned by the provider.",
+  },
+  {
+    id: "openai_compatible",
+    label: "OpenAI-Compatible (Custom HTTPS)",
+    defaultBaseUrl: "https://api.example.com/v1",
+    requiresKey: true,
+    capabilities: "Explicit HTTPS endpoint only, redirects blocked, manual model entry",
+    costNotice: "Cost and capabilities depend on your configured endpoint.",
+  },
 ];
 
 export interface SettingsViewProps {

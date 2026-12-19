@@ -1,0 +1,12 @@
+{
+  "id": "chatcmpl_ds_01",
+  "model": "deepseek-chat",
+  "choices": [
+    {
+      "index": 0,
+      "finish_reason": "stop",
+      "message": { "role": "assistant", "content": "{\"summary\":\"DeepSeek synthetic explanation.\"}" }
+    }
+  ],
+  "usage": { "prompt_tokens": 90, "completion_tokens": 18 }
+}

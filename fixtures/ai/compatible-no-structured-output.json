@@ -1,0 +1,11 @@
+{
+  "id": "chatcmpl_compat_01",
+  "model": "custom-model",
+  "choices": [
+    {
+      "index": 0,
+      "finish_reason": "stop",
+      "message": { "role": "assistant", "content": "Plain text response without response_format support." }
+    }
+  ]
+}

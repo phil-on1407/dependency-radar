@@ -1,0 +1,28 @@
+{
+  "id": "34",
+  "status": "done",
+  "summary": "Completed Step 34 DeepSeek, OpenRouter, and OpenAI-compatible adapters: implemented ChatCompletionsAdapter with /v1 suffix normalization (never doubling /v1/v1), strict HTTPS enforcement for remote hosts, redirect blocking (3xx returns RedirectBlocked), per-profile supports_structured_output capability gating, origin-bound key reuse blocking, and Unknown (None) cost preservation; added 5 fixtures under fixtures/ai/ and compatible_providers.rs tests; added DeepSeek, OpenRouter, and custom OpenAI-compatible presets to SettingsView.tsx.",
+  "changed": [
+    "crates/ai/src/lib.rs",
+    "crates/ai/src/providers/mod.rs",
+    "crates/ai/src/providers/compatible.rs",
+    "crates/ai/tests/compatible_providers.rs",
+    "fixtures/ai/deepseek-success.json",
+    "fixtures/ai/deepseek-error.json",
+    "fixtures/ai/openrouter-success.json",
+    "fixtures/ai/openrouter-error.json",
+    "fixtures/ai/compatible-no-structured-output.json",
+    "apps/desktop/src/views/SettingsView.tsx",
+    "context/progress/34.json"
+  ],
+  "checks": [
+    "cargo test -p philon-radar-ai --offline -> PASS (ZERO warnings; boundary 2/2, native_providers 2/2, compatible_providers 2/2)",
+    "NPM_CONFIG_USERCONFIG=/dev/null pnpm typecheck && pnpm lint:js && pnpm test:js -> PASS"
+  ],
+  "gaps": [
+    "Live provider probes remain unverified in CI (mock fixtures only).",
+    "Gemini and local loopback Ollama/LM Studio profiles arrive in Step 35."
+  ],
+  "next": "Begin Step 35 (prompts/35-ai-more.md): Add Gemini and loopback-only Ollama/LM Studio adapters with capability table.",
+  "blocker": ""
+}

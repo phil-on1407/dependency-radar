@@ -8,8 +8,9 @@ pub mod secrets;
 pub mod types;
 
 pub use providers::{
-    anthropic::AnthropicMessagesAdapter, openai::OpenAiResponsesAdapter, AiCompletionRequest,
-    AiCompletionResult, StopReason, TokenUsage,
+    anthropic::AnthropicMessagesAdapter, compatible::ChatCompletionsAdapter,
+    openai::OpenAiResponsesAdapter, AiCompletionRequest, AiCompletionResult, StopReason,
+    TokenUsage,
 };
 
 pub use redaction::{

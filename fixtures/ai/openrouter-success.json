@@ -1,0 +1,12 @@
+{
+  "id": "gen_or_01",
+  "model": "openrouter/auto",
+  "choices": [
+    {
+      "index": 0,
+      "finish_reason": "stop",
+      "message": { "role": "assistant", "content": "{\"summary\":\"OpenRouter synthetic explanation.\"}" }
+    }
+  ],
+  "usage": { "prompt_tokens": 100, "completion_tokens": 20 }
+}
