@@ -3,7 +3,8 @@ import type { Finding, ProtocolEnvelope, ScanReport } from "@philon-radar/contra
 import { invoke } from "@tauri-apps/api/core";
 import { fixFor, levels, severity, type Level } from "./evidence.js";
 
-type Point = { label:string; count:number|null };
+type Point = { label:string; count:number|null; partial:boolean };
+const pointLabel = (d:Point) => d.count===null ? "Unverified" : String(d.count)+(d.partial?"+":"");
 type Envelope = ProtocolEnvelope<ScanReport>;
 
 function Trend({envelope}:{envelope:Envelope}) {
@@ -19,27 +20,33 @@ function Trend({envelope}:{envelope:Envelope}) {
   const peak=Math.max(2,...data.map(d=>d.count??0));
   const max=peak<=4?peak:Math.ceil(peak/4)*4;
   const ticks=Array.from({length:Math.min(5,max+1)},(_,i)=>Math.round(max*(1-i/Math.min(4,max))));
-  const x=(i:number)=>38+i*532/Math.max(1,data.length-1);
+  const x=(i:number)=>data.length===1 ? 304 : 38+i*532/(data.length-1);
   const y=(n:number)=>158-n/max*137;
-  const path=data.map(({count},i)=>count===null ? "" : data[i-1]?.count==null ? `M${x(i)},${y(count)}` : `H${x(i)}V${y(count)}`).join(" ");
+  const path=data.map(({count,partial},i)=>count===null || partial ? "" : data[i-1]?.count==null || data[i-1]?.partial ? `M${x(i)},${y(count)}` : `H${x(i)}V${y(count)}`).join(" ");
   return <section className="v2-panel trend">
     <h2>Open findings over the last 30 days</h2>
     {data.some(d=>d.count!==null) ? <>
-      <svg viewBox="0 0 608 190" role="img" aria-label={data.map(d=>d.label+" "+(d.count??"unverified")).join(", ")}>
+      <svg viewBox="0 0 608 190" role="img" aria-label={data.map(d=>d.label+" "+pointLabel(d)).join(", ")}>
         <defs><linearGradient id="chart-fill" x1="0" y1="0" x2="0" y2="1"><stop stopColor="var(--radar-primary)" stopOpacity=".34"/><stop offset="1" stopColor="var(--radar-primary)" stopOpacity=".05"/></linearGradient></defs>
         {ticks.map(t=><g key={t}><path d={`M38 ${y(t)}H570`} className="v2-gridline"/><text x="27" y={y(t)+4} textAnchor="end">{t}</text></g>)}
-        {data.map(({label,count},i)=>{
+        {data.map(({label,count,partial},i)=>{
           const next=data[i+1];
           const show=i===data.length-1 || i%Math.ceil(data.length/6)===0;
           return <g key={i}>
             {show && <><path d={`M${x(i)} 21V158`} className="v2-gridline"/><text x={x(i)} y="181" textAnchor="middle">{label}</text></>}
-            {count!==null && next && next.count!==null && <rect x={x(i)} y={y(count)} width={x(i+1)-x(i)} height={158-y(count)} fill="url(#chart-fill)"/>}
+            {!partial && count!==null && next && !next.partial && next.count!==null && <rect x={x(i)} y={y(count)} width={x(i+1)-x(i)} height={158-y(count)} fill="url(#chart-fill)"/>}
           </g>;
         })}
         <path d={path} fill="none" stroke="var(--radar-primary)" strokeWidth="2.6" strokeLinejoin="round"/>
-        {data.map(({count,label},i)=>count===null ? <text key={i} x={x(i)} y="100" textAnchor="middle">?</text> :
-          <circle key={i} cx={x(i)} cy={y(count)} r="4.6" fill="var(--radar-primary)" stroke="var(--radar-surface)" strokeWidth="1.5"><title>{label} · {count}</title></circle>)}
+        {data.map((d,i)=>d.count===null ? <text key={i} x={x(i)} y="100" textAnchor="middle">?</text> :
+          <g key={i}>
+            <circle cx={x(i)} cy={y(d.count)} r="5" fill={d.partial?"var(--radar-warning)":"var(--radar-primary)"} stroke="var(--radar-surface)" strokeWidth="1.5">
+              <title>{d.label} · {pointLabel(d)}</title>
+            </circle>
+            {i===data.length-1 && <text x={x(i)} y={y(d.count)-10} textAnchor="middle">{pointLabel(d)}</text>}
+          </g>)}
       </svg>
+      {data.some(d=>d.partial && d.count!==null) && <small>+ Confirmed minimum from a partial scan</small>}
       {data.some(d=>d.count===null) && <small>? Unverified snapshot</small>}
     </> : <p className="v2-empty">{error ? "History unavailable." : "Checked snapshots will appear here after an advisory scan."}</p>}
   </section>;

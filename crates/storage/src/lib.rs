@@ -370,21 +370,27 @@ impl Storage {
         }
     }
 
-    /// Last snapshot per UTC day. Unknown coverage leaves a gap in the chart.
+    /// Last advisory scan per UTC day. Partial results give a lower bound
+    /// only when at least one affected finding was actually observed.
     pub fn trend(&self, project_key: &str) -> Result<Vec<serde_json::Value>, StorageError> {
         let mut stmt = self.conn.prepare(
             "WITH daily AS (
-               SELECT date(ended_at) AS day,
-                 CASE WHEN complete=1 AND status='completed' AND mode!='local_only'
-                   THEN json_extract(envelope_json, '$.payload.counts.advisoryGroups') END AS count,
+               SELECT date(ended_at) AS day, complete, envelope_json,
                  row_number() OVER (PARTITION BY date(ended_at) ORDER BY rowid DESC) AS idx
-               FROM scans WHERE project_key=?1 AND date(ended_at) >= date('now','-29 days'))
-             SELECT day,count FROM daily WHERE idx=1 ORDER BY day"
+               FROM scans WHERE project_key=?1 AND date(ended_at) >= date('now','-29 days')
+                 AND mode IN ('offline_index','authorized_online')
+                 AND status IN ('completed','incomplete'))
+             SELECT day, complete,
+               (SELECT count(*) FROM json_each(envelope_json, '$.payload.findings')
+                WHERE json_extract(value, '$.evidenceState')='affected')
+             FROM daily WHERE idx=1 ORDER BY day"
         )?;
         let rows = stmt.query_map([project_key], |row| {
             let day: String = row.get(0)?;
-            let count: Option<u64> = row.get(1)?;
-            Ok(serde_json::json!({"label":day.get(5..).unwrap_or(&day),"count":count}))
+            let partial = !row.get::<_, bool>(1)?;
+            let observed: u64 = row.get(2)?;
+            let count = (!partial || observed > 0).then_some(observed);
+            Ok(serde_json::json!({"label":day.get(5..).unwrap_or(&day),"count":count,"partial":partial}))
         })?;
         Ok(rows.collect::<Result<_,_>>()?)
     }

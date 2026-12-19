@@ -93,6 +93,11 @@ fn trend_uses_latest_snapshot_each_day_and_does_not_treat_partial_as_zero() {
     store.save_scan_snapshot(&e).unwrap();
     let trend=store.trend("p").unwrap();
     assert_eq!(trend.len(),1);
-    assert!(trend[0]["count"].is_null());
+    assert_eq!(trend[0]["count"],1);
+    assert_eq!(trend[0]["partial"],true);
+    e.scan_id="partial-empty".into();
+    e.payload.findings.clear();
+    store.save_scan_snapshot(&e).unwrap();
+    assert!(store.trend("p").unwrap()[0]["count"].is_null());
     assert!(store.trend("other").unwrap().is_empty());
 }
