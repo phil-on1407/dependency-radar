@@ -4,9 +4,11 @@ use std::str::FromStr;
 use std::sync::{Arc, Mutex};
 
 use philon_radar_core::{
-    app_info, build_outbound_preview, build_upgrade_plan as core_build_upgrade_plan, AppInfo,
-    ComparisonReport, DecisionAuditEntry, DemoCaseId, OutboundPreview, ProtocolEnvelope,
-    ReviewDecision, ScanMode, ScanReport, UpgradePlan, OSV_API_DESTINATION,
+    app_info, build_outbound_preview, build_portable_report,
+    build_upgrade_plan as core_build_upgrade_plan, render_markdown_report, write_report_atomically,
+    AppInfo, ComparisonReport, DecisionAuditEntry, DemoCaseId, OutboundPreview, ProtocolEnvelope,
+    ReportExportOptions, ReportFormat, ReviewDecision, ScanMode, ScanReport, UpgradePlan,
+    OSV_API_DESTINATION,
 };
 use philon_radar_engine::{
     compare_persisted_snapshots, run_demo_compare, run_demo_scan, run_repository_scan,
@@ -564,14 +566,49 @@ mod commands {
         let store = state.open_storage()?;
         store.list_decision_audit(&decision_id).map_err(|e| e.to_string())
     }
+
+    #[tauri::command]
+    pub fn preview_report_export(
+        envelope: ProtocolEnvelope<ScanReport>,
+        options: ReportExportOptions,
+    ) -> Result<String, String> {
+        let portable = build_portable_report(&envelope.payload, &envelope.coverage, &[], None, &options);
+        match options.format {
+            ReportFormat::Json => serde_json::to_string_pretty(&portable).map_err(|e| e.to_string()),
+            ReportFormat::Markdown => Ok(render_markdown_report(&portable)),
+        }
+    }
+
+    #[tauri::command]
+    pub fn write_report_export(
+        envelope: ProtocolEnvelope<ScanReport>,
+        options: ReportExportOptions,
+        output_path: String,
+        scanned_root: Option<String>,
+        overwrite: bool,
+    ) -> Result<(), String> {
+        let portable = build_portable_report(&envelope.payload, &envelope.coverage, &[], None, &options);
+        let rendered = match options.format {
+            ReportFormat::Json => serde_json::to_string_pretty(&portable).map_err(|e| e.to_string())?,
+            ReportFormat::Markdown => render_markdown_report(&portable),
+        };
+        write_report_atomically(
+            Path::new(&output_path),
+            scanned_root.as_deref().map(Path::new),
+            &rendered,
+            overwrite,
+            None,
+        )
+        .map_err(|e| e.to_string())
+    }
 }
 
 pub use commands::{
     build_upgrade_plan, cancel_scan, compare_snapshots, demo_compare, demo_scan, discover_project,
     get_app_info, get_project_filters, list_decision_audit, list_projects, list_review_decisions,
-    load_project_snapshot, open_project, preview_outbound_consent, relocate_project,
-    remove_project, renew_review_decision, revoke_review_decision, save_project_filters,
-    save_review_decision, scan_project,
+    load_project_snapshot, open_project, preview_outbound_consent, preview_report_export,
+    relocate_project, remove_project, renew_review_decision, revoke_review_decision,
+    save_project_filters, save_review_decision, scan_project, write_report_export,
 };
 
 /// Builds and runs the Tauri 2 desktop application.
@@ -600,7 +637,9 @@ pub fn run() {
             commands::renew_review_decision,
             commands::revoke_review_decision,
             commands::list_review_decisions,
-            commands::list_decision_audit
+            commands::list_decision_audit,
+            commands::preview_report_export,
+            commands::write_report_export
         ])
         .run(tauri::generate_context!())
         .expect("error while running Dependency Radar desktop application");

@@ -47,6 +47,7 @@ import {
   ReviewDecisionPanel,
   type LocalReviewDecisionItem,
 } from "./views/ReviewDecisionPanel.js";
+import { ReportsView } from "./views/ReportsView.js";
 import { buildTreeNodesFromScanEnvelope } from "./tree-adapter.js";
 import { buildWhyInstalledFromEnvelope } from "./graph-adapter.js";
 import {
@@ -1593,6 +1594,10 @@ export function App({ bridge = tauriBridge }: AppProps) {
           onOpenCompare={() => setActiveNav("compare")}
         />
       );
+    }
+
+    if (activeNav === "reports" && scanEnvelope) {
+      return <ReportsView envelope={scanEnvelope} />;
     }
 
     return (

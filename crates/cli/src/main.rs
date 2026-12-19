@@ -5,8 +5,10 @@ use std::str::FromStr;
 
 use clap::{Parser, Subcommand, ValueEnum};
 use philon_radar_core::{
-    app_info, build_upgrade_plan, ComparisonOutcome, DemoCaseId, EnvelopeStatus, EvidenceState,
-    ScanMode, APPROVED_ADVISORY_DESTINATIONS, OSV_API_DESTINATION,
+    app_info, build_portable_report, build_upgrade_plan, render_markdown_report,
+    write_report_atomically, ComparisonOutcome, DemoCaseId, EnvelopeStatus, EvidenceState,
+    ProtocolEnvelope, ReportExportOptions, ReportFormat, ScanMode, ScanReport,
+    APPROVED_ADVISORY_DESTINATIONS, OSV_API_DESTINATION,
 };
 use philon_radar_engine::{
     compare_persisted_snapshots, explain_package_paths, load_external_consent_file,
@@ -149,6 +151,27 @@ enum Commands {
         /// Output format (json or human).
         #[arg(long, value_enum, default_value_t = OutputFormat::Json)]
         format: OutputFormat,
+    },
+    /// Export a default-redacted portable JSON or Markdown report from a scan JSON file.
+    Export {
+        /// Input scan envelope JSON file.
+        #[arg(long)]
+        input: PathBuf,
+        /// Output report file path (must be outside --scanned-root if provided).
+        #[arg(long)]
+        output: PathBuf,
+        /// Optional scanned repository root to guard against writing inside the target.
+        #[arg(long)]
+        scanned_root: Option<PathBuf>,
+        /// Export format (json or markdown).
+        #[arg(long, default_value = "markdown")]
+        report_format: String,
+        /// Allow overwriting an existing export file.
+        #[arg(long)]
+        overwrite: bool,
+        /// Opt in to including relative repository file paths.
+        #[arg(long)]
+        include_relative_paths: bool,
     },
 }
 
@@ -721,6 +744,42 @@ fn run(cli: Cli) -> Result<u8, String> {
             } else {
                 Ok(EXIT_OK)
             }
+        }
+        Commands::Export {
+            input,
+            output,
+            scanned_root,
+            report_format,
+            overwrite,
+            include_relative_paths,
+        } => {
+            let raw = std::fs::read_to_string(&input)
+                .map_err(|e| format!("Failed to read input scan '{}': {e}", input.display()))?;
+            let env: ProtocolEnvelope<ScanReport> =
+                serde_json::from_str(&raw).map_err(|e| format!("Invalid scan envelope JSON: {e}"))?;
+            let fmt = match report_format.as_str() {
+                "json" => ReportFormat::Json,
+                "markdown" | "md" => ReportFormat::Markdown,
+                other => return Err(format!("Unsupported report format '{other}'.")),
+            };
+            let opts = ReportExportOptions {
+                format: fmt,
+                scope_label: env.coverage.scope_description.clone(),
+                include_relative_paths,
+                include_decisions: false,
+                include_comparison: false,
+            };
+            let portable = build_portable_report(&env.payload, &env.coverage, &[], None, &opts);
+            let rendered = match fmt {
+                ReportFormat::Json => {
+                    serde_json::to_string_pretty(&portable).map_err(|e| e.to_string())?
+                }
+                ReportFormat::Markdown => render_markdown_report(&portable),
+            };
+            write_report_atomically(&output, scanned_root.as_deref(), &rendered, overwrite, None)
+                .map_err(|e| e.to_string())?;
+            let _ = writeln!(io::stdout(), "Exported redacted report to {}", output.display());
+            Ok(EXIT_OK)
         }
     }
 }

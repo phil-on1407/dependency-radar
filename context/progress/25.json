@@ -1,0 +1,26 @@
+{
+  "id": "25",
+  "status": "done",
+  "summary": "Implemented default-redacted portable JSON and Markdown report export: added crates/core/src/report.rs (redact_sensitive_text scrubbing host paths and token prefixes, escape_markdown_cell escaping pipes/HTML/backticks, build_portable_report with explicit omissions and https:// URL validation, render_markdown_report, and write_report_atomically rejecting writes inside scanned_root with collision/cancel safety), added philon-radar export CLI subcommand, Tauri preview_report_export/write_report_export commands, desktop ReportsView.tsx, and ReportsExport.test.tsx.",
+  "changed": [
+    "crates/core/Cargo.toml",
+    "crates/core/src/report.rs",
+    "crates/core/src/lib.rs",
+    "crates/cli/src/main.rs",
+    "apps/desktop/src-tauri/src/lib.rs",
+    "apps/desktop/src/views/ReportsView.tsx",
+    "apps/desktop/src/App.tsx",
+    "apps/desktop/src/ReportsExport.test.tsx",
+    "Cargo.lock"
+  ],
+  "checks": [
+    "cargo test -p philon-radar-core -p philon-radar-cli -p philon-radar-desktop --offline: PASS (core 13/13 + 2/2 incl. hostile Markdown escaping, canary secret redaction, inside-target rejection, collision check, atomic replace; cli 3/3 + 1/1; desktop 4/4 + 1/1)",
+    "NPM_CONFIG_USERCONFIG=/dev/null pnpm typecheck && pnpm lint:js && pnpm test:js && pnpm build:web: PASS (contracts 4/4, desktop 16/16 incl. ReportsExport)"
+  ],
+  "gaps": [
+    "Comprehensive multi-viewport screenshot capture for ReportsView runs in Step 28 REVIEW.md pass.",
+    "cargo-clippy is not installed on this macOS host."
+  ],
+  "next": "Begin Step 26 (prompts/26-monitor.md): Implement opt-in lockfile watcher and clock-scheduled advisory refresh with consent/revocation enforcement and privacy-preserving notifications.",
+  "blocker": ""
+}

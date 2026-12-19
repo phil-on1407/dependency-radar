@@ -10,6 +10,7 @@ pub mod graph;
 pub mod model;
 pub mod planner;
 pub mod protocol;
+pub mod report;
 pub mod tree;
 
 pub use advisory::{AdvisoryLookup, LookupError, LookupKey, LookupResult};
@@ -41,6 +42,11 @@ pub use planner::{
     DirectParentRemediation, UpgradeCandidate, UpgradePlan,
 };
 pub use protocol::*;
+pub use report::{
+    build_portable_report, escape_markdown_cell, redact_sensitive_text, render_markdown_report,
+    write_report_atomically, PortableExceptionSummary, PortableFindingSummary, PortableReport,
+    ReportError, ReportExportOptions, ReportFormat,
+};
 pub use tree::{build_dependency_tree, build_stable_path_id, BoundedTreeSlice, TreeNodeView};
 
 #[cfg(test)]
