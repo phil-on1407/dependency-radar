@@ -178,3 +178,22 @@ fn expires_positive_and_empty_entries_and_detects_new_advisory_with_fake_clock()
         Some(CachedKeyOutcome::Fresh { hits, from_cache: true, .. }) if hits.len() == 1 && hits[0].id == "GHSA-new-2"
     ));
 }
+
+#[test]
+fn canceled_refresh_keeps_the_last_success_and_invalidates_another_revision() {
+    let mut store = Storage::open_in_memory().unwrap();
+    let clock = FixedClock::new(1_760_000_000);
+    let mut policy = CachePolicy::default();
+    let keys = [LookupKey::new("npm", "lib", "1.0.0")];
+    let cancel = CancellationFlag::new();
+    let transport = MockTransport::new(vec![ok(r#"{"results":[{"vulns":[{"id":"GHSA-old-1"}]}]}"#)]);
+    let client = OsvBatchClient::osv_default(&transport);
+    resolve_with_cache(&mut store, &clock, &policy, RefreshMode::UseCache, &keys, Some(&client), &cancel);
+    cancel.cancel();
+    let failed = resolve_with_cache(&mut store, &clock, &policy, RefreshMode::ForceRefresh, &keys, Some(&client), &cancel);
+    assert!(matches!(&failed["npm/lib@1.0.0"], CachedKeyOutcome::Failed { last_known_hits, .. } if last_known_hits.len()==1));
+    policy.source_revision = "feed-2".into();
+    let stale = resolve_with_cache(&mut store, &clock, &policy, RefreshMode::OfflineOnly, &keys, None, &CancellationFlag::new());
+    assert!(matches!(&stale["npm/lib@1.0.0"], CachedKeyOutcome::Stale { hits, .. } if hits.len()==1));
+    assert_eq!(transport.call_count(), 1);
+}

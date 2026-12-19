@@ -22,14 +22,17 @@ fn target_has_incomplete_package(coverage: &CoverageSummary, ecosystem: &str, pa
     })
 }
 
-/// Returns a stable reconciliation ID using either the canonical advisory ID or smallest shared alias.
-fn canonical_advisory_key(finding: &Finding) -> String {
-    let mut all: BTreeSet<&str> = BTreeSet::new();
-    all.insert(finding.advisory_id.as_str());
-    for a in &finding.aliases {
-        all.insert(a.as_str());
-    }
-    all.into_iter().next().unwrap_or(finding.advisory_id.as_str()).to_string()
+type Identity = (String, String, String);
+
+fn affected_by_id(report: &ScanReport) -> BTreeMap<Identity, &Finding> {
+    report.findings.iter().filter(|f| f.evidence_state == EvidenceState::Affected)
+        .map(|f| ((f.ecosystem.clone(), f.canonical_package.clone(), f.advisory_id.clone()), f))
+        .collect()
+}
+
+fn identities(f: &Finding) -> impl Iterator<Item = Identity> + '_ {
+    std::iter::once(&f.advisory_id).chain(&f.aliases)
+        .map(|id| (f.ecosystem.clone(), f.canonical_package.clone(), id.clone()))
 }
 
 fn effective_scope_set(paths: &[DependencyPath]) -> BTreeSet<EdgeKind> {
@@ -94,49 +97,37 @@ pub fn compare_scans(
         target_advisories.insert(adv.id.as_str(), adv);
     }
 
-    // Build alias-reconciled finding groups.
-    let mut alias_to_primary: BTreeMap<String, String> = BTreeMap::new();
-    for f in baseline.findings.iter().chain(target.findings.iter()) {
-        let canon = canonical_advisory_key(f);
-        alias_to_primary.insert(f.advisory_id.clone(), canon.clone());
-        for a in &f.aliases {
-            alias_to_primary.insert(a.clone(), canon.clone());
+    // Preserve source IDs. Only one-to-one alias matches can rename a finding.
+    let baseline_by_id = affected_by_id(baseline);
+    let mut target_by_id = affected_by_id(target);
+    let mut index: BTreeMap<Identity, BTreeSet<&Identity>> = BTreeMap::new();
+    for (key, f) in &baseline_by_id {
+        for alias in identities(f) {
+            index.entry(alias).or_default().insert(key);
         }
     }
-
-    let mut baseline_by_id: BTreeMap<(String, String, String), &Finding> = BTreeMap::new();
-    for finding in &baseline.findings {
-        if finding.evidence_state == EvidenceState::Affected {
-            let group_id = alias_to_primary
-                .get(&finding.advisory_id)
-                .cloned()
-                .unwrap_or_else(|| finding.advisory_id.clone());
-            baseline_by_id.insert(
-                (
-                    finding.ecosystem.clone(),
-                    finding.canonical_package.clone(),
-                    group_id,
-                ),
-                finding,
-            );
+    let mut matches: BTreeMap<Identity, BTreeSet<Identity>> = BTreeMap::new();
+    let mut conflicts = BTreeSet::new();
+    for (key, f) in &target_by_id {
+        let candidates: BTreeSet<_> = identities(f).filter_map(|id| index.get(&id))
+            .flatten().copied().collect();
+        if candidates.len() > 1 {
+            conflicts.extend(candidates.into_iter().cloned());
+        } else if let Some(old) = candidates.first() {
+            matches.entry((*old).clone()).or_default().insert(key.clone());
         }
     }
-
-    let mut target_by_id: BTreeMap<(String, String, String), &Finding> = BTreeMap::new();
-    for finding in &target.findings {
-        if finding.evidence_state == EvidenceState::Affected {
-            let group_id = alias_to_primary
-                .get(&finding.advisory_id)
-                .cloned()
-                .unwrap_or_else(|| finding.advisory_id.clone());
-            target_by_id.insert(
-                (
-                    finding.ecosystem.clone(),
-                    finding.canonical_package.clone(),
-                    group_id,
-                ),
-                finding,
-            );
+    for (old, new) in matches {
+        if new.len() != 1 || conflicts.contains(&old) || target_by_id.contains_key(&old) {
+            if new.len() > 1 { conflicts.insert(old); }
+            continue;
+        }
+        if let Some(key) = new.first() {
+            if !baseline_by_id.contains_key(key) {
+                if let Some(finding) = target_by_id.remove(key) {
+                    target_by_id.insert(old, finding);
+                }
+            }
         }
     }
 
@@ -207,6 +198,11 @@ pub fn compare_scans(
                     vec![],
                     None,
                     "Baseline and target scan scopes are not equivalent.".to_string(),
+                )
+            } else if conflicts.contains(&key) && t.is_none() {
+                (
+                    ComparisonOutcome::Unverified, None, vec![], vec![], None,
+                    "Conflicting advisory aliases require review against a common source revision.".into(),
                 )
             } else if pkg_incomplete {
                 (
@@ -577,6 +573,33 @@ mod tests {
             review_status: ReviewStatus::Open,
             local_installation_state: LocalInstallationState::NotChecked,
         }
+    }
+
+    #[test]
+    fn feed_revisions_preserve_ambiguous_aliases_without_merging_records() {
+        let finding = |id:&str| {
+            let mut f=mk_finding(id,"pkg","1.0.0","a","pkg",EdgeKind::Runtime);
+            f.aliases=vec!["CVE-2026-1111".into()];
+            f
+        };
+        let coverage = |rev:&str| {
+            let mut c=cov(true);
+            c.sources.push(crate::SourceStatus {
+                source_id:"feed".into(), display_name:"Feed".into(), revision:Some(rev.into()),
+                freshness:crate::SourceFreshness::Fresh, updated_at:None, is_sample:false, note:None,
+            });
+            c
+        };
+        let base=base_report(vec![],vec![finding("GHSA-A")]);
+        let target=base_report(vec![],vec![finding("GHSA-B")]);
+        let cmp=compare_scans("s",&base,&coverage("1"),"t",&target,&coverage("2"),"A","B");
+        assert_eq!(cmp.overall_outcome,ComparisonOutcome::Remaining);
+        assert_eq!(cmp.source_changes.len(),1);
+        let conflict=base_report(vec![],vec![finding("GHSA-B"),finding("GHSA-C")]);
+        let cmp=compare_scans("s",&base,&coverage("1"),"t",&conflict,&coverage("3"),"A","C");
+        assert_eq!(cmp.groups.len(),3);
+        assert_eq!(cmp.overall_outcome,ComparisonOutcome::Unverified);
+        assert!(cmp.groups.iter().all(|g|g.outcome!=ComparisonOutcome::ResolvedInLockfile));
     }
 
     #[test]
