@@ -98,6 +98,7 @@ export function App({ bridge = tauriBridge }: AppProps) {
   const projectBranch=useProjectTree();
   const [recentProjects, setRecentProjects] = useState<ProjectListItem[]>([]);
   const [activeProjectKey, setActiveProjectKey] = useState<string | null>(null);
+  const [loadingProject,setLoadingProject]=useState<string|null>(null);
   const [activeProjectName, setActiveProjectName] = useState<string | null>(null);
   const [activeRootExists, setActiveRootExists] = useState<boolean>(true);
   const [epss,setEpss]=useState<EpssCatalog>();
@@ -450,9 +451,10 @@ export function App({ bridge = tauriBridge }: AppProps) {
     else void runScan({key:activeProjectKey, name:activeProjectName ?? ""});
   };
 
-  const handleSelectRealProject = async (projectKey: string) => {
+  const handleSelectRealProject = async (projectKey: string, inDependencies=false) => {
     if (scanning || !bridge.loadProjectSnapshot) return;
     const gen = ++requestGenRef.current;
+    setLoadingProject(inDependencies ? projectKey : null);
     setScanning(false);
     setActiveJobId(null);
     setProjectError(null);
@@ -465,6 +467,8 @@ export function App({ bridge = tauriBridge }: AppProps) {
       setPrepared(undefined);
       setSavedView(true);
       setActiveProjectKey(loaded.projectKey);
+      setSelectedFindingId(null);
+      setInspectorOpen(false);
       setWhyTargetOccId(null);
       setSelectedTreePathId(null);
       setActiveProjectName(loaded.displayName);
@@ -495,11 +499,13 @@ export function App({ bridge = tauriBridge }: AppProps) {
         setScopeFilter("all");
         setStatusFilter("all");
       }
-      setActiveNav("overview");
+      if(!inDependencies)setActiveNav("overview");
       setAnnouncement(`Opened project ${loaded.displayName}.`);
     } catch (err: unknown) {
       if (gen !== requestGenRef.current) return;
       setProjectError(err instanceof Error ? err.message : "Failed to load project snapshot.");
+    } finally {
+      setLoadingProject(current=>current===projectKey?null:current);
     }
   };
 
@@ -551,7 +557,7 @@ export function App({ bridge = tauriBridge }: AppProps) {
 
   const graphMode=activeNav==="dependencies" && explorerMode==="graph" && !whyGraphData;
   const selectedNode=liveTreeSlice?.nodes.find(n=>n.pathId===selectedTreePathId);
-  const showInspector=hasOpenProject && (activeNav==="findings" || activeNav==="dependencies");
+  const showInspector=!!scanEnvelope && !loadingProject && hasOpenProject && (activeNav==="findings" || activeNav==="dependencies");
   function openGraph(query="",pathId:string|null=null) {
     setSearchQuery(query);
     setSelectedTreePathId(pathId);
@@ -603,7 +609,7 @@ export function App({ bridge = tauriBridge }: AppProps) {
 
   const toolbarPrimary = scanning ? (
     <Button variant="secondary" onClick={handleCancelScan}>Cancel scan</Button>
-  ) : hasOpenProject && !prepared && activeNav !== "portfolio" ? (
+  ) : hasOpenProject && !loadingProject && !prepared && !!scanEnvelope && activeNav !== "portfolio" ? (
     <Button variant="primary" onClick={rescan} disabled={!activeRootExists}>
       <RescanIcon size={17}/> {github ? "Refresh GitHub" : "Rescan"}
     </Button>
@@ -645,9 +651,36 @@ export function App({ bridge = tauriBridge }: AppProps) {
     <ProjectMonitor key={activeProjectKey+monitorEpoch} projectKey={activeProjectKey} scanId={scanEnvelope.scanId}
       online={scanMode==="authorized_online"} busy={scanning} settings={activeNav==="settings"}
       refresh={()=>void runScan({key:activeProjectKey,name:activeProjectName??""},scanEnvelope.scanId)}/> : undefined;
+  const dependencyPicker=(
+    <label className="dependency-picker">
+      Project
+      <select className="radar-select" aria-label="Dependency project" value={loadingProject??activeProjectKey??""}
+        disabled={scanning || !bridge.loadProjectSnapshot || !recentProjects.length}
+        onChange={e=>void handleSelectRealProject(e.target.value,true)}>
+        <option value="" disabled>Choose a project</option>
+        {activeProjectKey && !recentProjects.some(p=>p.projectKey===activeProjectKey) &&
+          <option value={activeProjectKey}>{activeProjectName}</option>}
+        {recentProjects.map(p=><option key={p.projectKey} value={p.projectKey}>
+          {p.displayName}{p.projectKey.startsWith("github_")?" · GitHub":" · Local"}
+          {!p.rootExists?" · Root missing":!p.lastScan?" · Not scanned":""}
+        </option>)}
+      </select>
+    </label>
+  );
   const renderMainContent = () => {
     if (scanning && (activeNav === "overview" || activeNav === "portfolio")) return null;
 
+    if(activeNav==="dependencies" && (loadingProject || !scanEnvelope)){
+      return <div className="v2-tree">
+        <div className="net-heading"><h1>Dependencies</h1>{dependencyPicker}</div>
+        {loadingProject ? <p role="status">Loading saved dependencies…</p> : activeProjectKey ?
+          <EmptyState title="No saved scan" description="Select a scan mode to check this project."
+            action={<Button disabled={scanning||!activeRootExists} onClick={()=>void addProject({saved:activeProjectKey})}>Set up scan</Button>}/> :
+          <EmptyState title={recentProjects.length?"Choose a project":"No projects yet"}
+            description="Select a project above to browse its last saved scan, or add a project."
+            action={<Button onClick={()=>setActiveNav("portfolio")}>Manage projects</Button>}/>}
+      </div>;
+    }
     if(prepared && !["portfolio","settings","credits"].includes(activeNav)) {
       return <ScanSetup key={prepared.id} project={prepared}
         onScan={(mode,installed)=>void runScan({key:prepared.key,name:prepared.name,setup:{preview:prepared,mode,installed}})}
@@ -764,7 +797,7 @@ export function App({ bridge = tauriBridge }: AppProps) {
       if (activeNav === "dependencies" && whyGraphData) {
         return (
           <div style={{ maxWidth: "960px" }}>
-            <h1 className="demo-heading">Why installed?</h1>
+            <div className="net-heading"><h1 className="demo-heading">Why installed?</h1>{dependencyPicker}</div>
             <p className="demo-subtitle">
               Reverse dependency routes leading to the selected occurrence (shortest path first).
             </p>
@@ -818,7 +851,7 @@ export function App({ bridge = tauriBridge }: AppProps) {
       );
       if(graphMode && liveTreeSlice && scanEnvelope){
         return <div className="net-page">
-          <div className="net-heading"><h1>Dependencies</h1>{explorerTabs}</div>
+          <div className="net-heading"><h1>Dependencies</h1>{dependencyPicker}{explorerTabs}</div>
           <DependencyNetwork key={scanEnvelope.scanId} nodes={liveTreeSlice.nodes} envelope={scanEnvelope}
             selected={inspectorOpen?selectedNode:undefined} query={searchQuery} onQuery={setSearchQuery}
             searchRef={searchRef} truncated={liveTreeSlice.truncated}
@@ -828,8 +861,8 @@ export function App({ bridge = tauriBridge }: AppProps) {
       if (activeNav === "dependencies" && liveTreeSlice) {
         return (
           <div className="v2-tree">
-            <div className="net-heading"><h1>Dependencies</h1>{explorerTabs}</div>
-            <DependencyTree
+            <div className="net-heading"><h1>Dependencies</h1>{dependencyPicker}{explorerTabs}</div>
+            <DependencyTree key={scanEnvelope.scanId}
               nodes={liveTreeSlice.nodes}
               totalCount={liveTreeSlice.totalCount}
               truncated={liveTreeSlice.truncated}
@@ -903,7 +936,7 @@ export function App({ bridge = tauriBridge }: AppProps) {
       onChooseProject={()=>setActiveNav("portfolio")}
       onFind={hasOpenProject ? value=>openGraph(value) : undefined}
       onSelectNav={id=>{
-        if(id==="dependencies" && hasOpenProject)openGraph();
+        if(id==="dependencies"){void refreshProjects();openGraph();}
         else {setActiveNav(id as NavViewId);if(id==="findings")setInspectorOpen(window.innerWidth>=960);}
       }}
       toolbarTitle={prepared?.name ?? (activeProjectName
@@ -938,7 +971,7 @@ export function App({ bridge = tauriBridge }: AppProps) {
         {announcement}
       </div>
       {infoError && <p role="alert">{infoError}</p>}
-      {(hasOpenProject || !!prepared || activeNav==="portfolio") && projectError && <p role="alert">{projectError}</p>}
+      {(hasOpenProject || !!prepared || activeNav==="portfolio" || activeNav==="dependencies") && projectError && <p role="alert">{projectError}</p>}
       {activeNav!=="settings" && monitor}
       {scanning && <ScanProgress event={preparing??progress}/>}
       {renderMainContent()}

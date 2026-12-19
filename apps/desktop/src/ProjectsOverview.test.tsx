@@ -358,3 +358,37 @@ it("explains missing lock evidence before a project with no eligible versions ca
   expect(scanPrepared).not.toHaveBeenCalled();
   expect(screen.queryByText(/Scan finished|0 alerts|No matches in the checked packages/)).toBeNull();
 });
+
+it("opens and switches saved projects inside Dependencies without starting a scan",async()=>{
+  const recent=["local","github_test","pending"].map(projectKey=>({
+    projectKey,displayName:projectKey==="github_test"?"owner/repo":projectKey,rootExists:true,
+    scanMode:"authorized_online",lastScan:null,updatedAt:"2026-12-19T00:00:00Z",
+  }));
+  const refreshProject=vi.fn(),prepareProject=vi.fn();
+  const loadProjectSnapshot=vi.fn(async (key:string)=>{
+    const base=makeLocalOnlyZeroCoverageScan(key,key);
+    const snapshot={...base,payload:{...base.payload,occurrences:[{
+      id:"item",canonicalName:key+"-lib",originalName:key+"-lib",workspace:".",relativeLocator:"node_modules/lib",
+      ecosystem:"npm",sourceClassification:"public_registry" as const,version:{kind:"exact" as const,value:"1.2.3"},
+      isDev:false,isOptional:false,
+    }]}};
+    return {projectKey:key,displayName:key,rootExists:true,scanMode:"authorized_online",filtersJson:"{}",snapshot:key==="pending"?null:snapshot};
+  });
+  render(<App bridge={{getAppInfo:async()=>mockInfo,listProjects:async()=>recent,loadProjectSnapshot,prepareProject,refreshProject}}/>);
+  fireEvent.click(screen.getByRole("button",{name:"Dependencies"}));
+  await screen.findByRole("option",{name:/owner\/repo/});
+  const choose=(value:string)=>fireEvent.change(screen.getByLabelText("Dependency project"),{target:{value}});
+  choose("local");
+  expect(await screen.findByRole("button",{name:/local-lib/})).toBeTruthy();
+  fireEvent.click(screen.getByRole("button",{name:/local-lib/}));
+  fireEvent.click(screen.getByRole("button",{name:"Tree"}));
+  choose("github_test");
+  expect(await screen.findByRole("treeitem",{name:/github_test-lib/})).toBeTruthy();
+  expect(screen.queryByText("local-lib")).toBeNull();
+  expect(screen.getByRole("heading",{name:"Dependencies"})).toBeTruthy();
+  choose("pending");
+  expect(await screen.findByText("No saved scan")).toBeTruthy();
+  expect(screen.queryByRole("treeitem")).toBeNull();
+  expect(prepareProject).not.toHaveBeenCalled();
+  expect(refreshProject).not.toHaveBeenCalled();
+});
