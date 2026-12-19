@@ -121,3 +121,19 @@ fn checks_every_incoming_edge_including_unlisted_peer_paths_and_unknown_ranges()
     report.findings[0].path_count_is_lower_bound = true;
     assert_eq!(review(&report).compatibility, Compatibility::Unknown);
 }
+
+#[test]
+fn target_approval_cannot_be_reused_for_a_different_version_or_private_identity() {
+    let mut report = sample();
+    let plan = package_reviews(&report).remove(0);
+    assert!(plan
+        .approved_targets(&["npm/sample-lib@1.2.4".into()])
+        .is_ok());
+    assert!(plan
+        .approved_targets(&["npm/sample-lib@1.2.3".into()])
+        .is_err());
+    assert!(plan.approved_targets(&[]).is_err());
+    report.occurrences[2].source_classification =
+        philon_radar_core::SourceClassification::PrivateOrInternal;
+    assert!(package_reviews(&report)[0].target_keys().is_empty());
+}

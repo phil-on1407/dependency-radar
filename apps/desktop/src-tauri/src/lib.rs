@@ -1,3 +1,4 @@
+mod upgrades;
 mod setup;
 mod assistant;
 use std::collections::HashMap;
@@ -73,6 +74,7 @@ fn default_db_path() -> PathBuf {
 pub struct DesktopState {
     pub db_path: PathBuf,
     pub active_jobs: Arc<Mutex<HashMap<String, CancellationFlag>>>,
+    upgrade_check:Arc<Mutex<Option<upgrades::Review>>>,
     pending:Arc<Mutex<Option<setup::Pending>>>,
     ai_jobs: Arc<Mutex<HashMap<String,CancellationHandle>>>,
     pub ai_registry: Arc<Mutex<ProviderRegistry>>,
@@ -85,6 +87,7 @@ impl Default for DesktopState {
             db_path: default_db_path(),
             active_jobs: Arc::new(Mutex::new(HashMap::new())),
             pending:Default::default(),
+            upgrade_check:Default::default(),
             ai_jobs: Default::default(),
             ai_registry: Arc::new(Mutex::new(ProviderRegistry::new())),
             ai_secrets: Arc::new(SessionSecretStore::new()),
@@ -98,6 +101,7 @@ impl DesktopState {
             db_path,
             active_jobs: Arc::new(Mutex::new(HashMap::new())),
             pending:Default::default(),
+            upgrade_check:Default::default(),
             ai_jobs: Default::default(),
             ai_registry: Arc::new(Mutex::new(ProviderRegistry::new())),
             ai_secrets: Arc::new(SessionSecretStore::new()),
@@ -1032,7 +1036,7 @@ pub fn run() {
             commands::cancel_scan,
             commands::save_project_filters,
             commands::get_project_filters,
-            commands::build_upgrade_plan,
+            upgrades::review_upgrade,commands::build_upgrade_plan,
             commands::project_trend,
             commands::project_history,
             commands::compare_snapshots,

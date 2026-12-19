@@ -192,6 +192,30 @@ pub fn package_reviews(report: &ScanReport) -> Vec<PackageReview> {
 }
 
 impl PackageReview {
+    pub fn target_keys(&self) -> Vec<LookupKey> {
+        self.releases
+            .iter()
+            .filter(|r| r.public)
+            .filter_map(|r| r.target.as_ref())
+            .map(|target| LookupKey::new(&self.ecosystem, &self.package, target))
+            .collect::<BTreeSet<_>>()
+            .into_iter()
+            .collect()
+    }
+
+    pub fn approved_targets(&self, reviewed: &[String]) -> Result<Vec<LookupKey>, String> {
+        let keys = self.target_keys();
+        if keys.is_empty()
+            || !keys
+                .iter()
+                .map(LookupKey::formatted)
+                .eq(reviewed.iter().cloned())
+        {
+            return Err("Review the exact public targets again.".into());
+        }
+        Ok(keys)
+    }
+
     pub(super) fn targets_for(&self, versions: &[String]) -> Option<Vec<String>> {
         let targets: Option<BTreeSet<_>> = versions
             .iter()

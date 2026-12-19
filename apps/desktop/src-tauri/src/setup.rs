@@ -366,6 +366,18 @@ mod tests {
             }
         ));
         assert_eq!(f.patch_candidates[0].target_version, "1.2.4");
+        let view = |approved| upgrades::evaluate(&state, &result.scan_id, &f.id, approved, &cancel);
+        let preview_only = view(None).unwrap();
+        assert!(preview_only.recommended.is_empty());
+        assert!(view(Some(vec!["npm/mini-util@9.9.9".into()])).is_err());
+        let checked = view(Some(preview_only.keys)).unwrap();
+        assert_eq!(checked.checks["1.2.4"],philon_radar_core::CandidateRecheckStatus::CleanVerified);
+        // The fixture pins 1.2.3. Even a clean target must not override that constraint.
+        assert_eq!(checked.plan.releases[0].compatibility,philon_radar_core::planner::Compatibility::Blocked);
+        assert!(checked.recommended.is_empty());
+        assert!(view(None).unwrap().checked_at.is_some());
+        philon_radar_engine::index_action(&index,"clear",None,None).unwrap();
+        assert!(view(None).unwrap().checked_at.is_none());
         assert!(philon_radar_engine::portfolio::consent(
             &state.open_storage().unwrap(),
             &preview.key

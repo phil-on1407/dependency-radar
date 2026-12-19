@@ -155,7 +155,7 @@ fn recheck_candidate(
     ecosystem: &str,
     pkg: &str,
     candidate_version: &str,
-    current_advisory_id: &str,
+    project_key: &str,
     lookup: Option<&dyn AdvisoryLookup>,
     consent: Option<&ProjectConsentPolicy>,
 ) -> CandidateRecheckStatus {
@@ -165,22 +165,26 @@ fn recheck_candidate(
         };
     };
     let key_str = format!("{ecosystem}/{pkg}@{candidate_version}");
+    let source = client.source_status();
+    if source.freshness != crate::SourceFreshness::Fresh {
+        return CandidateRecheckStatus::Unavailable {
+            reason: "The advisory source is not current.".into(),
+        };
+    }
     if let Some(policy) = consent {
-        if policy.revoked {
-            return CandidateRecheckStatus::Unavailable {
-                reason: "Outbound consent is revoked for this project.".to_string(),
-            };
-        }
-        if !policy.approved_keys.contains(&key_str)
-            && !policy
-                .approved_keys
-                .iter()
-                .any(|k| k.starts_with(&format!("{ecosystem}/{pkg}@")))
+        if policy.revoked
+            || policy.project_key != project_key
+            || policy.destination != crate::OSV_API_DESTINATION
+            || !policy.approved_keys.contains(&key_str)
         {
             return CandidateRecheckStatus::Unavailable {
-                reason: format!("Candidate {key_str} requires explicit consent before recheck."),
+                reason: format!("Candidate {key_str} needs exact project approval."),
             };
         }
+    } else if source.source_id == "osv" {
+        return CandidateRecheckStatus::Unavailable {
+            reason: "Approve the public target before consulting OSV.".into(),
+        };
     }
 
     let lk = LookupKey {
@@ -189,19 +193,16 @@ fn recheck_candidate(
         exact_version: candidate_version.to_string(),
     };
     let mut res = client.query_keys(&[lk]);
-    match res.remove(&key_str) {
+    recheck_status(res.remove(&key_str))
+}
+
+pub fn recheck_status(result: Option<LookupResult>) -> CandidateRecheckStatus {
+    match result {
+        Some(LookupResult::Ok { advisory_ids }) if advisory_ids.is_empty() => {
+            CandidateRecheckStatus::CleanVerified
+        }
         Some(LookupResult::Ok { advisory_ids }) => {
-            let others: Vec<String> = advisory_ids
-                .into_iter()
-                .filter(|id| id != current_advisory_id)
-                .collect();
-            if others.is_empty() {
-                CandidateRecheckStatus::CleanVerified
-            } else {
-                CandidateRecheckStatus::HasOtherAdvisories {
-                    advisory_ids: others,
-                }
-            }
+            CandidateRecheckStatus::HasOtherAdvisories { advisory_ids }
         }
         Some(LookupResult::Partial { reason, .. } | LookupResult::Failed { reason, .. }) => {
             CandidateRecheckStatus::Unavailable { reason }
@@ -296,7 +297,7 @@ pub fn build_upgrade_plan(
                     &package.ecosystem,
                     &package.package,
                     v,
-                    release.advisory_ids.first().unwrap(),
+                    &report.scan.project_key,
                     lookup,
                     consent,
                 ),
@@ -430,6 +431,27 @@ mod tests {
             is_dev: false,
             is_optional: false,
         }
+    }
+
+    #[test]
+    fn a_repeat_of_the_same_advisory_or_an_incomplete_lookup_is_not_clean() {
+        let hit=LookupResult::Ok{advisory_ids:vec!["ADV".into()]};
+        assert!(matches!(recheck_status(Some(hit)),CandidateRecheckStatus::HasOtherAdvisories{..}));
+        assert!(matches!(recheck_status(Some(LookupResult::Partial{advisory_ids:vec![],reason:"page".into(),retryable:true})),CandidateRecheckStatus::Unavailable{..}));
+        assert!(matches!(recheck_status(None),CandidateRecheckStatus::Unavailable{..}));
+        assert_eq!(recheck_status(Some(LookupResult::Ok{advisory_ids:vec![]})),CandidateRecheckStatus::CleanVerified);
+    }
+
+    #[test]
+    fn recheck_requires_the_exact_target_and_matching_project() {
+        let mut policy=ProjectConsentPolicy{project_key:"proj".into(),destination:crate::OSV_API_DESTINATION.into(),
+            duration:crate::ConsentDuration::Remembered,approved_keys:["npm/lodash@4.17.20".into()].into(),revoked:false};
+        let run=|p:&ProjectConsentPolicy|recheck_candidate("npm","lodash","4.17.21","proj",Some(&MockRecheckLookup),Some(p));
+        assert!(matches!(run(&policy),CandidateRecheckStatus::Unavailable{..}));
+        policy.approved_keys.insert("npm/lodash@4.17.21".into());
+        assert!(matches!(run(&policy),CandidateRecheckStatus::HasOtherAdvisories{..}));
+        policy.project_key="elsewhere".into();
+        assert!(matches!(run(&policy),CandidateRecheckStatus::Unavailable{..}));
     }
 
     #[test]
