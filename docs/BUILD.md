@@ -33,6 +33,11 @@ Dependency Radar uses a shared Rust engine, a Tauri 2 desktop shell (React, Type
 | `cargo test --workspace` | Run all Rust unit and integration tests |
 | `cargo run -p philon-radar-cli -- version` | Print human-readable CLI version and brand identity |
 | `cargo run -p philon-radar-cli -- version --json` | Print JSON version metadata to stdout |
+| `cargo run -p philon-radar-cli -- demo scan --case B --format json` | Run offline fixture scan for case B (stdout JSON, diagnostics on stderr) |
+| `cargo run -p philon-radar-cli -- demo scan --case D --format human` | Run incomplete offline case D (exits with code `3`) |
+| `cargo run -p philon-radar-cli -- demo compare --from A --to B --format human` | Compare fixture snapshots A → B (`remaining`) |
+| `cargo run -p philon-radar-cli -- demo compare --from B --to C --format json` | Compare fixture snapshots B → C (`resolved_in_lockfile`) |
+| `cargo run -p philon-radar-cli -- demo compare --from B --to D --format json` | Compare fixture snapshots B → D (`unverified`, exits with code `3`) |
 | `pnpm typecheck` | Run strict TypeScript type checks across all JS/TS packages |
 | `pnpm lint` | Run ESLint and `cargo clippy --workspace --all-targets -- -D warnings` |
 | `pnpm lint:js` | Run ESLint only |

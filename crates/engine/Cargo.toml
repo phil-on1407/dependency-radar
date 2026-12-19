@@ -1,0 +1,15 @@
+[package]
+name = "philon-radar-engine"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+rust-version.workspace = true
+description = "Shared application orchestrator connecting core rules, parsers, and transports for Dependency Radar."
+
+[dependencies]
+philon-radar-core.workspace = true
+philon-radar-parsers.workspace = true
+sha2.workspace = true
+hex.workspace = true
+thiserror.workspace = true

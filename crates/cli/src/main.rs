@@ -1,8 +1,21 @@
 use std::io::{self, Write};
+use std::path::PathBuf;
 use std::process::ExitCode;
+use std::str::FromStr;
 
-use clap::{Parser, Subcommand};
-use philon_radar_core::app_info;
+use clap::{Parser, Subcommand, ValueEnum};
+use philon_radar_core::{app_info, ComparisonOutcome, DemoCaseId, EnvelopeStatus, EvidenceState};
+use philon_radar_engine::{reject_normal_scan_fixture_fallback, run_demo_compare, run_demo_scan};
+
+const EXIT_OK: u8 = 0;
+const EXIT_ERROR: u8 = 1;
+const EXIT_INCOMPLETE: u8 = 3;
+
+#[derive(Debug, Clone, Copy, ValueEnum)]
+enum OutputFormat {
+    Json,
+    Human,
+}
 
 #[derive(Debug, Parser)]
 #[command(
@@ -23,19 +36,105 @@ enum Commands {
         #[arg(long)]
         json: bool,
     },
+    /// Run deterministic offline fixture scenarios (A, B, C, D).
+    Demo {
+        #[command(subcommand)]
+        action: DemoCommands,
+    },
+    /// Placeholder guard for real repository scans (fixture fallback is forbidden).
+    Scan {
+        /// Path to a repository root.
+        #[arg(long)]
+        path: PathBuf,
+        /// Rejected flag proving normal scans never fall back to demo fixtures.
+        #[arg(long)]
+        fixture: bool,
+    },
 }
 
-fn run(cli: Cli) -> Result<(), String> {
+#[derive(Debug, Subcommand)]
+enum DemoCommands {
+    /// Scan one of the four synthetic offline demo cases (A, B, C, or D).
+    Scan {
+        /// Demo case identifier (A, B, C, or D).
+        #[arg(long)]
+        case: String,
+        /// Output format (json or human).
+        #[arg(long, value_enum, default_value_t = OutputFormat::Json)]
+        format: OutputFormat,
+        /// Optional path to examples/scan-cases directory.
+        #[arg(long)]
+        fixtures_dir: Option<PathBuf>,
+        /// Optional single lookup key to retry (e.g. npm/lodash@4.17.21).
+        #[arg(long)]
+        retry: Option<String>,
+    },
+    /// Compare two synthetic offline demo cases (for example A to B, B to C, B to D).
+    Compare {
+        /// Baseline demo case identifier (A, B, C, or D).
+        #[arg(long)]
+        from: String,
+        /// Target demo case identifier (A, B, C, or D).
+        #[arg(long)]
+        to: String,
+        /// Output format (json or human).
+        #[arg(long, value_enum, default_value_t = OutputFormat::Json)]
+        format: OutputFormat,
+        /// Optional path to examples/scan-cases directory.
+        #[arg(long)]
+        fixtures_dir: Option<PathBuf>,
+    },
+}
+
+fn resolve_fixtures_dir(explicit: Option<PathBuf>) -> Result<PathBuf, String> {
+    if let Some(dir) = explicit {
+        if dir.is_dir() {
+            return Ok(dir);
+        }
+        return Err(format!(
+            "Fixtures directory does not exist: {}",
+            dir.display()
+        ));
+    }
+    if let Ok(env_dir) = std::env::var("PHILON_RADAR_FIXTURES_DIR") {
+        let dir = PathBuf::from(env_dir);
+        if dir.is_dir() {
+            return Ok(dir);
+        }
+    }
+    let cwd_candidate = PathBuf::from("examples/scan-cases");
+    if cwd_candidate.is_dir() {
+        return Ok(cwd_candidate);
+    }
+    Err("Could not locate examples/scan-cases. Pass --fixtures-dir <path>.".to_string())
+}
+
+fn write_json<T: serde::Serialize>(value: &T) -> Result<(), String> {
+    let encoded = serde_json::to_string_pretty(value)
+        .map_err(|err| format!("Failed to serialize JSON output: {err}"))?;
+    let mut out = io::stdout().lock();
+    writeln!(out, "{encoded}").map_err(|err| format!("Failed to write stdout: {err}"))
+}
+
+fn outcome_label(outcome: ComparisonOutcome) -> &'static str {
+    match outcome {
+        ComparisonOutcome::Remaining => "remaining",
+        ComparisonOutcome::ResolvedInLockfile => "resolved_in_lockfile",
+        ComparisonOutcome::Unverified => "unverified",
+        ComparisonOutcome::Introduced => "introduced",
+        ComparisonOutcome::NoApplicableFindings => "no_applicable_findings",
+        ComparisonOutcome::Unknown => "unknown",
+    }
+}
+
+fn run(cli: Cli) -> Result<u8, String> {
     match cli.command {
         Commands::Version { json } => {
             let info = app_info();
-            let mut out = io::stdout().lock();
             if json {
-                let encoded = serde_json::to_string_pretty(&info)
-                    .map_err(|err| format!("Failed to serialize version info: {err}"))?;
-                writeln!(out, "{encoded}")
-                    .map_err(|err| format!("Failed to write stdout: {err}"))?;
+                write_json(&info)?;
             } else {
+                let mut out = io::stdout().lock();
                 writeln!(
                     out,
                     "{} ({}) v{} — protocol v{} (major {})",
@@ -47,18 +146,188 @@ fn run(cli: Cli) -> Result<(), String> {
                 )
                 .map_err(|err| format!("Failed to write stdout: {err}"))?;
             }
-            Ok(())
+            Ok(EXIT_OK)
         }
+        Commands::Scan { path: _, fixture } => {
+            reject_normal_scan_fixture_fallback(fixture).map_err(|e| e.to_string())?;
+            Err("Repository scanning is not implemented yet (scheduled for step 08+). Use `philon-radar demo` for offline sample cases.".to_string())
+        }
+        Commands::Demo { action } => match action {
+            DemoCommands::Scan {
+                case,
+                format,
+                fixtures_dir,
+                retry,
+            } => {
+                let case_id = DemoCaseId::from_str(&case).map_err(|e| e.to_string())?;
+                let dir = resolve_fixtures_dir(fixtures_dir)?;
+                let envelope =
+                    run_demo_scan(&dir, case_id, retry.as_deref()).map_err(|e| e.to_string())?;
+
+                match format {
+                    OutputFormat::Json => write_json(&envelope)?,
+                    OutputFormat::Human => {
+                        let mut out = io::stdout().lock();
+                        writeln!(
+                            out,
+                            "SAMPLE · Synthetic offline fixture (not live vulnerability data)"
+                        )
+                        .map_err(|e| e.to_string())?;
+                        writeln!(
+                            out,
+                            "Case {} ({}): status={:?}, complete={}, checked={}, failed={}",
+                            case_id.as_str(),
+                            envelope.payload.scan.project_name,
+                            envelope.status,
+                            envelope.coverage.complete,
+                            envelope.coverage.checked_count,
+                            envelope.coverage.failed_count
+                        )
+                        .map_err(|e| e.to_string())?;
+                        let issues_display = envelope
+                            .payload
+                            .counts
+                            .advisory_groups
+                            .map(|n| n.to_string())
+                            .unwrap_or_else(|| "unknown (incomplete)".to_string());
+                        writeln!(
+                            out,
+                            "Advisory groups: {issues_display} | Physical copies: {} | Affected routes: {} | Unknown routes: {}",
+                            envelope.payload.counts.physical_occurrences,
+                            envelope.payload.counts.affected_routes,
+                            envelope.payload.counts.unknown_routes
+                        )
+                        .map_err(|e| e.to_string())?;
+                        for finding in &envelope.payload.findings {
+                            let label = match finding.evidence_state {
+                                EvidenceState::Affected => "affected",
+                                EvidenceState::Unverified => "unverified",
+                                EvidenceState::CleanVerified => "clean",
+                                _ => "other",
+                            };
+                            writeln!(
+                                out,
+                                "  - [{}] {}/{} ({})",
+                                label,
+                                finding.ecosystem,
+                                finding.canonical_package,
+                                finding.advisory_id
+                            )
+                            .map_err(|e| e.to_string())?;
+                            for p in &finding.affected_paths {
+                                writeln!(out, "      affected route: {}", p.steps.join(" -> "))
+                                    .map_err(|e| e.to_string())?;
+                            }
+                            for p in &finding.unknown_paths {
+                                writeln!(out, "      unknown route:  {}", p.steps.join(" -> "))
+                                    .map_err(|e| e.to_string())?;
+                            }
+                        }
+                    }
+                }
+
+                if envelope.status == EnvelopeStatus::Incomplete {
+                    let _ = writeln!(
+                        io::stderr(),
+                        "Incomplete coverage: {} lookup(s) failed.",
+                        envelope.coverage.failed_count
+                    );
+                    Ok(EXIT_INCOMPLETE)
+                } else {
+                    Ok(EXIT_OK)
+                }
+            }
+            DemoCommands::Compare {
+                from,
+                to,
+                format,
+                fixtures_dir,
+            } => {
+                let from_id = DemoCaseId::from_str(&from).map_err(|e| e.to_string())?;
+                let to_id = DemoCaseId::from_str(&to).map_err(|e| e.to_string())?;
+                let dir = resolve_fixtures_dir(fixtures_dir)?;
+                let envelope =
+                    run_demo_compare(&dir, from_id, to_id).map_err(|e| e.to_string())?;
+
+                match format {
+                    OutputFormat::Json => write_json(&envelope)?,
+                    OutputFormat::Human => {
+                        let mut out = io::stdout().lock();
+                        writeln!(
+                            out,
+                            "SAMPLE · Synthetic offline fixture comparison ({} -> {})",
+                            from_id.as_str(),
+                            to_id.as_str()
+                        )
+                        .map_err(|e| e.to_string())?;
+                        writeln!(
+                            out,
+                            "Overall outcome: {} | Equivalent scope: {} | Target complete: {}",
+                            outcome_label(envelope.payload.overall_outcome),
+                            envelope.payload.equivalent_scope,
+                            envelope.coverage.complete
+                        )
+                        .map_err(|e| e.to_string())?;
+                        for group in &envelope.payload.groups {
+                            writeln!(
+                                out,
+                                "  - [{}] {}/{} ({})",
+                                outcome_label(group.outcome),
+                                group.ecosystem,
+                                group.canonical_package,
+                                group.advisory_id
+                            )
+                            .map_err(|e| e.to_string())?;
+                            writeln!(out, "      {}", group.reason).map_err(|e| e.to_string())?;
+                            if !group.target_affected_routes.is_empty() {
+                                writeln!(
+                                    out,
+                                    "      remaining: {}",
+                                    group.target_affected_routes.join(", ")
+                                )
+                                .map_err(|e| e.to_string())?;
+                            }
+                            if !group.resolved_routes.is_empty() {
+                                writeln!(
+                                    out,
+                                    "      resolved:  {}",
+                                    group.resolved_routes.join(", ")
+                                )
+                                .map_err(|e| e.to_string())?;
+                            }
+                            if !group.target_unknown_routes.is_empty() {
+                                writeln!(
+                                    out,
+                                    "      unknown:   {}",
+                                    group.target_unknown_routes.join(", ")
+                                )
+                                .map_err(|e| e.to_string())?;
+                            }
+                        }
+                    }
+                }
+
+                if envelope.status == EnvelopeStatus::Incomplete {
+                    let _ = writeln!(
+                        io::stderr(),
+                        "Comparison unverified: target coverage is incomplete."
+                    );
+                    Ok(EXIT_INCOMPLETE)
+                } else {
+                    Ok(EXIT_OK)
+                }
+            }
+        },
     }
 }
 
 fn main() -> ExitCode {
     let cli = Cli::parse();
     match run(cli) {
-        Ok(()) => ExitCode::SUCCESS,
+        Ok(code) => ExitCode::from(code),
         Err(message) => {
             let _ = writeln!(io::stderr(), "Error: {message}");
-            ExitCode::from(1)
+            ExitCode::from(EXIT_ERROR)
         }
     }
 }

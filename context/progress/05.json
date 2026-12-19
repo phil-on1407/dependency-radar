@@ -1,0 +1,28 @@
+{
+  "id": "05",
+  "status": "done",
+  "summary": "Implemented identity-based snapshot comparison in crates/core, added the shared crates/engine orchestrator connecting fixture loading, npm v3 parsing, findings assembly, and comparison with zero cyclic imports, wired runnable demo scan/compare CLI subcommands with strict stdout JSON / stderr diagnostics separation and protocol exit codes, rejected fixture fallback on normal scan inputs, and documented exact demo commands in docs/BUILD.md.",
+  "changed": [
+    "Cargo.toml",
+    "Cargo.lock",
+    "crates/core/Cargo.toml",
+    "crates/core/src/compare.rs",
+    "crates/core/src/lib.rs",
+    "crates/engine/Cargo.toml",
+    "crates/engine/src/lib.rs",
+    "crates/cli/Cargo.toml",
+    "crates/cli/src/main.rs",
+    "crates/cli/tests/demo_cli.rs",
+    "docs/BUILD.md"
+  ],
+  "checks": [
+    "macOS 15.7.7 arm64: cargo test --workspace --offline — PASS with zero warnings (core 6 unit + 2 offline_cases, parsers 5 npm_v3, cli 3 demo_cli subprocess tests against examples/scan-cases/expected.json, desktop 1 get_app_info).",
+    "macOS 15.7.7 arm64: ./target/debug/philon-radar demo scan --case B --format human, demo compare --from A --to B --format human, demo compare --from B --to D --format human (exit=3), and stdout JSON redirection check — PASS offline."
+  ],
+  "gaps": [
+    "cargo-clippy is not installed in this host's rustup toolchain; run clippy in CI (.github/workflows/ci-smoke.yml) or after installing the clippy component.",
+    "Real repository scanning (philon-radar scan) is intentionally a non-fixture stub until step 08+."
+  ],
+  "next": "Begin step 06 (prompts/06-design-foundation.md) to build design tokens, accessible UI primitives, responsive window shell, and dev-only component gallery.",
+  "blocker": ""
+}
