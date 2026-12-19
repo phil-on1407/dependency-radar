@@ -1,8 +1,16 @@
-import { useMemo, useState } from "react";
-import type { AppInfo } from "@philon-radar/contracts";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import type {
+  AppInfo,
+  ComparisonReport,
+  ProtocolEnvelope,
+  ScanReport,
+} from "@philon-radar/contracts";
 import {
+  AlertTriangleIcon,
   AppShell,
   Button,
+  Callout,
+  CheckCircleIcon,
   CompareIcon,
   ComponentGallery,
   DependenciesIcon,
@@ -10,51 +18,125 @@ import {
   FindingsIcon,
   InfoIcon,
   OverviewIcon,
+  PackageIcon,
   ReportsIcon,
+  SearchInput,
   SettingsIcon,
   StatusBadge,
   UpgradeIcon,
   type NavItem,
   type ThemeMode,
 } from "@philon-radar/ui";
-import { tauriBridge, type DesktopBridge } from "./bridge.js";
-import { useEffect } from "react";
+import { tauriBridge, type DemoCaseId, type DesktopBridge } from "./bridge.js";
+import {
+  buildDemoTreeRows,
+  CASE_LABELS,
+  findPrimaryAdvisoryLabel,
+  findRetryableLookupKey,
+  type DemoTreeRow,
+} from "./demo-model.js";
+import "./styles/demo.css";
+
+type NavViewId =
+  | "overview"
+  | "dependencies"
+  | "findings"
+  | "upgrade"
+  | "compare"
+  | "reports"
+  | "settings"
+  | "credits";
+
+const DEMO_CASES: readonly DemoCaseId[] = ["A", "B", "C", "D"];
 
 export interface AppProps {
   bridge?: DesktopBridge;
 }
 
+function parseInitialDevFlag(name: string): string | null {
+  if (!import.meta.env.DEV || typeof window === "undefined") return null;
+  return new URLSearchParams(window.location.search).get(name);
+}
+
+function parseCaseParam(value: string | null, fallback: DemoCaseId): DemoCaseId {
+  if (value === "A" || value === "B" || value === "C" || value === "D") return value;
+  return fallback;
+}
+
 export function App({ bridge = tauriBridge }: AppProps) {
+  const showGallery = parseInitialDevFlag("gallery") === "1";
+
   const [info, setInfo] = useState<AppInfo | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [activeNav, setActiveNav] = useState<string>("overview");
-  const [inspectorOpen, setInspectorOpen] = useState<boolean>(true);
+  const [infoError, setInfoError] = useState<string | null>(null);
   const [theme, setTheme] = useState<ThemeMode>(() => {
-    if (import.meta.env.DEV && typeof window !== "undefined") {
-      const param = new URLSearchParams(window.location.search).get("theme");
-      if (param === "light" || param === "dark" || param === "system") return param;
-    }
+    const param = parseInitialDevFlag("theme");
+    if (param === "light" || param === "dark" || param === "system") return param;
     return "system";
   });
 
-  const showGallery =
-    import.meta.env.DEV &&
-    typeof window !== "undefined" &&
-    new URLSearchParams(window.location.search).get("gallery") === "1";
+  const [sampleOpen, setSampleOpen] = useState<boolean>(
+    () => parseInitialDevFlag("sample") === "1",
+  );
+  const [activeNav, setActiveNav] = useState<NavViewId>(() => {
+    const view = parseInitialDevFlag("view");
+    if (
+      view === "overview" ||
+      view === "dependencies" ||
+      view === "findings" ||
+      view === "upgrade" ||
+      view === "compare" ||
+      view === "reports" ||
+      view === "settings" ||
+      view === "credits"
+    ) {
+      return view;
+    }
+    return "overview";
+  });
+  const [inspectorOpen, setInspectorOpen] = useState<boolean>(true);
+
+  const [activeCase, setActiveCase] = useState<DemoCaseId>(() =>
+    parseCaseParam(parseInitialDevFlag("case"), "B"),
+  );
+  const [compareFrom, setCompareFrom] = useState<DemoCaseId>(() =>
+    parseCaseParam(parseInitialDevFlag("from"), "A"),
+  );
+  const [compareTo, setCompareTo] = useState<DemoCaseId>(() =>
+    parseCaseParam(parseInitialDevFlag("to"), "B"),
+  );
+
+  const [scanEnvelope, setScanEnvelope] = useState<ProtocolEnvelope<ScanReport> | null>(null);
+  const [baselineEnvelope, setBaselineEnvelope] = useState<ProtocolEnvelope<ScanReport> | null>(
+    null,
+  );
+  const [compareEnvelope, setCompareEnvelope] = useState<ProtocolEnvelope<ComparisonReport> | null>(
+    null,
+  );
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [loading, setLoading] = useState<boolean>(false);
+  const [announcement, setAnnouncement] = useState<string>("");
+
+  const [searchQuery, setSearchQuery] = useState<string>("");
+  const [scopeFilter, setScopeFilter] = useState<"all" | "Runtime" | "Dev / CI">("all");
+  // Retain selection by stable route identity across A/B/C/D and view switches.
+  const [selectedRowKey, setSelectedRowKey] = useState<string>("path:report-builder:lodash");
+  const [walkthroughOpen, setWalkthroughOpen] = useState<boolean>(true);
+
+  const searchRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
-    let active = true;
+    let mounted = true;
     bridge
       .getAppInfo()
-      .then((result) => {
-        if (active) {
-          setInfo(result);
-          setError(null);
+      .then((res) => {
+        if (mounted) {
+          setInfo(res);
+          setInfoError(null);
         }
       })
       .catch((err: unknown) => {
-        if (active) {
-          setError(
+        if (mounted) {
+          setInfoError(
             err instanceof Error
               ? err.message
               : "Failed to read application version from Rust backend.",
@@ -62,110 +144,1014 @@ export function App({ bridge = tauriBridge }: AppProps) {
         }
       });
     return () => {
-      active = false;
+      mounted = false;
     };
   }, [bridge]);
+
+  const loadSampleData = useCallback(
+    async (
+      targetCase: DemoCaseId,
+      fromCase: DemoCaseId,
+      toCase: DemoCaseId,
+      retryKey?: string,
+    ) => {
+      setLoading(true);
+      setLoadError(null);
+      try {
+        const [scanRes, baseRes, cmpRes] = await Promise.all([
+          bridge.demoScan(targetCase, retryKey),
+          bridge.demoScan(fromCase),
+          bridge.demoCompare(fromCase, toCase),
+        ]);
+        setScanEnvelope(scanRes);
+        setBaselineEnvelope(baseRes);
+        setCompareEnvelope(cmpRes);
+        if (retryKey) {
+          const stillFailed = findRetryableLookupKey(scanRes);
+          setAnnouncement(
+            stillFailed
+              ? `Retried ${retryKey}. Lookup still timed out; finding remains unverified.`
+              : `Retried ${retryKey}. Lookup completed.`,
+          );
+        } else {
+          setAnnouncement(
+            `Loaded sample snapshot ${targetCase}. ${
+              scanRes.coverage.complete
+                ? "Coverage complete."
+                : "Coverage incomplete; previous finding remains unverified."
+            }`,
+          );
+        }
+      } catch (err: unknown) {
+        setLoadError(err instanceof Error ? err.message : "Failed to load offline sample data.");
+      } finally {
+        setLoading(false);
+      }
+    },
+    [bridge],
+  );
+
+  useEffect(() => {
+    if (!sampleOpen || showGallery) return;
+    void loadSampleData(activeCase, compareFrom, compareTo);
+  }, [sampleOpen, showGallery, activeCase, compareFrom, compareTo, loadSampleData]);
+
+  // Platform Find shortcut (Cmd/Ctrl+F) focuses search inside Dependencies view.
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "f") {
+        if (sampleOpen && activeNav === "dependencies" && searchRef.current) {
+          event.preventDefault();
+          searchRef.current.focus();
+        }
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [sampleOpen, activeNav]);
+
+  const treeRows = useMemo(
+    () => (scanEnvelope ? buildDemoTreeRows(scanEnvelope) : []),
+    [scanEnvelope],
+  );
+
+  const baselineRows = useMemo(
+    () => (baselineEnvelope ? buildDemoTreeRows(baselineEnvelope) : []),
+    [baselineEnvelope],
+  );
+
+  const filteredTreeRows = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return treeRows.filter((row) => {
+      if (row.depth === 0 && q.length === 0 && scopeFilter === "all") return true;
+      if (scopeFilter !== "all" && row.scope !== scopeFilter) return false;
+      if (!q) return true;
+      return (
+        row.packageName.toLowerCase().includes(q) ||
+        row.version.toLowerCase().includes(q) ||
+        (row.directParent?.toLowerCase().includes(q) ?? false) ||
+        (row.advisoryId?.toLowerCase().includes(q) ?? false) ||
+        row.advisoryAliases.some((a) => a.toLowerCase().includes(q))
+      );
+    });
+  }, [treeRows, searchQuery, scopeFilter]);
+
+  const selectedRow: DemoTreeRow | null = useMemo(() => {
+    return (
+      treeRows.find((r) => r.key === selectedRowKey) ??
+      treeRows.find((r) => r.status === "affected") ??
+      treeRows.find((r) => r.status === "unverified") ??
+      treeRows.find((r) => r.depth === 2) ??
+      treeRows[0] ??
+      null
+    );
+  }, [treeRows, selectedRowKey]);
+
+  const retryableKey = scanEnvelope ? findRetryableLookupKey(scanEnvelope) : null;
+  const compareRetryableKey =
+    compareEnvelope ? findRetryableLookupKey(compareEnvelope as unknown as ProtocolEnvelope<ScanReport>) : null;
+  const activeRetryKey =
+    activeNav === "compare" ? (compareRetryableKey ?? retryableKey) : retryableKey;
+
+  const affectedCount = scanEnvelope?.payload.counts.advisoryGroups;
+  const affectedRouteCount = scanEnvelope?.payload.counts.affectedRoutes ?? 0;
+  const unknownRouteCount = scanEnvelope?.payload.counts.unknownRoutes ?? 0;
+  const navBadge = typeof affectedCount === "number" ? affectedCount : undefined;
 
   const navItems: readonly NavItem[] = useMemo(
     () => [
       { id: "overview", label: "Overview", icon: <OverviewIcon size={16} /> },
       { id: "dependencies", label: "Dependencies", icon: <DependenciesIcon size={16} /> },
-      { id: "findings", label: "Findings", icon: <FindingsIcon size={16} /> },
+      {
+        id: "findings",
+        label: "Findings",
+        icon: <FindingsIcon size={16} />,
+        badge: sampleOpen ? navBadge : undefined,
+      },
       { id: "upgrade", label: "Upgrade plan", icon: <UpgradeIcon size={16} /> },
       { id: "compare", label: "Compare", icon: <CompareIcon size={16} /> },
       { id: "reports", label: "Reports", icon: <ReportsIcon size={16} /> },
       { id: "settings", label: "Settings", icon: <SettingsIcon size={16} />, footer: true },
       { id: "credits", label: "About & Credits", icon: <InfoIcon size={16} />, footer: true },
     ],
-    [],
+    [sampleOpen, navBadge],
   );
 
-  const inspectorContent = (
-    <div style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
-      <p style={{ margin: 0, fontSize: "13px", color: "var(--radar-subtle)" }}>
-        Select a package or finding to inspect its parent path, advisory evidence, and next step.
-      </p>
-      {info && (
-        <dl
-          className="radar-mono"
-          style={{
-            margin: 0,
-            display: "grid",
-            gridTemplateColumns: "auto 1fr",
-            gap: "6px 12px",
-            fontSize: "12px",
-          }}
-        >
-          <dt style={{ color: "var(--radar-subtle)" }}>Version</dt>
-          <dd data-testid="app-version" style={{ margin: 0 }}>
-            {info.version}
-          </dd>
-          <dt style={{ color: "var(--radar-subtle)" }}>Namespace</dt>
-          <dd style={{ margin: 0 }}>{info.brand.namespace}</dd>
-          <dt style={{ color: "var(--radar-subtle)" }}>Protocol</dt>
-          <dd style={{ margin: 0 }}>v{info.protocolSchemaVersion}</dd>
-          <dt style={{ color: "var(--radar-subtle)" }}>Mode</dt>
-          <dd style={{ margin: 0 }}>{info.localOnlyDefault ? "Local-only" : "Custom"}</dd>
-        </dl>
-      )}
-      {error && (
-        <p role="alert" style={{ margin: 0, fontSize: "13px", color: "var(--radar-critical)" }}>
-          {error}
+  const handleOpenSample = () => {
+    setSampleOpen(true);
+    setActiveCase("B");
+    setCompareFrom("A");
+    setCompareTo("B");
+    setSelectedRowKey("path:report-builder:lodash");
+    setActiveNav("overview");
+    setInspectorOpen(true);
+  };
+
+  const handleRetryLookup = () => {
+    const target = activeRetryKey ?? "npm/lodash@4.17.21";
+    const targetCase: DemoCaseId = activeNav === "compare" ? compareTo : activeCase;
+    void loadSampleData(targetCase, compareFrom, compareTo, target);
+  };
+
+  const handleRowKeyDown = (
+    event: React.KeyboardEvent<HTMLButtonElement>,
+    rows: readonly DemoTreeRow[],
+    index: number,
+  ) => {
+    if (event.key === "ArrowDown") {
+      event.preventDefault();
+      const next = rows[Math.min(rows.length - 1, index + 1)];
+      if (next) {
+        setSelectedRowKey(next.key);
+        const btn = document.querySelector<HTMLButtonElement>(`[data-row-key="${next.key}"]`);
+        btn?.focus();
+      }
+    } else if (event.key === "ArrowUp") {
+      event.preventDefault();
+      const prev = rows[Math.max(0, index - 1)];
+      if (prev) {
+        setSelectedRowKey(prev.key);
+        const btn = document.querySelector<HTMLButtonElement>(`[data-row-key="${prev.key}"]`);
+        btn?.focus();
+      }
+    } else if (event.key === "Enter") {
+      event.preventDefault();
+      const current = rows[index];
+      if (current) {
+        setSelectedRowKey(current.key);
+        setInspectorOpen(true);
+      }
+    }
+  };
+
+  // Inspector follows docs/design/UI.md ordering strictly.
+  const inspectorContent = (() => {
+    if (!sampleOpen) {
+      return (
+        <div style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
+          <p style={{ margin: 0, fontSize: "13px", color: "var(--radar-subtle)" }}>
+            Open the isolated offline sample to inspect dependency paths, advisory evidence, and
+            snapshot comparisons.
+          </p>
+          {info && (
+            <dl className="demo-inspector-dl radar-mono" style={{ fontSize: "12px" }}>
+              <dt>Version</dt>
+              <dd data-testid="app-version">{info.version}</dd>
+              <dt>Namespace</dt>
+              <dd>{info.brand.namespace}</dd>
+              <dt>Protocol</dt>
+              <dd>v{info.protocolSchemaVersion}</dd>
+              <dt>Mode</dt>
+              <dd>{info.localOnlyDefault ? "Local-only" : "Custom"}</dd>
+            </dl>
+          )}
+          {infoError && (
+            <p role="alert" style={{ margin: 0, fontSize: "13px", color: "var(--radar-critical)" }}>
+              {infoError}
+            </p>
+          )}
+        </div>
+      );
+    }
+
+    if (!scanEnvelope || !selectedRow) {
+      return (
+        <p style={{ margin: 0, fontSize: "13px", color: "var(--radar-subtle)" }}>
+          {loading ? "Loading sample snapshot…" : "Select a dependency path to inspect evidence."}
         </p>
-      )}
-    </div>
+      );
+    }
+
+    const isUnverifiedView =
+      (activeNav === "compare" && compareEnvelope && !compareEnvelope.coverage.complete) ||
+      selectedRow.status === "unverified";
+
+    const advisoryDisplay = selectedRow.advisoryAliases[0] ?? selectedRow.advisoryId ?? findPrimaryAdvisoryLabel(scanEnvelope);
+
+    return (
+      <div style={{ display: "flex", flexDirection: "column", gap: "14px" }}>
+        <div>
+          <div
+            className="radar-mono"
+            style={{ fontSize: "18px", lineHeight: "24px", fontWeight: 600 }}
+          >
+            {selectedRow.packageName}@{selectedRow.version}
+          </div>
+          <div style={{ marginTop: "8px", display: "flex", gap: "6px", flexWrap: "wrap" }}>
+            {isUnverifiedView ? (
+              <StatusBadge tone="warning" icon={<AlertTriangleIcon size={13} />}>
+                Unverified
+              </StatusBadge>
+            ) : selectedRow.status === "affected" ? (
+              <StatusBadge tone="critical">Affected</StatusBadge>
+            ) : selectedRow.status === "patched" ? (
+              <StatusBadge tone="success" icon={<CheckCircleIcon size={13} />}>
+                Patched
+              </StatusBadge>
+            ) : (
+              <StatusBadge tone="unknown">No direct match</StatusBadge>
+            )}
+          </div>
+        </div>
+
+        <div>
+          <div className="radar-mono" style={{ color: "var(--radar-primary)", fontWeight: 600, fontSize: "13px" }}>
+            {advisoryDisplay}
+          </div>
+          <p style={{ margin: "6px 0 0", fontSize: "13px", color: "var(--radar-subtle)" }}>
+            {isUnverifiedView
+              ? "The previous result stays visible until every affected path has been checked."
+              : "Synthetic training record for the npm lodash template advisory (GHSA-35jh-r3h4-6jhm)."}
+          </p>
+        </div>
+
+        <dl className="demo-inspector-dl">
+          <dt>Parent</dt>
+          <dd className="radar-mono">{selectedRow.directParent ?? selectedRow.packageName}</dd>
+          <dt>Scope</dt>
+          <dd>{selectedRow.scope}</dd>
+          {isUnverifiedView ? (
+            <>
+              <dt>Lookup</dt>
+              <dd style={{ color: "var(--radar-warning)" }}>Timed out</dd>
+              <dt>Missing key</dt>
+              <dd className="radar-mono" style={{ fontSize: "12px" }}>
+                {activeRetryKey ?? selectedRow.queryKey ?? "npm/lodash@4.17.21"}
+              </dd>
+              <dt>Affected paths</dt>
+              <dd>Unknown</dd>
+            </>
+          ) : (
+            <>
+              <dt>Installed locally</dt>
+              <dd>Not checked</dd>
+              <dt>Patched for CVE</dt>
+              <dd className="radar-mono">{selectedRow.fixedVersion ?? "4.17.21"}</dd>
+            </>
+          )}
+        </dl>
+
+        <div>
+          <div style={{ fontSize: "13px", fontWeight: 600, marginBottom: "4px" }}>
+            {isUnverifiedView ? "Why this is unverified" : "What to check"}
+          </div>
+          <p style={{ margin: 0, fontSize: "13px", color: "var(--radar-subtle)" }}>
+            {isUnverifiedView
+              ? "Both paths share one lookup key. A timeout leaves both results unknown, even when the lockfile changed."
+              : "Check whether this dependency processes untrusted input. Lockfile presence alone does not prove runtime exposure."}
+          </p>
+        </div>
+
+        <div>
+          <div style={{ fontSize: "13px", fontWeight: 600, marginBottom: "4px" }}>
+            {isUnverifiedView ? "Next step" : "Suggested action"}
+          </div>
+          <p style={{ margin: 0, fontSize: "13px", color: "var(--radar-subtle)" }}>
+            {isUnverifiedView
+              ? "Retry the missing lookup before closing the finding."
+              : selectedRow.status === "affected"
+                ? "Compare with snapshot C after updating the remaining parent path."
+                : "Verify installed copies separately after confirming the lockfile."}
+          </p>
+        </div>
+
+        {selectedRow.referenceUrl && (
+          <div style={{ fontSize: "12px", color: "var(--radar-subtle)" }}>
+            Source:{" "}
+            <a
+              href={selectedRow.referenceUrl}
+              target="_blank"
+              rel="noreferrer"
+              style={{ color: "var(--radar-primary)" }}
+            >
+              {selectedRow.referenceUrl}
+            </a>
+          </div>
+        )}
+
+        <div style={{ marginTop: "auto", paddingTop: "8px" }}>
+          {isUnverifiedView ? (
+            <Button
+              variant="primary"
+              style={{ width: "100%" }}
+              onClick={handleRetryLookup}
+              disabled={loading}
+            >
+              Retry lookup
+            </Button>
+          ) : (
+            <Button
+              variant="secondary"
+              style={{ width: "100%" }}
+              onClick={() => {
+                setCompareFrom("B");
+                setCompareTo("C");
+                setActiveNav("compare");
+              }}
+            >
+              Compare B with C
+            </Button>
+          )}
+        </div>
+      </div>
+    );
+  })();
+
+  const toolbarPrimary = showGallery ? undefined : !sampleOpen ? (
+    <Button variant="primary" onClick={handleOpenSample}>
+      Open sample
+    </Button>
+  ) : activeRetryKey && (activeNav === "compare" || activeCase === "D") ? (
+    <Button variant="primary" onClick={handleRetryLookup} disabled={loading}>
+      Retry lookup
+    </Button>
+  ) : (
+    <Button
+      variant="primary"
+      onClick={() => void loadSampleData(activeCase, compareFrom, compareTo)}
+      disabled={loading}
+    >
+      Rescan
+    </Button>
   );
 
-  return (
-    <AppShell
-      brandName={info ? info.brand.displayName : "Dependency Radar"}
-      navItems={navItems}
-      activeNavId={activeNav}
-      onSelectNav={setActiveNav}
-      toolbarTitle={showGallery ? "Component gallery (dev only)" : "Dependency Radar"}
-      toolbarMeta={<StatusBadge tone="unknown">Local-only shell</StatusBadge>}
-      primaryAction={
-        <Button variant="primary" onClick={() => setInspectorOpen(true)}>
-          Show details
-        </Button>
-      }
-      inspectorTitle="Details"
-      inspectorContent={inspectorContent}
-      inspectorOpen={inspectorOpen}
-      onInspectorOpenChange={setInspectorOpen}
-      statusLeft={<span>Local-only mode · No outbound requests</span>}
-      statusRight={
-        <span>
-          {info ? `v${info.version}` : "Shell"}
-        </span>
-      }
-      theme={theme}
-      onThemeChange={setTheme}
-    >
-      {showGallery ? (
-        <ComponentGallery />
-      ) : activeNav === "credits" ? (
+  const statusLeft = !sampleOpen ? (
+    <span>Local-only mode · No outbound requests</span>
+  ) : !scanEnvelope?.coverage.complete ||
+    (activeNav === "compare" && compareEnvelope && !compareEnvelope.coverage.complete) ? (
+    <>
+      <span style={{ display: "inline-flex", alignItems: "center", gap: "6px", color: "var(--radar-warning)", fontWeight: 600 }}>
+        <span className="demo-status-dot" style={{ background: "var(--radar-warning)" }} />
+        Partial coverage
+      </span>
+      <span>
+        {scanEnvelope?.coverage.checkedCount ?? 0} of {scanEnvelope?.coverage.denominator ?? 1} lookup keys checked
+      </span>
+    </>
+  ) : (
+    <>
+      <span style={{ display: "inline-flex", alignItems: "center", gap: "6px" }}>
+        <span className="demo-status-dot" style={{ background: "var(--radar-success)" }} />
+        Sample mode
+      </span>
+      <span>
+        {affectedRouteCount === 0
+          ? "No remaining affected paths in this lockfile"
+          : `${affectedRouteCount} affected path(s) in scope`}
+      </span>
+    </>
+  );
+
+  const renderMainContent = () => {
+    if (showGallery) return <ComponentGallery />;
+
+    if (activeNav === "credits") {
+      return (
         <div style={{ maxWidth: "620px", display: "flex", flexDirection: "column", gap: "12px" }}>
-          <h1 style={{ margin: 0, fontSize: "22px", lineHeight: "30px" }}>About &amp; Credits</h1>
-          <p style={{ margin: 0, fontSize: "14px", color: "var(--radar-subtle)" }}>
+          <h1 className="demo-heading">About &amp; Credits</h1>
+          <p className="demo-subtitle" style={{ marginBottom: 0 }}>
             Local-first dependency scanner. No account, paid service, or AI key is required.
           </p>
+          {info && (
+            <p className="radar-mono" style={{ margin: 0, fontSize: "13px", color: "var(--radar-subtle)" }}>
+              {info.brand.displayName} v{info.version} · {info.brand.license} · Protocol v
+              {info.protocolSchemaVersion}
+            </p>
+          )}
           <p style={{ margin: 0, fontSize: "14px" }}>
             Created by <a href="https://philon.net">Phil On</a> ·{" "}
             <a href="https://ko-fi.com/philon1988">Support on Ko-fi</a>
           </p>
         </div>
-      ) : (
-        <EmptyState
-          title={info ? info.brand.displayName : "Dependency Radar"}
-          description="Local-first dependency scanner shell is ready. The interactive offline demo (A, B, C, D) is wired in step 07."
+      );
+    }
+
+    if (activeNav === "settings") {
+      return (
+        <div style={{ maxWidth: "620px", display: "flex", flexDirection: "column", gap: "12px" }}>
+          <h1 className="demo-heading">Settings</h1>
+          <p className="demo-subtitle">
+            Local-only mode is active by default. No advisory requests or AI calls are sent.
+          </p>
+          <Callout
+            title="Offline sample isolation"
+            description="Sample scenarios A, B, C, and D use synthetic fixture data and are never stored in real project history."
+          />
+        </div>
+      );
+    }
+
+    if (!sampleOpen) {
+      return (
+        <div style={{ maxWidth: "680px" }}>
+          <h1 className="demo-heading">Dependency Radar</h1>
+          <p className="demo-subtitle">
+            Follow a transitive finding to the direct parent you control, review the evidence, and
+            verify the next snapshot locally.
+          </p>
+          <EmptyState
+            title="No project open"
+            description="Start with the deterministic offline sample (A, B, C, D) to walk through remaining paths, lockfile resolution, and incomplete lookup handling. Real repository scanning begins in step 08."
+            action={
+              <Button variant="primary" onClick={handleOpenSample}>
+                Open sample
+              </Button>
+            }
+          />
+        </div>
+      );
+    }
+
+    if (loadError) {
+      return (
+        <Callout
+          tone="critical"
+          title="Unable to load sample data"
+          description={loadError}
           action={
-            <Button variant="primary" onClick={() => setInspectorOpen(true)}>
-              Inspect version info
+            <Button
+              variant="secondary"
+              onClick={() => void loadSampleData(activeCase, compareFrom, compareTo)}
+            >
+              Retry
             </Button>
           }
         />
-      )}
+      );
+    }
+
+    const walkthrough = walkthroughOpen ? (
+      <div className="demo-walkthrough">
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+          <strong>Offline walkthrough</strong>
+          <Button
+            variant="ghost"
+            style={{ fontSize: "12px", minHeight: "24px", padding: "0 8px" }}
+            onClick={() => setWalkthroughOpen(false)}
+          >
+            Dismiss
+          </Button>
+        </div>
+        <ol>
+          <li>Start in snapshot B and inspect <code>report-builder</code> (the remaining affected path).</li>
+          <li>Open Compare and select B → C to verify lockfile-only resolution.</li>
+          <li>Switch to B → D (or snapshot D) to confirm a timeout stays <strong>Unverified</strong>.</li>
+        </ol>
+      </div>
+    ) : null;
+
+    const snapshotPicker = (
+      <div className="demo-picker-group" style={{ maxWidth: "240px" }}>
+        <label htmlFor="sample-snapshot-select" className="demo-picker-label">
+          Active snapshot
+        </label>
+        <select
+          id="sample-snapshot-select"
+          className="radar-select"
+          value={activeCase}
+          onChange={(e) => setActiveCase(e.target.value as DemoCaseId)}
+        >
+          {DEMO_CASES.map((c) => (
+            <option key={c} value={c}>
+              {CASE_LABELS[c]}
+            </option>
+          ))}
+        </select>
+      </div>
+    );
+
+    if (activeNav === "overview") {
+      const isIncomplete = scanEnvelope ? !scanEnvelope.coverage.complete : false;
+      return (
+        <div style={{ maxWidth: "820px" }}>
+          <h1 className="demo-heading">Overview</h1>
+          <p className="demo-subtitle">
+            Synthetic offline sample for <code>shop-demo</code> · Snapshot {CASE_LABELS[activeCase]}.
+          </p>
+
+          <div className="demo-toolbar-controls">{snapshotPicker}</div>
+
+          {isIncomplete ? (
+            <Callout
+              tone="warning"
+              icon={<AlertTriangleIcon size={16} />}
+              title="1 version could not be checked. The previous finding remains unverified."
+              description={`Lookup timed out for ${retryableKey ?? "npm/lodash@4.17.21"}. Both paths remain unknown until the lookup completes.`}
+              action={
+                <Button variant="secondary" onClick={handleRetryLookup}>
+                  Retry lookup
+                </Button>
+              }
+            />
+          ) : affectedRouteCount > 0 ? (
+            <Callout
+              tone="critical"
+              title={`${affectedRouteCount} of 2 paths still uses an affected version`}
+              description="Inspect the remaining parent path in Dependencies or compare snapshots."
+              action={
+                <Button
+                  variant="primary"
+                  onClick={() => {
+                    setSelectedRowKey("path:report-builder:lodash");
+                    setActiveNav("dependencies");
+                    setInspectorOpen(true);
+                  }}
+                >
+                  Review findings
+                </Button>
+              }
+            />
+          ) : (
+            <Callout
+              tone="success"
+              icon={<CheckCircleIcon size={16} />}
+              title="No matches in the checked packages"
+              description="Resolved in this lockfile. Installed copies have not been checked."
+              action={
+                <Button variant="secondary" onClick={() => setActiveNav("dependencies")}>
+                  View coverage
+                </Button>
+              }
+            />
+          )}
+
+          <div className="demo-overview-grid">
+            <div className="demo-stat">
+              <div className="demo-stat-label">Advisory groups</div>
+              <div className="demo-stat-value">
+                {scanEnvelope?.payload.counts.advisoryGroups === null
+                  ? "Unknown"
+                  : (scanEnvelope?.payload.counts.advisoryGroups ?? "—")}
+              </div>
+            </div>
+            <div className="demo-stat">
+              <div className="demo-stat-label">Affected paths</div>
+              <div className="demo-stat-value">{affectedRouteCount}</div>
+            </div>
+            <div className="demo-stat">
+              <div className="demo-stat-label">Unknown paths</div>
+              <div className="demo-stat-value">{unknownRouteCount}</div>
+            </div>
+            <div className="demo-stat">
+              <div className="demo-stat-label">Physical copies</div>
+              <div className="demo-stat-value">
+                {scanEnvelope?.payload.counts.physicalOccurrences ?? "—"}
+              </div>
+            </div>
+          </div>
+
+          {walkthrough}
+        </div>
+      );
+    }
+
+    if (activeNav === "dependencies" || activeNav === "findings") {
+      const visibleRows =
+        activeNav === "findings"
+          ? filteredTreeRows.filter((r) => r.status === "affected" || r.status === "unverified")
+          : filteredTreeRows;
+
+      return (
+        <div style={{ maxWidth: "860px" }}>
+          <h1 className="demo-heading">
+            {activeNav === "findings" ? "Findings" : "Dependencies"}
+          </h1>
+          <p className="demo-subtitle">
+            {activeNav === "findings"
+              ? "Prioritized advisory matches and unverified lookups for the selected snapshot."
+              : "Follow a dependency from the project root to the version in use."}
+          </p>
+
+          <div className="demo-toolbar-controls">
+            <SearchInput
+              inputRef={searchRef}
+              aria-label="Find a package, version or advisory"
+              placeholder="Find a package, version or advisory"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+            />
+            <select
+              aria-label="Filter by scope"
+              className="radar-select"
+              value={scopeFilter}
+              onChange={(e) => setScopeFilter(e.target.value as "all" | "Runtime" | "Dev / CI")}
+            >
+              <option value="all">All scopes</option>
+              <option value="Runtime">Runtime</option>
+              <option value="Dev / CI">Dev / CI</option>
+            </select>
+            <select
+              aria-label="Active snapshot"
+              className="radar-select"
+              value={activeCase}
+              onChange={(e) => setActiveCase(e.target.value as DemoCaseId)}
+            >
+              {DEMO_CASES.map((c) => (
+                <option key={c} value={c}>
+                  {CASE_LABELS[c]}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          {scanEnvelope && !scanEnvelope.coverage.complete && (
+            <div style={{ marginBottom: "14px" }}>
+              <Callout
+                tone="warning"
+                icon={<AlertTriangleIcon size={16} />}
+                title="1 version could not be checked. The previous finding remains unverified."
+                description={`Failed lookup key: ${retryableKey ?? "npm/lodash@4.17.21"} (timeout).`}
+                action={
+                  <Button variant="secondary" onClick={handleRetryLookup}>
+                    Retry lookup
+                  </Button>
+                }
+              />
+            </div>
+          )}
+
+          {visibleRows.length === 0 ? (
+            <EmptyState
+              title="No matching results"
+              description={
+                activeNav === "findings" && scanEnvelope?.coverage.complete
+                  ? "No matches in the checked packages."
+                  : "Adjust the search query or scope filter to inspect other paths."
+              }
+              action={
+                <Button
+                  variant="secondary"
+                  onClick={() => {
+                    setSearchQuery("");
+                    setScopeFilter("all");
+                  }}
+                >
+                  Clear filters
+                </Button>
+              }
+            />
+          ) : (
+            <div className="demo-table" role="listbox" aria-label="Dependency paths">
+              <div className="demo-table-header" aria-hidden="true">
+                <span>Package</span>
+                <span>Version</span>
+                <span>Scope</span>
+                <span>This advisory</span>
+              </div>
+              {visibleRows.map((row, idx) => {
+                const isSelected = selectedRow?.key === row.key;
+                return (
+                  <button
+                    key={row.key}
+                    type="button"
+                    role="option"
+                    aria-selected={isSelected}
+                    data-row-key={row.key}
+                    className="demo-tree-row"
+                    onClick={() => {
+                      setSelectedRowKey(row.key);
+                      setInspectorOpen(true);
+                    }}
+                    onKeyDown={(e) => handleRowKeyDown(e, visibleRows, idx)}
+                  >
+                    <span
+                      className="demo-tree-cell-name radar-mono"
+                      style={{ paddingLeft: `${row.depth * 20}px` }}
+                    >
+                      <PackageIcon size={15} style={{ flexShrink: 0, color: isSelected ? "var(--radar-primary)" : "var(--radar-subtle)" }} />
+                      <span style={{ color: isSelected ? "var(--radar-primary)" : "var(--radar-ink)", fontWeight: isSelected ? 600 : 400 }}>
+                        {row.packageName}
+                      </span>
+                    </span>
+                    <span className="radar-mono">{row.version}</span>
+                    <span style={{ color: "var(--radar-subtle)" }}>{row.scope}</span>
+                    <span>
+                      {row.status === "affected" ? (
+                        <StatusBadge tone="critical">Affected</StatusBadge>
+                      ) : row.status === "patched" ? (
+                        <StatusBadge tone="success">Patched</StatusBadge>
+                      ) : row.status === "unverified" ? (
+                        <StatusBadge tone="warning">Unverified</StatusBadge>
+                      ) : (
+                        <span style={{ color: "var(--radar-subtle)" }}>—</span>
+                      )}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          )}
+
+          <div className="demo-summary-line">
+            <strong>2 paths to lodash</strong>
+            {scanEnvelope && !scanEnvelope.coverage.complete ? (
+              <span style={{ color: "var(--radar-warning)" }}>
+                {unknownRouteCount} path(s) unverified
+              </span>
+            ) : affectedRouteCount > 0 ? (
+              <span style={{ color: "var(--radar-critical)" }}>
+                {affectedRouteCount} path(s) still affected
+              </span>
+            ) : (
+              <span style={{ color: "var(--radar-success)" }}>
+                0 paths affected in this lockfile
+              </span>
+            )}
+          </div>
+
+          {walkthrough}
+        </div>
+      );
+    }
+
+    if (activeNav === "compare") {
+      const outcome = compareEnvelope?.payload.overallOutcome ?? "unverified";
+      const isUnverified = outcome === "unverified" || !compareEnvelope?.coverage.complete;
+      const isResolved = !isUnverified && outcome === "resolved_in_lockfile";
+
+      const baseLodashRows = baselineRows.filter((r) => r.depth === 2);
+      const targetLodashRows = treeRows.filter((r) => r.depth === 2);
+      const compareRows = targetLodashRows.map((target) => {
+        const before = baseLodashRows.find((b) => b.key === target.key);
+        return {
+          key: target.key,
+          label: `${target.directParent ?? ""} / ${target.packageName}`,
+          beforeVersion: before?.version ?? "—",
+          afterVersion: target.version,
+          status: isUnverified
+            ? ("unverified" as const)
+            : target.status === "affected"
+              ? ("still_affected" as const)
+              : ("patched" as const),
+        };
+      });
+
+      const calloutTone = isUnverified ? "warning" : isResolved ? "success" : "neutral";
+      const calloutTitle = isUnverified
+        ? "One version could not be checked"
+        : isResolved
+          ? "Resolved in this lockfile"
+          : `${compareEnvelope?.payload.groups[0]?.targetAffectedRoutes.length ?? 1} of 2 paths still uses the affected version`;
+      const calloutDesc = isUnverified
+        ? "1 version could not be checked. Both paths share one lookup key; the previous finding remains unverified."
+        : isResolved
+          ? "No remaining affected path for this advisory in this lockfile. Installed copies have not been checked."
+          : "The runtime path changed. The development tool still uses lodash 4.17.20.";
+
+      return (
+        <div style={{ maxWidth: "860px" }}>
+          <h1 className="demo-heading">Compare scans</h1>
+          <p className="demo-subtitle">
+            Compare the same project and advisory across two snapshots.
+          </p>
+
+          <div className="demo-compare-pickers">
+            <div className="demo-picker-group">
+              <label htmlFor="compare-from-select" className="demo-picker-label">
+                Baseline
+              </label>
+              <select
+                id="compare-from-select"
+                className="radar-select"
+                value={compareFrom}
+                onChange={(e) => setCompareFrom(e.target.value as DemoCaseId)}
+              >
+                {DEMO_CASES.map((c) => (
+                  <option key={c} value={c}>
+                    {CASE_LABELS[c]}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <Button
+              variant="icon"
+              aria-label="Swap comparison snapshots"
+              title="Swap baseline and target"
+              onClick={() => {
+                const prevFrom = compareFrom;
+                setCompareFrom(compareTo);
+                setCompareTo(prevFrom);
+                setActiveCase(prevFrom);
+              }}
+            >
+              <CompareIcon size={16} />
+            </Button>
+            <div className="demo-picker-group">
+              <label htmlFor="compare-to-select" className="demo-picker-label">
+                Compared with
+              </label>
+              <select
+                id="compare-to-select"
+                className="radar-select"
+                value={compareTo}
+                onChange={(e) => {
+                  const next = e.target.value as DemoCaseId;
+                  setCompareTo(next);
+                  setActiveCase(next);
+                }}
+              >
+                {DEMO_CASES.map((c) => (
+                  <option key={c} value={c}>
+                    {CASE_LABELS[c]}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+
+          <Callout
+            tone={calloutTone}
+            icon={
+              isUnverified ? (
+                <AlertTriangleIcon size={16} />
+              ) : isResolved ? (
+                <CheckCircleIcon size={16} />
+              ) : (
+                <CompareIcon size={16} />
+              )
+            }
+            title={calloutTitle}
+            description={calloutDesc}
+          />
+
+          <div
+            style={{
+              display: "flex",
+              alignItems: "center",
+              gap: "10px",
+              margin: "20px 0 12px",
+            }}
+          >
+            <h2 className="radar-mono" style={{ margin: 0, fontSize: "16px", fontWeight: 600 }}>
+              CVE-2021-23337
+            </h2>
+            {isUnverified ? (
+              <StatusBadge tone="warning">Unverified</StatusBadge>
+            ) : isResolved ? (
+              <StatusBadge tone="success">Resolved in lockfile</StatusBadge>
+            ) : (
+              <StatusBadge tone="critical">Remaining</StatusBadge>
+            )}
+          </div>
+
+          <div className="demo-table" role="listbox" aria-label="Compared dependency paths">
+            <div
+              className="demo-table-header"
+              style={{ gridTemplateColumns: "minmax(200px, 1.8fr) 128px 132px" }}
+              aria-hidden="true"
+            >
+              <span>Dependency path</span>
+              <span>Before → After</span>
+              <span>Result</span>
+            </div>
+            {compareRows.map((row) => {
+              const selected = selectedRow?.key === row.key;
+              return (
+                <button
+                  key={row.key}
+                  type="button"
+                  role="option"
+                  aria-selected={selected}
+                  className="demo-compare-row"
+                  onClick={() => {
+                    setSelectedRowKey(row.key);
+                    setInspectorOpen(true);
+                  }}
+                >
+                  <span className="demo-tree-cell-name radar-mono">
+                    <PackageIcon size={15} style={{ flexShrink: 0, color: selected ? "var(--radar-primary)" : "var(--radar-subtle)" }} />
+                    <span style={{ color: selected ? "var(--radar-primary)" : "var(--radar-ink)", fontWeight: selected ? 600 : 400 }}>
+                      {row.label}
+                    </span>
+                  </span>
+                  <span className="radar-mono" style={{ fontSize: "12px" }}>
+                    <span style={{ color: "var(--radar-subtle)" }}>{row.beforeVersion}</span>
+                    {" → "}
+                    <strong>{row.afterVersion}</strong>
+                  </span>
+                  <span>
+                    {row.status === "unverified" ? (
+                      <StatusBadge tone="warning">Unverified</StatusBadge>
+                    ) : row.status === "still_affected" ? (
+                      <StatusBadge tone="critical">Still affected</StatusBadge>
+                    ) : (
+                      <StatusBadge tone="success">Patched</StatusBadge>
+                    )}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+
+          <p style={{ marginTop: "14px", fontSize: "12px", color: "var(--radar-subtle)" }}>
+            {isUnverified
+              ? "Resolution is on hold until the lookup completes."
+              : "This comparison covers the lockfile. Installed copies are checked separately."}
+          </p>
+        </div>
+      );
+    }
+
+    return (
+      <EmptyState
+        title={activeNav === "upgrade" ? "Upgrade plan" : "Reports"}
+        description={
+          activeNav === "upgrade"
+            ? "Candidate parent upgrade planning is scheduled for step 22. Use Compare to inspect snapshot changes in the offline sample."
+            : "Portable JSON and Markdown export is scheduled for step 25. Use the CLI `demo scan --format json` command for machine-readable output today."
+        }
+        action={
+          <Button variant="secondary" onClick={() => setActiveNav("compare")}>
+            Open Compare
+          </Button>
+        }
+      />
+    );
+  };
+
+  return (
+    <AppShell
+      brandName={info ? info.brand.displayName : "Dependency Radar"}
+      projectName={sampleOpen ? "shop-demo" : undefined}
+      navItems={navItems}
+      activeNavId={activeNav}
+      onSelectNav={(id) => setActiveNav(id as NavViewId)}
+      toolbarTitle={
+        showGallery
+          ? "Component gallery (dev only)"
+          : sampleOpen
+            ? "shop-demo / package-lock.json"
+            : "Dependency Radar"
+      }
+      toolbarMeta={
+        sampleOpen ? (
+          <StatusBadge tone="sample">Sample project</StatusBadge>
+        ) : (
+          <StatusBadge tone="unknown">Local-only</StatusBadge>
+        )
+      }
+      primaryAction={toolbarPrimary}
+      inspectorTitle={
+        sampleOpen && (activeNav === "compare" && compareEnvelope && !compareEnvelope.coverage.complete)
+          ? "Coverage details"
+          : "Risk inspector"
+      }
+      inspectorContent={inspectorContent}
+      inspectorOpen={inspectorOpen}
+      onInspectorOpenChange={setInspectorOpen}
+      statusLeft={statusLeft}
+      statusRight={
+        <span>
+          {sampleOpen ? "npm / Lockfile v3" : info ? `v${info.version}` : "Local-only"}
+        </span>
+      }
+      theme={theme}
+      onThemeChange={setTheme}
+    >
+      <div className="sr-only" aria-live="polite" style={{ position: "absolute", width: "1px", height: "1px", overflow: "hidden", clip: "rect(0 0 0 0)" }}>
+        {announcement}
+      </div>
+      {renderMainContent()}
     </AppShell>
   );
 }

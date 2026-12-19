@@ -23,7 +23,7 @@ export interface NavItem {
 
 export interface AppShellProps {
   brandName?: string;
-  projectName?: string;
+  projectName?: string | undefined;
   navItems: readonly NavItem[];
   activeNavId: string;
   onSelectNav: (id: string) => void;

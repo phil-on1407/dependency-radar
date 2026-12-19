@@ -1,0 +1,32 @@
+{
+  "id": "07",
+  "status": "done",
+  "summary": "Delivered the first end-to-end offline desktop demo wired to the same philon-radar-engine Rust logic as the CLI: added restricted demo_scan and demo_compare Tauri commands with CLI/desktop normalized JSON parity test, dev-only Vite middleware invoking the compiled philon-radar binary with allowlisted case IDs, explicit Open sample entry, persistent Sample project label, snapshot picker starting at B with identity preservation across views, reference-aligned Dependencies/Compare/Risk Inspector views, actionable incomplete case D with Retry lookup and zero false resolution, and a collapsible 3-step offline walkthrough.",
+  "changed": [
+    "apps/desktop/src-tauri/Cargo.toml",
+    "apps/desktop/src-tauri/src/lib.rs",
+    "apps/desktop/src-tauri/tests/demo_parity.rs",
+    "apps/desktop/dev-cli-plugin.mjs",
+    "apps/desktop/vite.config.ts",
+    "apps/desktop/tsconfig.json",
+    "apps/desktop/src/bridge.ts",
+    "apps/desktop/src/demo-model.ts",
+    "apps/desktop/src/styles/demo.css",
+    "apps/desktop/src/App.tsx",
+    "apps/desktop/src/App.test.tsx",
+    "apps/desktop/src/DemoWorkflow.test.tsx",
+    "packages/ui/src/components/AppShell.tsx",
+    "eslint.config.mjs",
+    "Cargo.lock"
+  ],
+  "checks": [
+    "macOS 15.7.7 arm64: cargo test --workspace --offline — PASS with zero warnings (20/20 tests including apps/desktop/src-tauri/tests/demo_parity.rs verifying exact normalized JSON parity between philon-radar CLI and Tauri backend commands for A, B, C, D and A:B, B:C, B:D).",
+    "macOS 15.7.7 arm64: pnpm check:contracts && pnpm typecheck && pnpm lint:js && pnpm test:js && pnpm build:web — PASS (contracts 4/4, desktop 6/6 including DemoWorkflow.test.tsx keyboard journey B -> report-builder -> C -> D -> Retry lookup).",
+    "macOS 15.7.7 arm64 (headless Chrome against live Vite dev server backed by target/debug/philon-radar, sanitized captures in gitignored .local-review/step-07/): inspected explorer-b-1440x900-light.png, compare-ab-1440x900-dark.png, incomplete-bd-1440x900-light.png, and explorer-b-800x600-light.png against docs/design/01..03 references; zero API keys, zero network traffic, zero false resolution in D."
+  ],
+  "gaps": [
+    "Native Tauri desktop window launch captures (macOS WKWebView, Windows WebView2, Ubuntu WebKitGTK) and screen-reader verification remain pending interactive/native host runs."
+  ],
+  "next": "Milestone 01 complete (steps 01–07). Begin Milestone 02 at step 08 (prompts/08-discovery.md) to implement bounded read-only repository discovery.",
+  "blocker": ""
+}

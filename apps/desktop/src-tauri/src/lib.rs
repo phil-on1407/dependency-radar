@@ -1,4 +1,23 @@
-use philon_radar_core::{app_info, AppInfo};
+use std::path::PathBuf;
+use std::str::FromStr;
+
+use philon_radar_core::{
+    app_info, AppInfo, ComparisonReport, DemoCaseId, ProtocolEnvelope, ScanReport,
+};
+use philon_radar_engine::{run_demo_compare, run_demo_scan};
+
+fn resolve_fixtures_dir() -> Result<PathBuf, String> {
+    // Development workspace location (relative to apps/desktop/src-tauri).
+    let dev_candidate = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../../examples/scan-cases");
+    if dev_candidate.is_dir() {
+        return Ok(dev_candidate);
+    }
+    let cwd_candidate = PathBuf::from("examples/scan-cases");
+    if cwd_candidate.is_dir() {
+        return Ok(cwd_candidate);
+    }
+    Err("Sample fixture directory (examples/scan-cases) was not found.".to_string())
+}
 
 mod commands {
     use super::*;
@@ -8,15 +27,43 @@ mod commands {
     pub fn get_app_info() -> AppInfo {
         app_info()
     }
+
+    /// Runs a deterministic offline demo scan using the shared Rust engine.
+    /// Demo state is isolated from real project history and never accepts arbitrary repo paths.
+    #[tauri::command]
+    pub fn demo_scan(
+        case_id: String,
+        retry_key: Option<String>,
+    ) -> Result<ProtocolEnvelope<ScanReport>, String> {
+        let parsed = DemoCaseId::from_str(&case_id).map_err(|e| e.to_string())?;
+        let dir = resolve_fixtures_dir()?;
+        run_demo_scan(&dir, parsed, retry_key.as_deref()).map_err(|e| e.to_string())
+    }
+
+    /// Compares two deterministic offline demo cases using the shared Rust engine.
+    #[tauri::command]
+    pub fn demo_compare(
+        from_case: String,
+        to_case: String,
+    ) -> Result<ProtocolEnvelope<ComparisonReport>, String> {
+        let from_id = DemoCaseId::from_str(&from_case).map_err(|e| e.to_string())?;
+        let to_id = DemoCaseId::from_str(&to_case).map_err(|e| e.to_string())?;
+        let dir = resolve_fixtures_dir()?;
+        run_demo_compare(&dir, from_id, to_id).map_err(|e| e.to_string())
+    }
 }
 
-pub use commands::get_app_info;
+pub use commands::{demo_compare, demo_scan, get_app_info};
 
 /// Builds and runs the Tauri 2 desktop application.
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
-        .invoke_handler(tauri::generate_handler![commands::get_app_info])
+        .invoke_handler(tauri::generate_handler![
+            commands::get_app_info,
+            commands::demo_scan,
+            commands::demo_compare
+        ])
         .run(tauri::generate_context!())
         .expect("error while running Dependency Radar desktop application");
 }
@@ -31,5 +78,29 @@ mod tests {
         assert_eq!(info, app_info());
         assert_eq!(info.brand.display_name, "Dependency Radar");
         assert_eq!(info.brand.namespace, "philon-radar");
+    }
+
+    #[test]
+    fn demo_commands_return_isolated_sample_envelopes() {
+        let b = demo_scan("B".to_string(), None).expect("case B scan");
+        assert!(b.payload.scan.is_sample);
+        assert_eq!(b.payload.counts.affected_routes, 1);
+
+        let d = demo_scan("D".to_string(), None).expect("case D scan");
+        assert_eq!(d.payload.counts.advisory_groups, None);
+        assert!(!d.coverage.complete);
+
+        let cmp = demo_compare("B".to_string(), "D".to_string()).expect("B vs D compare");
+        assert!(!cmp.coverage.complete);
+        assert_eq!(
+            cmp.payload.overall_outcome,
+            philon_radar_core::ComparisonOutcome::Unverified
+        );
+    }
+
+    #[test]
+    fn demo_scan_rejects_unknown_case() {
+        let err = demo_scan("Z".to_string(), None).unwrap_err();
+        assert!(err.contains("Invalid demo case"));
     }
 }

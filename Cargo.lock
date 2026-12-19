@@ -2238,6 +2238,7 @@ name = "philon-radar-desktop"
 version = "0.1.0"
 dependencies = [
  "philon-radar-core",
+ "philon-radar-engine",
  "serde",
  "serde_json",
  "tauri",
