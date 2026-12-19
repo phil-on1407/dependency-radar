@@ -10,6 +10,7 @@ pub mod protocol;
 pub use advisory::{AdvisoryLookup, LookupError, LookupKey, LookupResult};
 pub use brand::{app_info, app_info_with_brand, AppInfo, BrandIdentity};
 pub use clock::{Clock, FixedClock, SystemClock};
+pub use compare::compare_scans;
 pub use consent::{
     authorize_outbound_keys, build_outbound_preview, validate_advisory_destination,
     ConsentDuration, ConsentError, ExcludedOutboundEntry, OutboundDecision, OutboundPreview,

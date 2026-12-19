@@ -38,6 +38,12 @@ Dependency Radar uses a shared Rust engine, a Tauri 2 desktop shell (React, Type
 | `cargo run -p philon-radar-cli -- demo compare --from A --to B --format human` | Compare fixture snapshots A → B (`remaining`) |
 | `cargo run -p philon-radar-cli -- demo compare --from B --to C --format json` | Compare fixture snapshots B → C (`resolved_in_lockfile`) |
 | `cargo run -p philon-radar-cli -- demo compare --from B --to D --format json` | Compare fixture snapshots B → D (`unverified`, exits with code `3`) |
+| `cargo run -p philon-radar-cli -- discover --path <repo> --format human` | Bounded read-only discovery preview (never mutates target) |
+| `cargo run -p philon-radar-cli -- scan --path <repo> --mode local-only --format json` | Offline local-only repository scan (advisories marked Not checked) |
+| `cargo run -p philon-radar-cli -- scan --path <repo> --mode offline-index --consent-file <outside-consent.json> --advisory-dataset <dataset.json> --db <radar.sqlite3> --format json` | Deterministic scan with external consent file and offline advisory dataset |
+| `cargo run -p philon-radar-cli -- explain --path <repo> --package <name> --format human` | Trace every physical copy and logical route for `<name>` |
+| `cargo run -p philon-radar-cli -- projects --db <radar.sqlite3> --format json` | List saved projects without exposing host paths |
+| `cargo run -p philon-radar-cli -- sources --format human` | Display default mode, allowlisted origins, and cache count |
 | `pnpm typecheck` | Run strict TypeScript type checks across all JS/TS packages |
 | `pnpm lint` | Run ESLint and `cargo clippy --workspace --all-targets -- -D warnings` |
 | `pnpm lint:js` | Run ESLint only |

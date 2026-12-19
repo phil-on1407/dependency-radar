@@ -6,11 +6,12 @@ use std::str::FromStr;
 use clap::{Parser, Subcommand, ValueEnum};
 use philon_radar_core::{
     app_info, ComparisonOutcome, DemoCaseId, EnvelopeStatus, EvidenceState, ScanMode,
-    OSV_API_DESTINATION,
+    APPROVED_ADVISORY_DESTINATIONS, OSV_API_DESTINATION,
 };
 use philon_radar_engine::{
+    explain_package_paths, load_external_consent_file, project_key_for_root,
     reject_normal_scan_fixture_fallback, run_demo_compare, run_demo_scan, run_repository_scan,
-    RepositoryScanOptions,
+    OfflineDatasetLookup, RepositoryScanOptions,
 };
 use philon_radar_local::{discover_repository, CancellationFlag, DiscoveryLimits};
 use philon_radar_storage::Storage;
@@ -67,6 +68,12 @@ enum Commands {
         /// Scan privacy mode (local-only or online).
         #[arg(long, default_value = "local-only")]
         mode: String,
+        /// External consent policy JSON file (must reside outside the scanned repository).
+        #[arg(long)]
+        consent_file: Option<PathBuf>,
+        /// Optional deterministic offline advisory dataset JSON file (distinct from demo fixtures).
+        #[arg(long)]
+        advisory_dataset: Option<PathBuf>,
         /// Opt-in check for installed node_modules package metadata.
         #[arg(long)]
         check_installed: bool,
@@ -79,6 +86,36 @@ enum Commands {
         /// Rejected flag proving normal scans never fall back to demo fixtures.
         #[arg(long)]
         fixture: bool,
+    },
+    /// List persisted projects stored in the local SQLite database.
+    Projects {
+        /// Path to the local SQLite database.
+        #[arg(long)]
+        db: PathBuf,
+        /// Output format (json or human).
+        #[arg(long, value_enum, default_value_t = OutputFormat::Json)]
+        format: OutputFormat,
+    },
+    /// Explain every physical copy and logical root-to-package route for a package.
+    Explain {
+        /// Path to a repository root.
+        #[arg(long)]
+        path: PathBuf,
+        /// Package name to trace.
+        #[arg(long)]
+        package: String,
+        /// Output format (json or human).
+        #[arg(long, value_enum, default_value_t = OutputFormat::Json)]
+        format: OutputFormat,
+    },
+    /// Show configured advisory sources, allowlist destinations, and cache status.
+    Sources {
+        /// Optional path to the local SQLite database.
+        #[arg(long)]
+        db: Option<PathBuf>,
+        /// Output format (json or human).
+        #[arg(long, value_enum, default_value_t = OutputFormat::Json)]
+        format: OutputFormat,
     },
 }
 
@@ -233,6 +270,8 @@ fn run(cli: Cli) -> Result<u8, String> {
         Commands::Scan {
             path,
             mode,
+            consent_file,
+            advisory_dataset,
             check_installed,
             db,
             format,
@@ -242,8 +281,22 @@ fn run(cli: Cli) -> Result<u8, String> {
             let scan_mode = match mode.as_str() {
                 "local-only" | "local" => ScanMode::LocalOnly,
                 "online" => ScanMode::AuthorizedOnline,
-                other => return Err(format!("Invalid scan mode '{other}'. Expected local-only or online.")),
+                "offline-index" => ScanMode::OfflineIndex,
+                other => return Err(format!("Invalid scan mode '{other}'. Expected local-only, offline-index, or online.")),
             };
+            let project_key = project_key_for_root(&path).map_err(|e| e.to_string())?;
+            let consent_policy = match consent_file {
+                Some(cf) => Some(
+                    load_external_consent_file(&path, &cf, &project_key)
+                        .map_err(|e| e.to_string())?,
+                ),
+                None => None,
+            };
+            let dataset = match advisory_dataset {
+                Some(ds) => Some(OfflineDatasetLookup::load(&ds).map_err(|e| e.to_string())?),
+                None => None,
+            };
+            let lookup_ref = dataset.as_ref().map(|d| d as &dyn philon_radar_core::AdvisoryLookup);
             let mut storage = match db {
                 Some(db_path) => Some(Storage::open(&db_path).map_err(|e| e.to_string())?),
                 None => None,
@@ -253,9 +306,12 @@ fn run(cli: Cli) -> Result<u8, String> {
                 root: &path,
                 mode: scan_mode,
                 check_installed,
-                destination: OSV_API_DESTINATION,
-                consent_policy: None,
-                lookup: None,
+                destination: consent_policy
+                    .as_ref()
+                    .map(|p| p.destination.as_str())
+                    .unwrap_or(OSV_API_DESTINATION),
+                consent_policy: consent_policy.as_ref(),
+                lookup: lookup_ref,
                 storage: storage.as_mut(),
                 cancel: &cancel,
             })
@@ -290,11 +346,89 @@ fn run(cli: Cli) -> Result<u8, String> {
             if envelope.status == EnvelopeStatus::Canceled {
                 Ok(EXIT_CANCELED)
             } else if envelope.status == EnvelopeStatus::Incomplete {
-                let _ = writeln!(io::stderr(), "Incomplete coverage: advisory lookup was requested but unavailable.");
+                let _ = writeln!(io::stderr(), "Incomplete coverage: advisory lookup was incomplete or unavailable.");
                 Ok(EXIT_INCOMPLETE)
             } else {
                 Ok(EXIT_OK)
             }
+        }
+        Commands::Projects { db, format } => {
+            let store = Storage::open(&db).map_err(|e| e.to_string())?;
+            let projects = store.list_projects().map_err(|e| e.to_string())?;
+            match format {
+                OutputFormat::Json => write_json(&projects)?,
+                OutputFormat::Human => {
+                    let mut out = io::stdout().lock();
+                    if projects.is_empty() {
+                        writeln!(out, "No saved projects.").map_err(|e| e.to_string())?;
+                    }
+                    for p in &projects {
+                        writeln!(out, "{} — {} (updated {})", p.project_key, p.display_name, p.updated_at)
+                            .map_err(|e| e.to_string())?;
+                    }
+                }
+            }
+            Ok(EXIT_OK)
+        }
+        Commands::Explain {
+            path,
+            package,
+            format,
+        } => {
+            let report = explain_package_paths(&path, &package).map_err(|e| e.to_string())?;
+            match format {
+                OutputFormat::Json => write_json(&report)?,
+                OutputFormat::Human => {
+                    let mut out = io::stdout().lock();
+                    writeln!(
+                        out,
+                        "Explain '{}' in '{}' ({} physical copies, {} logical routes)",
+                        report.query_package,
+                        report.project_name,
+                        report.physical_copies,
+                        report.logical_routes
+                    )
+                    .map_err(|e| e.to_string())?;
+                    for occ in &report.occurrences {
+                        writeln!(out, "  {}@{} ({})", occ.canonical_name, occ.version, occ.relative_locator)
+                            .map_err(|e| e.to_string())?;
+                        for p in &occ.paths {
+                            writeln!(out, "    [{:?}] {}", p.effective_scope, p.steps.join(" -> "))
+                                .map_err(|e| e.to_string())?;
+                        }
+                    }
+                }
+            }
+            Ok(EXIT_OK)
+        }
+        Commands::Sources { db, format } => {
+            let cached_entries: i64 = match db {
+                Some(db_path) => {
+                    let store = Storage::open(&db_path).map_err(|e| e.to_string())?;
+                    store
+                        .raw_connection()
+                        .query_row("SELECT COUNT(*) FROM advisory_cache", [], |r| r.get(0))
+                        .unwrap_or(0)
+                }
+                None => 0,
+            };
+            let summary = serde_json::json!({
+                "defaultMode": "local_only",
+                "approvedDestinations": APPROVED_ADVISORY_DESTINATIONS,
+                "cachedEntries": cached_entries,
+            });
+            match format {
+                OutputFormat::Json => write_json(&summary)?,
+                OutputFormat::Human => {
+                    let mut out = io::stdout().lock();
+                    writeln!(out, "Default mode: local_only").map_err(|e| e.to_string())?;
+                    writeln!(out, "Cached entries: {cached_entries}").map_err(|e| e.to_string())?;
+                    for dest in APPROVED_ADVISORY_DESTINATIONS {
+                        writeln!(out, "  allowlisted: {dest}").map_err(|e| e.to_string())?;
+                    }
+                }
+            }
+            Ok(EXIT_OK)
         }
         Commands::Demo { action } => match action {
             DemoCommands::Scan {

@@ -1,0 +1,29 @@
+{
+  "id": "17",
+  "status": "done",
+  "summary": "Completed the production CLI commands (scan, projects, explain, sources) with external consent file validation, offline advisory dataset lookup, deterministic exit codes (0 complete, 3 incomplete/unverified, 1 error), and updated build documentation.",
+  "changed": [
+    "crates/engine/Cargo.toml",
+    "crates/engine/src/dataset.rs",
+    "crates/engine/src/lib.rs",
+    "crates/core/src/lib.rs",
+    "crates/cli/src/main.rs",
+    "crates/cli/tests/production_cli.rs",
+    "docs/BUILD.md"
+  ],
+  "checks": [
+    "cargo test --workspace --offline: PASS (all 8 Rust crates pass, including production_cli integration test covering non-ASCII repo path, external consent file, private package denial, consent-inside-target rejection, and exit code 3 for incomplete scans)",
+    "NPM_CONFIG_USERCONFIG=/dev/null pnpm check:contracts: PASS",
+    "NPM_CONFIG_USERCONFIG=/dev/null pnpm typecheck: PASS",
+    "NPM_CONFIG_USERCONFIG=/dev/null pnpm lint:js: PASS",
+    "NPM_CONFIG_USERCONFIG=/dev/null pnpm test:js: PASS",
+    "NPM_CONFIG_USERCONFIG=/dev/null pnpm build:web: PASS"
+  ],
+  "gaps": [
+    "cargo-clippy is not installed on this macOS host.",
+    "Native Windows and Linux CLI binaries are not built on this macOS host.",
+    "Workspace manifest emits one benign unused_workspace_dependencies warning for philon-radar-advisory until Step 26 wires it into crates/engine."
+  ],
+  "next": "Begin Step 18 (prompts/18-projects.md): Create Projects and Overview with SQLite preferences, root relocation, scan-mode picker, coverage-first overview, and non-blocking scan switching.",
+  "blocker": ""
+}

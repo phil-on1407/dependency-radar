@@ -1,5 +1,10 @@
+pub mod dataset;
 pub mod scan;
 
+pub use dataset::{
+    explain_package_paths, load_external_consent_file, ExplainReport, ExplainedOccurrence,
+    OfflineDatasetLookup,
+};
 pub use scan::{project_key_for_root, run_repository_scan, RepositoryScanOptions};
 
 use std::collections::{BTreeMap, BTreeSet};
