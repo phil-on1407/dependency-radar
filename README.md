@@ -154,6 +154,14 @@ The scanner skips top-level `examples`, `fixtures` and `dist-local` directories 
 
 To compare installed npm packages with the lockfile, enable **Check installed npm versions locally** on the project screen before scanning. Expand **Installed npm metadata** in Overview. It checks expected package manifests under `node_modules`. A missing file applies only to the inspected location. The toggle stays active for rescans of the open project and resets when switching projects. Bulk refreshes skip installed metadata.
 
+### Browse projects and copy a patch prompt
+
+1. Open **Dependencies** and choose a saved local folder or GitHub repository from **Project**. Switching projects loads the saved snapshot and keeps the current Graph or Tree view. A project without a snapshot needs a scan first.
+2. Select an affected package version. Open **Risk inspector** if it is collapsed. **Advisory details** lists the CVEs for that copy. Click a CVE to open its NVD page, or follow the OSV link for a finding without a CVE.
+3. Expand **Preview AI prompt** to review the locally generated text. Use **Copy patch prompt** and paste it into your coding assistant. If copying is blocked, select the text in the preview and copy it manually.
+
+The prompt uses confirmed public dependency evidence, CVE or advisory links, reported scores, safe parent constraints and checks to perform after editing. It flags partial coverage and unverified targets. No AI key or provider call is needed. Review the text before sharing it with another service.
+
 ### Review a package upgrade
 
 1. Select **Findings → Review fixes**. The app groups advisories and CVE aliases by ecosystem and package. Each locked version has its own target, incoming constraints and dependency paths. A target is an estimate until verified.

@@ -63,3 +63,7 @@ The desktop can read older inventory-only snapshots. A manual vulnerability chec
 Opening Review fixes derives a plan from a saved scan locally. A target version is a new lookup identity even when the locked package was approved. The user explicitly approves the displayed list for one action. Rust recomputes it from public occurrences in the latest saved scan and rejects any mismatch. OSV requests reuse the revocable project transport and require the existing grant for the original locked versions. The action never adds targets to that grant. Offline rechecks use the local index only.
 
 The latest review is held in memory for up to 15 minutes. The optional assistant receives scoped public advisory IDs, aggregate compatibility and check results. No parent names, raw ranges, source paths or review decisions are included. Only verified compatible candidates may be sent as upgrade targets.
+
+## Dependencies inspector
+
+The Project chooser loads local snapshots. Selecting a confirmed affected public dependency generates a local draft scoped to the scan and occurrence. It omits source text, local paths, private parents, raw advisory descriptions and credentials. Clipboard writes require a user click. No prompt is sent to a provider by this feature. The native link handler builds a fixed HTTPS NVD or OSV URL from a validated advisory identifier only when the user opens a link.
