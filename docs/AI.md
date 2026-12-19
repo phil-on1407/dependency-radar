@@ -24,3 +24,18 @@ Use platform secret storage or an explicit in-memory session. Never log credenti
 - `build_redacted_preview` strips secrets (`sk-*`, `AIza*`, `ghp_*`, `Bearer *`), absolute host paths, private package names, and non-HTTPS sources prior to user review.
 - `UreqAiTransport` sets `redirects(0)` and explicit timeouts so credential-bearing redirects are blocked.
 - Tauri commands (`list_ai_profiles`, `save_ai_profile`, `set_ai_secret`, `delete_ai_secret`, `test_ai_connection`) expose `AiProfileSummary` only — never raw API keys.
+
+## Provider Capability Table (Step 35)
+
+| Preset | Protocol | Key Required | Loopback HTTP | Structured Output | Usage Accounting |
+| --- | --- | --- | --- | --- | --- |
+| OpenAI Responses | `/v1/responses` | Yes (`Authorization: Bearer`) | No (HTTPS only) | Yes | Yes |
+| Anthropic Messages | `/v1/messages` | Yes (`x-api-key`) | No (HTTPS only) | Yes | Yes |
+| DeepSeek | `/v1/chat/completions` | Yes (`Authorization: Bearer`) | No (HTTPS only) | No | Yes |
+| OpenRouter | `/v1/chat/completions` | Yes (`Authorization: Bearer`) | No (HTTPS only) | Yes | Yes |
+| OpenAI-Compatible | `/v1/chat/completions` | Yes (`Authorization: Bearer`) | No (HTTPS only) | No (conservative default) | No |
+| Google Gemini | `/v1beta/models/{m}:generateContent` | Yes (`x-goog-api-key` header) | No (HTTPS only) | Yes | Yes |
+| Ollama | Loopback `/v1/chat/completions` | No (cloud keys blocked) | Yes (`127.0.0.1` / `::1` / `localhost` only) | No | No |
+| LM Studio | Loopback `/v1/chat/completions` | No (cloud keys blocked) | Yes (`127.0.0.1` / `::1` / `localhost` only) | No | No |
+
+Strictly offline scans perform **zero** requests (even to loopback). Local inference runs **only** on explicit user action with zero port probing and zero silent fallback to hosted providers.

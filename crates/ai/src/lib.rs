@@ -9,8 +9,8 @@ pub mod types;
 
 pub use providers::{
     anthropic::AnthropicMessagesAdapter, compatible::ChatCompletionsAdapter,
-    openai::OpenAiResponsesAdapter, AiCompletionRequest, AiCompletionResult, StopReason,
-    TokenUsage,
+    gemini::GeminiAdapter, local::LocalInferenceAdapter, openai::OpenAiResponsesAdapter,
+    AiCompletionRequest, AiCompletionResult, StopReason, TokenUsage,
 };
 
 pub use redaction::{

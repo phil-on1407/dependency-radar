@@ -1,5 +1,7 @@
 pub mod anthropic;
 pub mod compatible;
+pub mod gemini;
+pub mod local;
 pub mod openai;
 
 use serde::{Deserialize, Serialize};

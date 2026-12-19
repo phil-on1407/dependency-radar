@@ -1,0 +1,9 @@
+{
+  "candidates": [
+    {
+      "finishReason": "STOP",
+      "content": { "parts": [{ "text": "{\"summary\":\"Gemini synthetic explanation.\"}" }] }
+    }
+  ],
+  "usageMetadata": { "promptTokenCount": 80, "candidatesTokenCount": 16 }
+}

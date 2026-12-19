@@ -54,6 +54,32 @@ const AI_PRESETS: readonly AiProviderPreset[] = [
     capabilities: "Explicit HTTPS endpoint only, redirects blocked, manual model entry",
     costNotice: "Cost and capabilities depend on your configured endpoint.",
   },
+  {
+    id: "gemini",
+    label: "Google Gemini",
+    defaultBaseUrl: "https://generativelanguage.googleapis.com",
+    requiresKey: true,
+    capabilities: "Structured JSON output, header API key auth (never in URL), usage accounting",
+    costNotice: "Your Google Gemini account is billed directly. Exact cost is unknown unless reported by the provider.",
+  },
+  {
+    id: "ollama",
+    label: "Ollama (Local Loopback)",
+    defaultBaseUrl: "http://127.0.0.1:11434/v1",
+    requiresKey: false,
+    isLocal: true,
+    capabilities: "Loopback HTTP only, zero cloud key sent, zero auto-discovery, no hosted fallback",
+    costNotice: "Explicitly initiated local inference only (distinct from strictly offline deterministic scans).",
+  },
+  {
+    id: "lm_studio",
+    label: "LM Studio (Local Loopback)",
+    defaultBaseUrl: "http://127.0.0.1:1234/v1",
+    requiresKey: false,
+    isLocal: true,
+    capabilities: "Loopback HTTP only, zero cloud key sent, zero auto-discovery, no hosted fallback",
+    costNotice: "Explicitly initiated local inference only (distinct from strictly offline deterministic scans).",
+  },
 ];
 
 export interface SettingsViewProps {

@@ -1,0 +1,29 @@
+{
+  "id": "35",
+  "status": "done",
+  "summary": "Completed Step 35 Gemini and loopback-only Ollama/LM Studio profiles: implemented GeminiAdapter (/v1beta/models/{model}:generateContent with x-goog-api-key header auth so keys never appear in query strings, safety/recitation/MAX_TOKENS stop reasons, usageMetadata) and LocalInferenceAdapter (plain http:// strictly restricted to 127.0.0.1/::1/localhost, empty secret store so cloud keys never leak, zero port probing, zero hosted fallback); added 4 fixtures under fixtures/ai/ and gemini_local_providers.rs tests; added Gemini, Ollama, and LM Studio presets to SettingsView.tsx and full capability table to docs/AI.md.",
+  "changed": [
+    "crates/ai/src/lib.rs",
+    "crates/ai/src/providers/mod.rs",
+    "crates/ai/src/providers/gemini.rs",
+    "crates/ai/src/providers/local.rs",
+    "crates/ai/tests/gemini_local_providers.rs",
+    "fixtures/ai/gemini-success.json",
+    "fixtures/ai/gemini-safety.json",
+    "fixtures/ai/gemini-error-model.json",
+    "fixtures/ai/local-success.json",
+    "apps/desktop/src/views/SettingsView.tsx",
+    "docs/AI.md",
+    "context/progress/35.json"
+  ],
+  "checks": [
+    "cargo test -p philon-radar-ai --offline -> PASS (ZERO warnings; boundary 2/2, native_providers 2/2, compatible_providers 2/2, gemini_local_providers 2/2)",
+    "NPM_CONFIG_USERCONFIG=/dev/null pnpm typecheck && pnpm lint:js && pnpm test:js -> PASS"
+  ],
+  "gaps": [
+    "Live Gemini, Ollama, and LM Studio calls remain unverified in CI (mock fixtures only).",
+    "Seven grounded AI actions and RiskInspector AI panel arrive in Step 36."
+  ],
+  "next": "Begin Step 36 (prompts/36-ai-actions.md): Implement all seven grounded AI actions with strict evidence validation and desktop AiAssistantPanel.",
+  "blocker": ""
+}
