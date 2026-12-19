@@ -26,8 +26,62 @@
   "activationEvents": [
     "onView:philonRadar.findingsView",
     "onCommand:philonRadar.scanWorkspace",
-    "onCommand:philonRadar.openCredits"
+    "onCommand:philonRadar.whyInstalled",
+    "onCommand:philonRadar.openFinding",
+    "onCommand:philonRadar.compareScans",
+    "onCommand:philonRadar.openCredits",
+    "onCommand:philonRadar.cancelScan",
+    "onCommand:philonRadar.clearDiagnostics"
   ],
+  "contributes": {
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "philonRadar",
+          "title": "Dependency Radar",
+          "icon": "resources/icon.svg"
+        }
+      ]
+    },
+    "views": {
+      "philonRadar": [
+        {
+          "id": "philonRadar.findingsView",
+          "name": "Findings & Coverage"
+        }
+      ]
+    },
+    "commands": [
+      {
+        "command": "philonRadar.scanWorkspace",
+        "title": "Dependency Radar: Scan Workspace"
+      },
+      {
+        "command": "philonRadar.whyInstalled",
+        "title": "Dependency Radar: Why Installed?"
+      },
+      {
+        "command": "philonRadar.openFinding",
+        "title": "Dependency Radar: Open Finding"
+      },
+      {
+        "command": "philonRadar.compareScans",
+        "title": "Dependency Radar: Compare Scans"
+      },
+      {
+        "command": "philonRadar.openCredits",
+        "title": "Dependency Radar: Open Credits"
+      },
+      {
+        "command": "philonRadar.cancelScan",
+        "title": "Dependency Radar: Cancel Scan"
+      },
+      {
+        "command": "philonRadar.clearDiagnostics",
+        "title": "Dependency Radar: Clear Diagnostics"
+      }
+    ]
+  },
   "main": "./dist/extension.js",
   "type": "module",
   "scripts": {

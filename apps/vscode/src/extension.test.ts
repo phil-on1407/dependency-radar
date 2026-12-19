@@ -1,0 +1,179 @@
+import { describe, it } from "node:test";
+import * as assert from "node:assert/strict";
+import { existsSync } from "node:fs";
+import { join, resolve } from "node:path";
+import { CliBridge } from "./cli-bridge.js";
+import { activateWithHost } from "./extension.js";
+import {
+  CREATOR_NAME,
+  CREATOR_URL,
+  EditorAiSecretAdapter,
+  SUPPORT_URL,
+  buildDiagnosticsByFile,
+  isSafeRelativeSourcePath,
+  renderInspectorHtml,
+} from "./views.js";
+import type { DiagnosticCollectionLike, DiagnosticLike, EditorHostApi, ExtensionContextLike, WebviewPanelLike } from "./vscode-api.js";
+
+function findLocalCliBinary(): string {
+  const root = resolve(process.cwd(), "../..");
+  const rel = join(root, "target", "release", "philon-radar");
+  return existsSync(rel) ? rel : join(root, "target", "debug", "philon-radar");
+}
+
+function makeMockHost(trusted: boolean, workspaceRoot: string | undefined) {
+  const commands = new Map<string, (...args: unknown[]) => unknown>();
+  const diagnostics = new Map<string, readonly DiagnosticLike[]>();
+  const panels: WebviewPanelLike[] = [];
+  const messages: string[] = [];
+
+  const diagCollection: DiagnosticCollectionLike = {
+    set(file, list) {
+      diagnostics.set(file, list);
+    },
+    delete(file) {
+      diagnostics.delete(file);
+    },
+    clear() {
+      diagnostics.clear();
+    },
+    dispose() {
+      diagnostics.clear();
+    },
+  };
+
+  const host: EditorHostApi = {
+    isWorkspaceTrusted: trusted,
+    workspaceRoot,
+    registerCommand(cmd, handler) {
+      commands.set(cmd, handler);
+      return { dispose() { commands.delete(cmd); } };
+    },
+    registerTreeDataProvider() {
+      return { dispose() {} };
+    },
+    createDiagnosticCollection() {
+      return diagCollection;
+    },
+    createWebviewPanel(_type, title) {
+      const panel: WebviewPanelLike = { title, html: "", dispose() {} };
+      panels.push(panel);
+      return panel;
+    },
+    showInformationMessage(m) { messages.push(m); },
+    showWarningMessage(m) { messages.push(m); },
+    showErrorMessage(m) { messages.push(m); },
+    async openExternalUrl() { return true; },
+  };
+
+  const store = new Map<string, string>();
+  const context: ExtensionContextLike = {
+    extensionPath: "/fake-ext",
+    secrets: {
+      async get(k) { return store.get(k); },
+      async store(k, v) { store.set(k, v); },
+      async delete(k) { store.delete(k); },
+    },
+    subscriptions: [],
+  };
+
+  return { host, context, commands, diagnostics, panels, messages };
+}
+
+describe("VS Code / Cursor views, diagnostics, HTML isolation, and commands (Step 38)", () => {
+  it("runs scan, compare B->D (Unverified), credits, cancel, clear diagnostics, and rejects untrusted scan", async () => {
+    const repoRoot = resolve(process.cwd(), "../..");
+    const bridge = new CliBridge(findLocalCliBinary());
+    const { host, context, commands, diagnostics, panels, messages } = makeMockHost(false, repoRoot);
+
+    const ext = activateWithHost(context, host, bridge);
+    try {
+      // Untrusted workspace blocks real project scan.
+      await commands.get("philonRadar.scanWorkspace")?.();
+      assert.ok(messages.some((m) => /not trusted/i.test(m)));
+
+      // Sample B runs offline and populates findings tree.
+      await commands.get("philonRadar.scanWorkspace")?.("B", repoRoot);
+      const children = ext.treeProvider.getChildren();
+      assert.ok(children.length >= 2);
+      assert.ok(children[0]?.label.includes("Sample"));
+
+      // Compare B -> D reports Unverified honestly.
+      await commands.get("philonRadar.compareScans")?.("B", "D", repoRoot);
+      const cmpPanel = panels.at(-1);
+      assert.ok(cmpPanel?.html.includes("unverified"));
+      assert.ok(cmpPanel?.html.includes("incomplete"));
+
+      // Credits contains exact creator and Ko-fi links.
+      commands.get("philonRadar.openCredits")?.();
+      const creditsPanel = panels.at(-1);
+      assert.ok(creditsPanel?.html.includes(CREATOR_NAME));
+      assert.ok(creditsPanel?.html.includes(CREATOR_URL));
+      assert.ok(creditsPanel?.html.includes(SUPPORT_URL));
+
+      // Clear diagnostics and cancel cleanly.
+      commands.get("philonRadar.clearDiagnostics")?.();
+      assert.equal(diagnostics.size, 0);
+      commands.get("philonRadar.cancelScan")?.();
+    } finally {
+      ext.dispose();
+      bridge.dispose();
+    }
+  });
+
+  it("escapes hostile strings in webview HTML, blocks path traversal diagnostics, and isolates SecretStorage", async () => {
+    const html = renderInspectorHtml(
+      {
+        title: "<script>alert(1)</script>",
+        subtitle: "<img src=x onerror=evil()>",
+        statusLabel: "unverified",
+        coverageNote: "Partial coverage",
+        details: ["pkg & \"quote\""],
+        unknowns: [],
+      },
+      "fixednonce123",
+    );
+    assert.ok(html.includes("default-src 'none'; style-src 'nonce-fixednonce123';"));
+    assert.ok(!html.includes("<script>alert(1)</script>"));
+    assert.ok(html.includes("&lt;script&gt;alert(1)&lt;/script&gt;"));
+    assert.ok(!html.includes("<img src=x"));
+
+    const root = "/tmp/workspace-safe";
+    assert.equal(isSafeRelativeSourcePath(root, "package-lock.json"), true);
+    assert.equal(isSafeRelativeSourcePath(root, "../escape/evil.json"), false);
+    assert.equal(isSafeRelativeSourcePath(root, "/etc/passwd"), false);
+
+    const byFile = buildDiagnosticsByFile(root, {
+      schemaVersion: "1.0.0",
+      status: "completed",
+      coverage: { complete: false, denominator: 1, checkedCount: 0 },
+      payload: {
+        findings: [
+          {
+            canonicalName: "safe-pkg",
+            advisoryId: "GHSA-1111",
+            version: "1.0.0",
+            evidenceState: "unverified",
+            sourceLocation: { relativePath: "package-lock.json", startLine: 5, endLine: 6 },
+          },
+          {
+            canonicalName: "escape-pkg",
+            advisoryId: "GHSA-2222",
+            version: "1.0.0",
+            evidenceState: "unverified",
+            sourceLocation: { relativePath: "../../etc/passwd", startLine: 1, endLine: 1 },
+          },
+        ],
+      },
+    });
+    assert.equal(byFile.size, 1);
+
+    const { context } = makeMockHost(true, root);
+    const aiSecrets = new EditorAiSecretAdapter(context.secrets);
+    assert.equal(await aiSecrets.hasKey("openai"), false);
+    await aiSecrets.saveKey("openai", "sk-CANARY-EDITOR");
+    assert.equal(await aiSecrets.hasKey("openai"), true);
+    await aiSecrets.deleteKey("openai");
+    assert.equal(await aiSecrets.hasKey("openai"), false);
+  });
+});

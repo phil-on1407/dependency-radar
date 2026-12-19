@@ -1,0 +1,24 @@
+{
+  "id": "38",
+  "status": "done",
+  "summary": "Completed Step 38 VS Code and Cursor views, diagnostics, HTML isolation, and commands: extended apps/vscode/package.json with activitybar container, Findings & Coverage TreeView, and 7 commands (Scan Workspace, Why Installed?, Open Finding, Compare Scans, Open Credits, Cancel Scan, Clear Diagnostics); implemented FindingsTreeProvider (preserving partial/unverified coverage and observed drift), workspace-bounded source diagnostics, CSP-locked HTML-escaped 360px-safe inspector webview (including Phil On / https://philon.net / https://ko-fi.com/philon1988 Credits), EditorAiSecretAdapter wrapping SecretStorage, and SVG activity icon; verified with real CLI parity tests.",
+  "changed": [
+    "apps/vscode/package.json",
+    "apps/vscode/resources/icon.svg",
+    "apps/vscode/src/vscode-api.ts",
+    "apps/vscode/src/views.ts",
+    "apps/vscode/src/extension.ts",
+    "apps/vscode/src/extension.test.ts",
+    "context/progress/38.json"
+  ],
+  "checks": [
+    "NPM_CONFIG_USERCONFIG=/dev/null pnpm --filter philon-radar test -> PASS (5/5: transport + real CLI scan/compare B->D Unverified + Credits + untrusted rejection + HTML escaping + path traversal + SecretStorage)",
+    "NPM_CONFIG_USERCONFIG=/dev/null pnpm typecheck && pnpm lint:js -> PASS"
+  ],
+  "gaps": [
+    "Live VS Code and Cursor 360px GUI sidebar screenshots remain Pending until VSIX is installed in a live editor profile.",
+    "Platform-specific VSIX packager arrives in Step 39."
+  ],
+  "next": "Begin Step 39 (prompts/39-vsix.md): Create tools/package-vsix.mjs, update release-packages.yml with vsix-packages job, add apps/vscode/README.md, and update docs/RELEASE-MATRIX.md.",
+  "blocker": ""
+}
