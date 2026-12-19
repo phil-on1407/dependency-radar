@@ -1,0 +1,24 @@
+{
+  "id": "13",
+  "status": "done",
+  "summary": "Created crates/advisory with injectable HttpTransport, redirect-blocking/bounded UreqHttpTransport, and OsvBatchClient implementing deduplicated exact-tuple querybatch requests with fan-out mapping, strict response-length checks, per-query pagination tracking repeated tokens, 429 Retry-After metadata, safe payload-free errors, and partial-hit preservation on failure or cancellation.",
+  "changed": [
+    "Cargo.toml",
+    "Cargo.lock",
+    "crates/advisory/Cargo.toml",
+    "crates/advisory/src/lib.rs",
+    "crates/advisory/src/transport.rs",
+    "crates/advisory/src/osv/mod.rs",
+    "crates/advisory/src/osv/batch.rs",
+    "crates/advisory/tests/osv_batch.rs"
+  ],
+  "checks": [
+    "macOS 15.7.7 arm64: cargo test --offline -p philon-radar-advisory — PASS (2/2 integration tests: 4-key batch with duplicate dedup/fan-out, keys #2 and #4 paginating independently with #4 repeated token keeping page 1 hits as Incomplete, short results mismatch, invalid JSON, 429 Retry-After, and mid-batch cancellation preserving partial hits)."
+  ],
+  "gaps": [
+    "No live calls to api.osv.dev are executed in automated offline tests; live integration is verified only via opt-in manual runs.",
+    "philon-radar-storage dependency in crates/advisory is consumed in step 15 (cache)."
+  ],
+  "next": "Begin step 14 (prompts/14-advisory-details.md) to add OSV detail fetching, conservative alias normalization, withdrawal tracking, and ecosystem-aware range evaluation.",
+  "blocker": ""
+}

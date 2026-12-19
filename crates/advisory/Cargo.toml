@@ -1,0 +1,20 @@
+[package]
+name = "philon-radar-advisory"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+rust-version.workspace = true
+description = "Public vulnerability source adapters, normalization, caching, and enrichment for Dependency Radar."
+
+[dependencies]
+philon-radar-core.workspace = true
+philon-radar-local.workspace = true
+philon-radar-storage.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+semver.workspace = true
+chrono.workspace = true
+thiserror.workspace = true
+ureq.workspace = true
+flate2.workspace = true
