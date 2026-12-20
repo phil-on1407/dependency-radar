@@ -75,6 +75,17 @@ fn scans_non_ascii_repo_with_external_consent_offline_dataset_projects_explain_a
           "revoked": false
         }"#,
     );
+    let preview=Command::new(bin_path()).args(["consent-preview","--path",repo.0.to_str().unwrap()]).output().unwrap();
+    let mut policy:Value=serde_json::from_slice(&preview.stdout).unwrap();
+    assert_eq!(policy["approvedKeys"],serde_json::json!(["npm/pub-lib@1.0.0"]));
+    assert_eq!(policy["revoked"],true);
+    let online=|policy:&Value|{
+        let file=ext.write("reviewed.json",&policy.to_string());
+        Command::new(bin_path()).args(["scan","--path",repo.0.to_str().unwrap(),"--mode","online","--consent-file",file.to_str().unwrap()]).output().unwrap()
+    };
+    assert_eq!(online(&policy).status.code(),Some(3));
+    policy["projectKey"]="different".into();
+    assert_eq!(online(&policy).status.code(),Some(1));
     let dataset_path = ext.write(
         "dataset.json",
         r#"{

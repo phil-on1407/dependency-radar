@@ -134,6 +134,8 @@ struct ExternalConsentFile {
     #[serde(default)]
     approved_keys: Vec<String>,
     #[serde(default)]
+    project_key: Option<String>,
+    #[serde(default)]
     revoked: bool,
 }
 
@@ -158,10 +160,20 @@ pub fn load_external_consent_file(
         ));
     }
 
+    if !canon_consent.is_file() || fs::metadata(&canon_consent).map_err(|_|EngineError::Lookup("Cannot read policy.".into()))?.len()>4*1024*1024 {
+        return Err(EngineError::Lookup("Select a consent file up to 4 MiB.".into()));
+    }
     let raw = fs::read_to_string(&canon_consent)
         .map_err(|e| EngineError::Lookup(format!("Failed to read consent file: {e}")))?;
-    let parsed: ExternalConsentFile = serde_json::from_str(&raw)
+    parse_consent(&raw,project_key)
+}
+
+pub fn parse_consent(raw:&str,project_key:&str)->Result<ProjectConsentPolicy,EngineError>{
+    let parsed: ExternalConsentFile = serde_json::from_str(raw)
         .map_err(|e| EngineError::Lookup(format!("Invalid consent file JSON: {e}")))?;
+    if parsed.project_key.as_deref().is_some_and(|k| k!=project_key){
+        return Err(EngineError::Lookup("Consent belongs to a different project.".into()));
+    }
     let valid_dest = validate_advisory_destination(&parsed.destination)
         .map_err(|e| EngineError::Lookup(e.to_string()))?;
 

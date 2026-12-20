@@ -34,6 +34,23 @@ pub struct Live<'a> {
 }
 
 impl<'a> Live<'a> {
+    pub fn external(
+        root: &'a Path,
+        file: Option<&'a Path>,
+        db: Option<&'a Path>,
+        policy: &'a ProjectConsentPolicy,
+        cancel: &'a CancellationFlag,
+        force: bool,
+    ) -> Self {
+        Self::new(db, policy, cancel, force, move || {
+            file.is_none_or(|path| {
+                crate::load_external_consent_file(root, path, &policy.project_key)
+                    .ok()
+                    .as_ref()
+                    == Some(policy)
+            })
+        })
+    }
     pub fn saved(
         db: &'a Path,
         policy: &'a ProjectConsentPolicy,
@@ -321,6 +338,30 @@ mod tests {
     use philon_radar_core::{ScanMode, OSV_API_DESTINATION};
     use std::sync::atomic::{AtomicUsize, Ordering};
 
+    #[test]
+    fn file_consent_is_rechecked_after_revocation() {
+        let temp = tempfile::tempdir().unwrap();
+        let file = temp.path().join("policy.json");
+        let root = temp.path().join("repo");
+        std::fs::create_dir(&root).unwrap();
+        std::fs::write(&file, r#"{"approvedKeys":["npm/a@1.0.0","npm/b@1.0.0"]}"#).unwrap();
+        let policy = crate::load_external_consent_file(&root, &file, "key").unwrap();
+        let cancel = CancellationFlag::new();
+        let calls = AtomicUsize::new(0);
+        let mut live = Live::external(&root, Some(&file), None, &policy, &cancel, false);
+        live.transport = Box::new(Replay(&calls));
+        let keys = [
+            LookupKey::new("npm", "a", "1.0.0"),
+            LookupKey::new("npm", "b", "1.0.0"),
+        ];
+        assert!(
+            matches!(live.query_keys(&keys).get("npm/a@1.0.0"),Some(LookupResult::Ok{advisory_ids}) if advisory_ids.len()==1)
+        );
+        std::fs::write(&file, r#"{"revoked":true}"#).unwrap();
+        assert!(live.fetch_advisory("GHSA-test-1234").is_err());
+        assert!(live.query_keys(&keys).is_empty());
+        assert_eq!(calls.load(Ordering::SeqCst), 1);
+    }
     struct Replay<'a>(&'a AtomicUsize);
     impl HttpTransport for Replay<'_> {
         fn send(&self, req: &HttpRequest) -> Result<HttpResponse, TransportError> {

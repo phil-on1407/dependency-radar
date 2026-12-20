@@ -73,6 +73,8 @@ enum Commands {
         #[command(subcommand)]
         action: DemoCommands,
     },
+    /// Print a disabled one-time OSV policy containing public keys only. Review it before enabling.
+    ConsentPreview { #[arg(long)] path:PathBuf },
     /// Scan a local repository (local-only by default; fixture fallback is forbidden).
     Scan {
         /// Path to a repository root.
@@ -81,7 +83,10 @@ enum Commands {
         /// Scan privacy mode (local-only or online).
         #[arg(long, default_value = "local-only")]
         mode: String,
-        /// External consent policy JSON file (must reside outside the scanned repository).
+        /// Force new online lookups even with a warm history database.
+        #[arg(long)]
+        refresh: bool,
+        /// External consent policy JSON file outside the scanned repository, or - for one-time stdin.
         #[arg(long)]
         consent_file: Option<PathBuf>,
         /// Previously reviewed private index database for offline-index mode.
@@ -377,8 +382,14 @@ fn run(cli: Cli) -> Result<u8, String> {
                 Ok(EXIT_OK)
             }
         }
+        Commands::ConsentPreview{path}=>{
+            let prepared=philon_radar_engine::scan::PreparedProject::read(&path,None,&CancellationFlag::new(),|_,_,_,_|{}).map_err(|e|e.to_string())?;
+            let keys=prepared.outbound().map_err(|e|e.to_string())?.candidate_public_keys;
+            write_json(&serde_json::json!({"projectKey":prepared.key,"destination":OSV_API_DESTINATION,"approvedKeys":keys,"revoked":true}))?;
+            Ok(EXIT_OK)
+        }
         Commands::Scan {
-            path,index,
+            path,index,refresh,
             mode,
             consent_file,
             advisory_dataset,
@@ -403,9 +414,22 @@ fn run(cli: Cli) -> Result<u8, String> {
                 if resolved.starts_with(&target)||file.is_symlink(){return Err("Keep scan history and indexes outside the scanned target.".into())}
             }
             let project_key = project_key_for_root(&path).map_err(|e| e.to_string())?;
-            let consent_policy = match consent_file {
+            let online=scan_mode==ScanMode::AuthorizedOnline;
+            if online && (index.is_some() || advisory_dataset.is_some()) {
+                return Err("Use offline-index for supplied feeds or recorded responses.".into());
+            }
+            if refresh && !online {return Err("--refresh requires online mode.".into());}
+            let stdin=std::path::Path::new("-");
+            let consent_policy = match consent_file.as_deref() {
+                Some(cf) if cf==stdin=>{
+                    use std::io::Read;
+                    let mut raw=String::new();
+                    io::stdin().take(4*1024*1024+1).read_to_string(&mut raw).map_err(|_|"Cannot read consent.")?;
+                    if raw.len()>4*1024*1024{return Err("Consent exceeds 4 MiB.".into());}
+                    Some(philon_radar_engine::dataset::parse_consent(&raw,&project_key).map_err(|e|e.to_string())?)
+                }
                 Some(cf) => Some(
-                    load_external_consent_file(&path, &cf, &project_key)
+                    load_external_consent_file(&path, cf, &project_key)
                         .map_err(|e| e.to_string())?,
                 ),
                 None => None,
@@ -414,12 +438,20 @@ fn run(cli: Cli) -> Result<u8, String> {
                 Some(ds) => Some(OfflineDatasetLookup::load(&ds).map_err(|e| e.to_string())?),
                 None => None,
             };
-            let lookup_ref = dataset.as_ref().map(|d| d as &dyn philon_radar_core::AdvisoryLookup);
-            let mut storage = match db {
-                Some(db_path) => Some(Storage::open(&db_path).map_err(|e| e.to_string())?),
+            let cancel = CancellationFlag::new();
+            let live=if online {
+                if consent_policy.as_ref().is_some_and(|p|p.destination!=OSV_API_DESTINATION){
+                    return Err("Online scans only allow the OSV API.".into());
+                }
+                consent_policy.as_ref().map(|policy|philon_radar_engine::live::Live::external(
+                    &path,consent_file.as_deref().filter(|p|*p!=stdin),db.as_deref(),policy,&cancel,refresh))
+            } else {None};
+            let lookup_ref = dataset.as_ref().map(|d| d as &dyn philon_radar_core::AdvisoryLookup)
+                .or_else(||live.as_ref().map(|l|l as &dyn philon_radar_core::AdvisoryLookup));
+            let mut storage = match db.as_ref() {
+                Some(db_path) => Some(Storage::open(db_path).map_err(|e| e.to_string())?),
                 None => None,
             };
-            let cancel = CancellationFlag::new();
             let options = RepositoryScanOptions {
                 root: &path,
                 mode: scan_mode,
