@@ -18,8 +18,8 @@ import type { DiagnosticCollectionLike, DiagnosticLike, EditorHostApi, Extension
 
 function findLocalCliBinary(): string {
   const root = resolve(process.cwd(), "../..");
-  const rel = join(root, "target", "release", cliFilename());
-  return existsSync(rel) ? rel : join(root, "target", "debug", cliFilename());
+  const debug = join(root, "target", "debug", cliFilename());
+  return existsSync(debug) ? debug : join(root, "target", "release", cliFilename());
 }
 
 function makeMockHost(trusted: boolean, workspaceRoot: string | undefined) {
@@ -246,4 +246,33 @@ it("shows npm copies, their direct parents and a real two-scan inventory compari
     await commands.get("philonRadar.compareScans")?.();
     assert.equal(panels.length,2);
   }finally{ext.dispose();bridge.dispose();}
+});
+
+it("gets exact one-time OSV consent in a trusted folder and never authorizes by default",async()=>{
+  const root=resolve(process.cwd(),"../../fixtures/npm/v2-no-double-count");
+  const bridge=new CliBridge(findLocalCliBinary());
+  const {host,context,commands}=makeMockHost(true,root);
+  const ext=activateWithHost(context,host,bridge);
+  let online=0;
+  const run=bridge.runRaw.bind(bridge);
+  bridge.runRaw=async(args,opts)=>{
+    if(!args.includes("online"))return run(args,opts);
+    online++;
+    assert.ok(args.includes("-"));
+    assert.deepEqual(JSON.parse(opts?.stdin??"{}").approvedKeys,["npm/mini-util@1.2.3"]);
+    assert.equal(opts?.workspaceTrusted,true);
+    return {exitCode:3,stderr:"",stdout:JSON.stringify({schemaVersion:"1.0.0",scanId:"s",status:"incomplete",
+      coverage:{complete:false,checkedCount:0,denominator:1},payload:{scan:{mode:"authorized_online",isSample:false}}})};
+  };
+  try{
+    host.reviewKeys=async()=>undefined;
+    await commands.get("philonRadar.scanOnline")?.();
+    assert.equal(online,0);
+    host.reviewKeys=async keys=>keys;
+    await commands.get("philonRadar.scanOnline")?.();
+    assert.equal(online,1);
+    assert.ok(ext.treeProvider.getChildren().some(i=>i.label.includes("Partial coverage")));
+    const result=await run(["scan","--path",root,"--mode","online","--consent-file","-"],{stdin:'{"revoked":true,"approvedKeys":[]}'});
+    assert.equal(result.exitCode,3);
+  }finally{ext.dispose();}
 });

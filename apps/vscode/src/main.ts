@@ -12,7 +12,7 @@ export function activate(context: vscode.ExtensionContext) {
     get workspaceRoot() { return selected?.uri.fsPath; },
     registerCommand(name, handler) {
       return vscode.commands.registerCommand(name, async (...args: unknown[]) => {
-        if (name === "philonRadar.scanWorkspace") {
+        if (name === "philonRadar.scanWorkspace" || name==="philonRadar.scanOnline") {
           const folders = localFolders();
           selected = folders.length > 1
             ? (await window.showQuickPick(folders.map((folder) => ({
@@ -84,6 +84,16 @@ export function activate(context: vscode.ExtensionContext) {
         set html(content) { panel.webview.html = content; },
         dispose: () => panel.dispose(),
       };
+    },
+    async reviewKeys(keys){
+      const chosen=await window.showQuickPick(keys.map(key=>({label:key,key})),{
+        canPickMany:true,title:"OSV online · Select public versions for this scan only",
+        placeHolder:"Only selected versions and returned advisory IDs go to https://api.osv.dev",
+      });
+      if(!chosen?.length)return;
+      const action=await window.showWarningMessage("Send "+chosen.length+" selected public versions to https://api.osv.dev?",
+        {modal:true,detail:"Returned advisory IDs will be sent to the same origin for details. This approval expires after the scan."},"Check once");
+      return action==="Check once"?chosen.map(item=>item.key):undefined;
     },
     showInformationMessage: (message) => window.showInformationMessage(message),
     showWarningMessage: (message) => window.showWarningMessage(message),

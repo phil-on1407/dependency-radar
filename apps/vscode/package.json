@@ -27,6 +27,7 @@
   "activationEvents": [
     "onView:philonRadar.findingsView",
     "onCommand:philonRadar.scanWorkspace",
+    "onCommand:philonRadar.scanOnline",
     "onCommand:philonRadar.whyInstalled",
     "onCommand:philonRadar.openFinding",
     "onCommand:philonRadar.compareScans",
@@ -53,6 +54,10 @@
       ]
     },
     "commands": [
+      {
+        "command": "philonRadar.scanOnline",
+        "title": "Dependency Radar: Review and Scan with OSV"
+      },
       {
         "command": "philonRadar.scanWorkspace",
         "title": "Dependency Radar: Scan Workspace"

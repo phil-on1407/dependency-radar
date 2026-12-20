@@ -11,6 +11,7 @@ declare module "node:child_process" {
     on(event: "end", listener: () => void): this;
   }
   export interface ChildProcessLike {
+    stdin: { end(data:string):void; on(event:"error",listener:()=>void):void } | null;
     stdout: ReadableStreamLike | null;
     stderr: ReadableStreamLike | null;
     kill(signal?: string): boolean;

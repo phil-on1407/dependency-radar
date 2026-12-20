@@ -105,6 +105,7 @@ export function resolveBundledCliPath(
 }
 
 export interface RunCommandOptions {
+  stdin?:string;
   cwd?: string;
   timeoutMs?: number;
   maxStdioBytes?: number;
@@ -161,7 +162,7 @@ export class CliBridge {
       const child = spawn(this.binaryPath, fullArgs, {
         ...(options.cwd !== undefined ? { cwd: options.cwd } : {}),
         shell: false,
-        stdio: ["ignore", "pipe", "pipe"],
+        stdio: options.stdin===undefined ? ["ignore", "pipe", "pipe"] : "pipe",
         env: {
           PATH: "/usr/bin:/bin",
           HOME: process.env["HOME"] ?? "",
@@ -216,6 +217,10 @@ export class CliBridge {
         stderrChunks.push(buf);
       });
 
+      if(options.stdin!==undefined){
+        child.stdin?.on("error",()=>finishError(new Error("Could not deliver the private CLI request.")));
+        child.stdin?.end(options.stdin);
+      }
       child.on("error", (err) => {
         finishError(new Error(`Failed to execute bundled CLI: ${err.message}`));
       });

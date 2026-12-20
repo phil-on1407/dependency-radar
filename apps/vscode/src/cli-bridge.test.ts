@@ -14,8 +14,8 @@ import {
 function findLocalCliBinary(): string | null {
   const root = resolve(process.cwd(), "../..");
   const candidates = [
-    join(root, "target", "release", cliFilename()),
     join(root, "target", "debug", cliFilename()),
+    join(root, "target", "release", cliFilename()),
   ];
   for (const c of candidates) {
     if (existsSync(c)) return c;

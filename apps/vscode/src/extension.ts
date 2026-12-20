@@ -39,7 +39,7 @@ export function activateWithHost(
     diagnostics.clear();
   };
 
-  const scanWorkspace = async (demoCase?: "A" | "B" | "C" | "D", cwdOverride?: string) => {
+  const scanWorkspace = async (demoCase?: "A" | "B" | "C" | "D", cwdOverride?: string,online=false) => {
     const root = host.workspaceRoot;
     // Root switch clears stale diagnostics before running.
     if (host.workspaceRoot !== lastRoot) {
@@ -65,10 +65,28 @@ export function activateWithHost(
 
     try {
       const bridge = ensureBridge();
+      let stdin:string|undefined;
+      if(online && root){
+        const preview=await bridge.runRaw(["consent-preview","--path",root],{
+          requiresTrust:true,workspaceTrusted:host.isWorkspaceTrusted,signal:controller.signal,
+        });
+        if(preview.exitCode!==0)throw new Error("Cannot prepare an OSV preview.");
+        const policy=JSON.parse(preview.stdout) as {projectKey:string;approvedKeys:string[];destination:string;revoked:boolean};
+        if(policy.destination!=="https://api.osv.dev" || !policy.revoked || !policy.projectKey ||
+          !Array.isArray(policy.approvedKeys) || policy.approvedKeys.some(k=>typeof k!=="string" || /[\r\n]/.test(k)))throw new Error("Invalid OSV preview.");
+        if(controller.signal.aborted || root!==host.workspaceRoot || !host.isWorkspaceTrusted)return;
+        if(!policy.approvedKeys.length){host.showInformationMessage("No exact public registry versions to check.");return;}
+        const keys=await host.reviewKeys?.(policy.approvedKeys);
+        if(!keys?.length || controller.signal.aborted || root!==host.workspaceRoot || !host.isWorkspaceTrusted)return;
+        const allowed=new Set(policy.approvedKeys);
+        if(keys.some(k=>!allowed.has(k)))throw new Error("Public versions changed. Review again.");
+        stdin=JSON.stringify({...policy,approvedKeys:keys,revoked:false});
+      }
       const args = demoCase
         ? ["demo", "scan", "--case", demoCase, "--format", "json"]
-        : ["scan", "--path", host.workspaceRoot ?? ".", "--mode", "local-only", "--format", "json"];
+        : ["scan", "--path", root ?? ".", "--mode", ...(online?["online","--consent-file","-"]:["local-only"]), "--format", "json"];
       const envelope = await bridge.runEnvelope<ScanPayloadLike>(args, {
+        ...(stdin!==undefined?{stdin,timeoutMs:180000}:{}),
         ...(cwdOverride !== undefined ? { cwd: cwdOverride } : {}),
         signal: controller.signal,
         requiresTrust: !demoCase,
@@ -79,8 +97,8 @@ export function activateWithHost(
       if (!envelope.scanId) throw new Error("Scan response is missing its identifier.");
       clearAllDiagnostics();
       if (!demoCase) {
-        if (envelope.payload.scan?.isSample || envelope.payload.scan?.mode!=="local_only") {
-          throw new Error("Expected a local workspace inventory.");
+        if (envelope.payload.scan?.isSample || envelope.payload.scan?.mode!==(online?"authorized_online":"local_only")) {
+          throw new Error("Scan mode did not match the request.");
         }
         previous=current;
         current=envelope.payload;
@@ -120,6 +138,7 @@ export function activateWithHost(
   const subs = [
     diagnostics,
     host.registerTreeDataProvider("philonRadar.findingsView", treeProvider),
+    host.registerCommand("philonRadar.scanOnline",()=>scanWorkspace(undefined,undefined,true)),
     host.registerCommand("philonRadar.scanWorkspace", (demoCase?: unknown, cwdOverride?: unknown) =>
       scanWorkspace(
         demoCase === "A" || demoCase === "B" || demoCase === "C" || demoCase === "D" ? demoCase : undefined,
