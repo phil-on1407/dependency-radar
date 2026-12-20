@@ -88,6 +88,13 @@ pub async fn compare_replacement(
     scan_id: String,
     relative: String,
 ) -> Result<Option<philon_radar_engine::replacement::Changes>, String> {
+    let Some(selected) = rfd::AsyncFileDialog::new()
+        .set_title("Select a replacement lockfile with the same name")
+        .pick_file()
+        .await
+    else {
+        return Ok(None);
+    };
     let state = state.inner().clone();
     tauri::async_runtime::spawn_blocking(move || {
         let store = state.open_storage()?;
@@ -103,17 +110,11 @@ pub async fn compare_replacement(
             .get_local_root(key)
             .map_err(|_| "Missing folder.")?
             .ok_or("Missing folder.")?;
-        let Some(selected) = rfd::FileDialog::new()
-            .set_title("Select a replacement lockfile with the same name")
-            .pick_file()
-        else {
-            return Ok(None);
-        };
         philon_radar_engine::replacement::compare(
             &base.payload,
             Path::new(&root),
             &relative,
-            &selected,
+            selected.path(),
         )
         .map(Some)
     })
@@ -153,7 +154,7 @@ pub fn preview_report_export(
 }
 
 #[tauri::command]
-pub fn write_report_export(
+pub async fn write_report_export(
     state: tauri::State<'_, DesktopState>,
     scan_id: String,
     format: ReportFormat,
@@ -171,29 +172,32 @@ pub fn write_report_export(
     } else {
         "md"
     };
-    let Some(dest) = rfd::FileDialog::new()
+    let Some(dest) = rfd::AsyncFileDialog::new()
         .set_title("Save outside the scanned project")
         .add_filter("Report", &[ext])
         .set_file_name(format!("dependency-report.{ext}"))
         .save_file()
+        .await
     else {
         return Ok(false);
     };
+    let dest = dest.path();
     if dest.extension().and_then(|s| s.to_str()) != Some(ext) {
         return Err(format!("Choose a .{ext} file."));
     }
     let overwrite = dest.exists();
     if overwrite
-        && rfd::MessageDialog::new()
+        && rfd::AsyncMessageDialog::new()
             .set_title("Replace existing report?")
             .set_description("The selected file will be replaced with the reviewed report.")
             .set_buttons(rfd::MessageButtons::YesNo)
             .show()
+            .await
             != rfd::MessageDialogResult::Yes
     {
         return Ok(false);
     }
-    write_report_atomically(&dest, root.as_deref(), &text, overwrite, None)
+    write_report_atomically(dest, root.as_deref(), &text, overwrite, None)
         .map_err(|e| e.to_string())?;
     Ok(true)
 }
