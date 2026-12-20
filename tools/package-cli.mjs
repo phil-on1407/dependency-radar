@@ -8,7 +8,7 @@ import {output as outDir, binaries, arch, platform, windowsTar, verifyPackage} f
 
 const rootDir = path.resolve(import.meta.dirname, "..");
 const pkg = JSON.parse(fs.readFileSync(path.join(rootDir, "package.json"), "utf8"));
-const version = pkg.version || "0.1.0";
+const version = pkg.version;
 
 const platMap = { darwin: "macos", linux: "linux", win32: "windows" };
 const archMap = { arm64: "arm64", x64: "x64" };
@@ -89,7 +89,7 @@ try {
     env: { PATH: process.env.PATH || "/usr/bin:/bin", HOME: tmpDir },
   });
   const versionObj = JSON.parse(versionRaw);
-  if (!versionObj.version || !JSON.stringify(versionObj).includes("Phil On")) {
+  if (versionObj.version !== version || !JSON.stringify(versionObj).includes("Phil On")) {
     console.error("Smoke test version --json missing expected version or attribution:", versionRaw);
     process.exit(1);
   }

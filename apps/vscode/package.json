@@ -2,7 +2,7 @@
   "name": "philon-radar",
   "displayName": "Dependency Radar",
   "description": "Local-first, read-only dependency risk scanner sharing the Rust engine with Dependency Radar Desktop and CLI.",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "icon": "resources/radar.png",
   "publisher": "philon",
   "license": "Apache-2.0",

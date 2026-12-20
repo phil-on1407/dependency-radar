@@ -2841,7 +2841,7 @@ dependencies = [
 
 [[package]]
 name = "philon-radar-advisory"
-version = "0.1.0"
+version = "1.0.0"
 dependencies = [
  "chrono",
  "flate2",
@@ -2861,7 +2861,7 @@ dependencies = [
 
 [[package]]
 name = "philon-radar-ai"
-version = "0.1.0"
+version = "1.0.0"
 dependencies = [
  "hex",
  "keyring",
@@ -2878,7 +2878,7 @@ dependencies = [
 
 [[package]]
 name = "philon-radar-cli"
-version = "0.1.0"
+version = "1.0.0"
 dependencies = [
  "chrono",
  "clap",
@@ -2893,7 +2893,7 @@ dependencies = [
 
 [[package]]
 name = "philon-radar-core"
-version = "0.1.0"
+version = "1.0.0"
 dependencies = [
  "chrono",
  "hex",
@@ -2910,7 +2910,7 @@ dependencies = [
 
 [[package]]
 name = "philon-radar-desktop"
-version = "0.1.0"
+version = "1.0.0"
 dependencies = [
  "chrono",
  "mac-usernotifications",
@@ -2933,7 +2933,7 @@ dependencies = [
 
 [[package]]
 name = "philon-radar-engine"
-version = "0.1.0"
+version = "1.0.0"
 dependencies = [
  "chrono",
  "hex",
@@ -2952,7 +2952,7 @@ dependencies = [
 
 [[package]]
 name = "philon-radar-local"
-version = "0.1.0"
+version = "1.0.0"
 dependencies = [
  "hex",
  "philon-radar-core",
@@ -2967,7 +2967,7 @@ dependencies = [
 
 [[package]]
 name = "philon-radar-parsers"
-version = "0.1.0"
+version = "1.0.0"
 dependencies = [
  "pep440_rs",
  "philon-radar-core",
@@ -2982,7 +2982,7 @@ dependencies = [
 
 [[package]]
 name = "philon-radar-storage"
-version = "0.1.0"
+version = "1.0.0"
 dependencies = [
  "chrono",
  "philon-radar-core",

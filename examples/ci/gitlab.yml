@@ -5,7 +5,7 @@ dependency-review:
   script:
     - |
       set -eu
-      scanner=/opt/philon-radar/0.1.0/philon-radar
+      scanner=/opt/philon-radar/1.0.0/philon-radar
       printf '%s  %s\n' "$RADAR_SHA256" "$scanner" | sha256sum --check --strict -
       work=$(mktemp -d)
       status=0

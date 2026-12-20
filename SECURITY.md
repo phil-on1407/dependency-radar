@@ -6,7 +6,7 @@ Please report suspected security vulnerabilities privately rather than opening a
 
 - **Contact**: Phil On via [https://philon.net](https://philon.net)
 - **What to include**: affected version (`philon-radar version --json`), OS/arch, minimal synthetic reproduction steps (do **not** send real secrets, private lockfiles, or customer source code), and expected vs. observed behavior.
-- **Response target**: acknowledgment within 7 days during private beta; coordinated disclosure after a fix is verified.
+- **Response target**: acknowledgment within 7 days followed by coordinated disclosure after a fix is verified.
 
 ## Threat Model & Untrusted Inputs
 
@@ -22,4 +22,5 @@ Dependency Radar treats every scanned repository, manifest, lockfile, advisory p
 
 | Version | Status |
 | --- | --- |
-| `0.1.0` (Private Beta) | Active development; security fixes applied on `main` |
+| `1.0.x` | Supported. Security fixes are developed on `main`. |
+| `0.1.0` | Superseded local builds. Upgrade to v1.0. |

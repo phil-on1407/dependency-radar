@@ -9,7 +9,7 @@ import {output as outDir, binaries, arch, platform, windowsTar, verifyPackage} f
 const rootDir = path.resolve(import.meta.dirname, "..");
 const vscodeDir = path.join(rootDir, "apps", "vscode");
 const pkg = JSON.parse(fs.readFileSync(path.join(vscodeDir, "package.json"), "utf8"));
-const version = pkg.version || "0.1.0";
+const version = pkg.version;
 
 const target = `${platform}-${arch}`;
 const ext = platform === "win32" ? ".exe" : "";
@@ -162,7 +162,7 @@ try {
       env: { PATH: "/usr/bin:/bin", HOME: tmpDir },
     }),
   );
-  if (verJson.protocolMajor !== 1 || verJson.brand?.creator !== "Phil On") {
+  if (verJson.version !== version || verJson.protocolMajor !== 1 || verJson.brand?.creator !== "Phil On") {
     throw new Error("VSIX bundled binary handshake mismatch");
   }
   const scanJson = JSON.parse(
