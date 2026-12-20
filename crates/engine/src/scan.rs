@@ -532,7 +532,6 @@ fn scan_source(
         }
 
         if let Some(lookup) = index.map(|i|i as &dyn AdvisoryLookup).or(opts.lookup) {
-            sources.push(lookup.source_status());
             if !decision.authorized_keys.is_empty() {
                 let total = decision.authorized_keys.len();
                 let message = if index.is_some() { "Checking offline advisories" } else { "Checking approved advisory keys" };
@@ -552,7 +551,7 @@ fn scan_source(
                         status: LookupCoverageStatus::Checked,
                         reason: None,
                         retryable: false,
-                        last_known_evidence: None,
+                        last_known_evidence: lookup.last_known(&formatted),
                     };
                     let response = responses.get(&formatted);
                     let ids: &[String] = match response {
@@ -688,6 +687,7 @@ fn scan_source(
                     });
                 }
             }
+            sources.push(lookup.source_status());
         } else {
             // Live OSV client is wired in step 13; never fall back to demo fixtures.
             sources.push(SourceStatus {

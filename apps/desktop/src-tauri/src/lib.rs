@@ -255,7 +255,7 @@ fn scan_folder(
     let mut store = state.open_storage()?;
     let project=philon_radar_engine::project_key_for_root(root).map_err(|e|e.to_string())?;
     let consent=if scan_mode==ScanMode::AuthorizedOnline { philon_radar_engine::portfolio::consent(&store,&project) }else{None};
-    let live=consent.as_ref().map(|policy|philon_radar_engine::live::Live{db:&state.db_path,policy,cancel});
+    let live=consent.as_ref().map(|policy|philon_radar_engine::live::Live::saved(&state.db_path, policy, cancel, true));
     let options = RepositoryScanOptions {
         root,
         mode: scan_mode,
@@ -436,7 +436,7 @@ mod commands {
         let mut store=state.open_storage()?;
         let key=repo.key();
         let consent=philon_radar_engine::portfolio::consent(&store,&key);
-        let live=consent.as_ref().map(|policy|philon_radar_engine::live::Live{db:&state.db_path,policy,cancel});
+        let live=consent.as_ref().map(|policy|philon_radar_engine::live::Live::saved(&state.db_path, policy, cancel, true));
         let env=philon_radar_engine::scan::scan_github(&repo,&mut store,cancel,consent.as_ref(),
             live.as_ref().map(|client|client as &dyn philon_radar_core::AdvisoryLookup),
             |event|{let _=progress.send(event);}).map_err(|e|e.to_string())?;

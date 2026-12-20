@@ -196,7 +196,7 @@ export function OverviewView({
         </div>
         {gapFilter !== "all" && <div className="coverage-gaps">
           {gapIssues.map((issue,i)=><p key={i}>{issue.location?.file} · {issue.message}</p>)}
-          {gapItems.map((entry,i)=><p key={i}><code>{entry.queryKey}</code> · {entry.reason || entry.status}</p>)}
+          {gapItems.map((entry,i)=><p key={i}><code>{entry.queryKey}</code> · {entry.reason || entry.status}{entry.lastKnownEvidence && " · Previous evidence only: "+entry.lastKnownEvidence}</p>)}
           {!gapItems.length && !gapIssues.length && <p>No additional details in this snapshot.</p>}
         </div>}
       </section>

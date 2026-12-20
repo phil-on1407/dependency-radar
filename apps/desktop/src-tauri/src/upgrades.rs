@@ -172,11 +172,7 @@ pub(super) fn evaluate(
         ScanMode::AuthorizedOnline => {
             let policy = philon_radar_engine::portfolio::consent(&store, &report.scan.project_key)
                 .ok_or("Approval expired or revoked. Rescan and review public versions.")?;
-            let live = philon_radar_engine::live::Live {
-                db: &state.db_path,
-                policy: &policy,
-                cancel,
-            };
+            let live = philon_radar_engine::live::Live::saved(&state.db_path, &policy, cancel, true);
             live.recheck_targets(&result.plan, &approved)?
         }
         ScanMode::OfflineIndex => {

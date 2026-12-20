@@ -55,6 +55,8 @@ export function ScanEvidence({envelope, saved, onRescan, disabled}:{
       <small>{Number.isFinite(duration) && duration>=0 ? `${duration.toLocaleString()} ms · ` : ""}{payload.edges.length.toLocaleString()} relationships · {payload.counts.pathCountIsLowerBound && "at least "}{payload.counts.logicalRoutes.toLocaleString()} paths</small>
     </div>
     <div>{payload.occurrences.filter(o=>o.relativeLocator).length} dependencies · {coverage.checkedCount} public versions checked · {coverage.failedCount} failed · {coverage.excludedCount} excluded</div>
+    {coverage.sources.filter(s=>s.sourceId==="osv" && s.note && s.updatedAt).map(s=>
+      <small key={s.sourceId}>{s.note} Oldest lookup · {new Date(s.updatedAt??"").toLocaleString()} · Rescan to refresh.</small>)}
     <details>
       <summary>{files.length ? `${files.length} dependency file${files.length===1?"":"s"} · View files and checksums` : "No dependency file checksums recorded"}</summary>
       <ul>{files.map(([path,digest])=><li key={path}><span>{path}</span><code>{digest}</code></li>)}</ul>

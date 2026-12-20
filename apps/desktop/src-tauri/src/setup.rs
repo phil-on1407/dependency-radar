@@ -222,11 +222,7 @@ fn start(
     drop(slot);
     let live = consent
         .as_ref()
-        .map(|policy| philon_radar_engine::live::Live {
-            db: &state.db_path,
-            policy,
-            cancel,
-        });
+        .map(|policy| philon_radar_engine::live::Live::saved(&state.db_path, policy, cancel, false));
     let env = project
         .scan(
             RepositoryScanOptions {

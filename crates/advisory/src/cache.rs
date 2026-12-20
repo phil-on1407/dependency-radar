@@ -44,6 +44,7 @@ pub enum CachedKeyOutcome {
     Failed {
         reason: String,
         last_known_hits: Vec<BatchHit>,
+        partial_hits: Vec<BatchHit>,
         retryable: bool,
     },
 }
@@ -129,7 +130,7 @@ pub fn resolve_with_cache(
                     .unwrap_or(i64::MAX);
                 let version_mismatch = payload.parser_version != policy.parser_version
                     || payload.source_revision != policy.source_revision;
-                if !version_mismatch && age < policy.ttl_secs {
+                if !version_mismatch && (0..policy.ttl_secs).contains(&age) {
                     outcomes.insert(
                         formatted,
                         CachedKeyOutcome::Fresh {
@@ -168,7 +169,7 @@ pub fn resolve_with_cache(
                     .unwrap_or(i64::MAX);
                 let version_mismatch = payload.parser_version != policy.parser_version
                     || payload.source_revision != policy.source_revision;
-                if !version_mismatch && age < policy.ttl_secs {
+                if !version_mismatch && (0..policy.ttl_secs).contains(&age) {
                     outcomes.insert(
                         formatted,
                         CachedKeyOutcome::Fresh {
@@ -261,11 +262,12 @@ pub fn resolve_with_cache(
                     let retained = stale_by_key
                         .remove(&formatted)
                         .map(|(h, _, _)| h)
-                        .unwrap_or_else(|| partial_hits.clone());
+                        .unwrap_or_default();
                     outcomes.insert(
                         formatted,
                         CachedKeyOutcome::Failed {
                             reason: reason.clone(),
+                            partial_hits: partial_hits.clone(),
                             last_known_hits: retained,
                             retryable: *retryable,
                         },
@@ -275,11 +277,12 @@ pub fn resolve_with_cache(
                     let retained = stale_by_key
                         .remove(&formatted)
                         .map(|(h, _, _)| h)
-                        .unwrap_or_else(|| partial_hits.clone());
+                        .unwrap_or_default();
                     outcomes.insert(
                         formatted,
                         CachedKeyOutcome::Failed {
                             reason: "canceled".to_string(),
+                            partial_hits: partial_hits.clone(),
                             last_known_hits: retained,
                             retryable: true,
                         },
@@ -294,6 +297,7 @@ pub fn resolve_with_cache(
                         formatted,
                         CachedKeyOutcome::Failed {
                             reason: "missing_batch_result".to_string(),
+                            partial_hits: vec![],
                             last_known_hits: retained,
                             retryable: true,
                         },

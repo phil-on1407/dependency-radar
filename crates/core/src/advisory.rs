@@ -57,6 +57,7 @@ pub enum LookupError {
 /// Injectable interface for advisory lookup sources (fixture transport, offline index, or live OSV).
 pub trait AdvisoryLookup {
     fn source_status(&self) -> SourceStatus;
+    fn last_known(&self, _key: &str) -> Option<String> { None }
     fn query_keys(&self, keys: &[LookupKey]) -> BTreeMap<String, LookupResult>;
     fn fetch_advisory(&self, id: &str) -> Result<Advisory, LookupError>;
     fn retry_key(&self, key: &LookupKey) -> LookupResult;
