@@ -1,3 +1,4 @@
+mod reports;
 mod patch_prompt;
 mod advisory_link;
 mod upgrades;
@@ -769,41 +770,6 @@ mod commands {
     }
 
     #[tauri::command]
-    pub fn preview_report_export(
-        envelope: ProtocolEnvelope<ScanReport>,
-        options: ReportExportOptions,
-    ) -> Result<String, String> {
-        let portable = build_portable_report(&envelope.payload, &envelope.coverage, &[], None, &options);
-        match options.format {
-            ReportFormat::Json => serde_json::to_string_pretty(&portable).map_err(|e| e.to_string()),
-            ReportFormat::Markdown => Ok(render_markdown_report(&portable)),
-        }
-    }
-
-    #[tauri::command]
-    pub fn write_report_export(
-        envelope: ProtocolEnvelope<ScanReport>,
-        options: ReportExportOptions,
-        output_path: String,
-        scanned_root: Option<String>,
-        overwrite: bool,
-    ) -> Result<(), String> {
-        let portable = build_portable_report(&envelope.payload, &envelope.coverage, &[], None, &options);
-        let rendered = match options.format {
-            ReportFormat::Json => serde_json::to_string_pretty(&portable).map_err(|e| e.to_string())?,
-            ReportFormat::Markdown => render_markdown_report(&portable),
-        };
-        write_report_atomically(
-            Path::new(&output_path),
-            scanned_root.as_deref().map(Path::new),
-            &rendered,
-            overwrite,
-            None,
-        )
-        .map_err(|e| e.to_string())
-    }
-
-    #[tauri::command]
     pub fn get_monitor_settings(state: tauri::State<'_, DesktopState>,project_key:String) -> Result<MonitorSettings,String>{
         read_monitor(&state.open_storage()?,project_key)
     }
@@ -993,10 +959,10 @@ pub use commands::{
     compare_snapshots, delete_ai_secret, demo_compare, demo_scan, discover_project, get_app_info,
     get_monitor_settings, get_project_filters, list_ai_profiles, list_decision_audit,
     list_projects, list_review_decisions, load_project_snapshot, open_external_url, open_project,
-    preview_outbound_consent, preview_report_export, relocate_project,
+    preview_outbound_consent, relocate_project,
     remove_project, renew_review_decision, reset_app_settings, revoke_review_decision,
     save_ai_profile, save_project_filters, save_review_decision, scan_project,
-    set_ai_secret, test_ai_connection, update_monitor_settings, write_report_export,
+    set_ai_secret, test_ai_connection, update_monitor_settings,
 };
 
 /// Builds and runs the Tauri 2 desktop application.
@@ -1047,8 +1013,8 @@ pub fn run() {
             commands::revoke_review_decision,
             commands::list_review_decisions,
             commands::list_decision_audit,
-            commands::preview_report_export,
-            commands::write_report_export,
+            reports::preview_report_export,
+            reports::write_report_export,
             commands::monitor_probe,commands::get_monitor_settings,
             commands::update_monitor_settings,
             commands::clear_advisory_cache,

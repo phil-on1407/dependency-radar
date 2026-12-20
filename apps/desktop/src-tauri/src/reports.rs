@@ -1,0 +1,139 @@
+use super::*;
+
+fn prepare(
+    state: &DesktopState,
+    scan_id: &str,
+    format: ReportFormat,
+    paths: bool,
+) -> Result<(String, Option<PathBuf>), String> {
+    let store = state.open_storage()?;
+    let env = store
+        .get_scan(scan_id)
+        .map_err(|_| "Scan unavailable.")?
+        .ok_or("Reopen the scan.")?;
+    let scan = &env.payload.scan;
+    if env.scan_id != scan_id || scan.is_sample || scan.canceled {
+        return Err("Select a saved project scan.".into());
+    }
+    let root = if scan.project_key.starts_with("github_") {
+        None
+    } else {
+        Some(PathBuf::from(
+            store
+                .get_local_root(&scan.project_key)
+                .map_err(|_| "Project unavailable.")?
+                .ok_or("Project root unavailable.")?,
+        ))
+    };
+    let options = ReportExportOptions {
+        format,
+        scope_label: env.coverage.scope_description.clone(),
+        include_relative_paths: paths,
+        include_decisions: false,
+        include_comparison: false,
+    };
+    let report = build_portable_report(&env.payload, &env.coverage, &[], None, &options);
+    let text = match format {
+        ReportFormat::Json => {
+            serde_json::to_string_pretty(&report).map_err(|_| "Cannot encode report.")?
+        }
+        ReportFormat::Markdown => render_markdown_report(&report),
+    };
+    Ok((text, root))
+}
+
+#[tauri::command]
+pub fn preview_report_export(
+    state: tauri::State<'_, DesktopState>,
+    scan_id: String,
+    format: ReportFormat,
+    paths: bool,
+) -> Result<String, String> {
+    prepare(&state, &scan_id, format, paths).map(|(text, _)| text)
+}
+
+#[tauri::command]
+pub fn write_report_export(
+    state: tauri::State<'_, DesktopState>,
+    scan_id: String,
+    format: ReportFormat,
+    paths: bool,
+    preview: String,
+) -> Result<bool, String> {
+    let (text, root) = prepare(&state, &scan_id, format, paths)?;
+    if text != preview {
+        return Err("Evidence changed. Refresh the preview.".into());
+    }
+    let ext = if format == ReportFormat::Json {
+        "json"
+    } else {
+        "md"
+    };
+    let Some(dest) = rfd::FileDialog::new()
+        .set_title("Save outside the scanned project")
+        .add_filter("Report", &[ext])
+        .set_file_name(format!("dependency-report.{ext}"))
+        .save_file()
+    else {
+        return Ok(false);
+    };
+    if dest.extension().and_then(|s| s.to_str()) != Some(ext) {
+        return Err(format!("Choose a .{ext} file."));
+    }
+    let overwrite = dest.exists();
+    if overwrite
+        && rfd::MessageDialog::new()
+            .set_title("Replace existing report?")
+            .set_description("The selected file will be replaced with the reviewed report.")
+            .set_buttons(rfd::MessageButtons::YesNo)
+            .show()
+            != rfd::MessageDialogResult::Yes
+    {
+        return Ok(false);
+    }
+    write_report_atomically(&dest, root.as_deref(), &text, overwrite, None)
+        .map_err(|e| e.to_string())?;
+    Ok(true)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn saved_preview_and_file_match_with_paths_only_on_request() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path().join("project");
+        std::fs::create_dir(&root).unwrap();
+        let state = DesktopState::with_db_path(dir.path().join("db.sqlite3"));
+        let mut env: ProtocolEnvelope<ScanReport> = serde_json::from_str(include_str!(
+            "../../../../examples/protocol/full-scan.v1.json"
+        ))
+        .unwrap();
+        env.payload.scan.is_sample = false;
+        env.payload.occurrences[2].relative_locator = "packages/confirmed-lib".into();
+        env.payload.findings[0].canonical_package =
+            "evil|pkg <script> /Users/CANARY_PATH sk-SECRET123".into();
+        let mut db = state.open_storage().unwrap();
+        db.upsert_project(
+            &env.payload.scan.project_key,
+            "project",
+            root.to_str().unwrap(),
+        )
+        .unwrap();
+        db.save_scan_snapshot(&env).unwrap();
+        for format in [ReportFormat::Markdown, ReportFormat::Json] {
+            for paths in [false, true] {
+                let (text, boundary) = prepare(&state, &env.scan_id, format, paths).unwrap();
+                assert_eq!(boundary.as_ref(), Some(&root));
+                assert_eq!(text.contains("packages/confirmed-lib"), paths);
+                assert!(!text.contains("CANARY_PATH") && !text.contains("sk-SECRET123"));
+                if format == ReportFormat::Markdown {
+                    assert!(text.contains("&lt;script&gt;"));
+                }
+                let file = dir.path().join("outside");
+                write_report_atomically(&file, boundary.as_deref(), &text, true, None).unwrap();
+                assert_eq!(std::fs::read_to_string(&file).unwrap(), text);
+            }
+        }
+    }
+}

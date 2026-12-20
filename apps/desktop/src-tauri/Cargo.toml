@@ -15,6 +15,7 @@ crate-type = ["staticlib", "cdylib", "rlib"]
 tauri-build.workspace = true
 
 [dependencies]
+rfd = { version = "0.18.0", default-features = false, features = ["xdg-portal"] }
 philon-radar-core.workspace = true
 philon-radar-local.workspace = true
 philon-radar-storage.workspace = true

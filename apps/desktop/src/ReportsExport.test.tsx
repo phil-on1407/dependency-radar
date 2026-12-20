@@ -1,5 +1,5 @@
-import { fireEvent, render, screen } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
 import type { ProtocolEnvelope, ScanReport } from "@philon-radar/contracts";
 import { ReportsView } from "./views/ReportsView.js";
 
@@ -73,18 +73,29 @@ const mockScan: ProtocolEnvelope<ScanReport> = {
   issues: [],
 };
 
-describe("ReportsView (Step 25)", () => {
-  it("redacts paths and tokens, escapes Markdown markup and pipes, and toggles JSON round-trip", () => {
-    render(<ReportsView envelope={mockScan} />);
-    const preview = screen.getByLabelText("Export preview");
-    expect(preview.textContent).not.toContain("CANARY_PATH");
-    expect(preview.textContent).not.toContain("sk-SECRET123");
-    expect(preview.textContent).toContain("\\|pkg");
-    expect(preview.textContent).toContain("&lt;script&gt;");
+import {invoke} from "@tauri-apps/api/core";
+vi.mock("@tauri-apps/api/core",()=>({invoke:vi.fn()}));
 
-    fireEvent.click(screen.getByRole("button", { name: "JSON" }));
-    const parsed = JSON.parse(preview.textContent ?? "{}");
-    expect(parsed.schemaVersion).toBe("1.0.0");
-    expect(parsed.omissions.length).toBeGreaterThanOrEqual(2);
+describe("ReportsView",()=>{
+  it("saves exactly the reviewed Rust preview, handles cancellation and denied writes",async()=>{
+    const api=vi.mocked(invoke);
+    api.mockResolvedValueOnce("# Report").mockResolvedValueOnce('{"findings":[]}')
+      .mockResolvedValueOnce('{"paths":["src/lib"]}').mockResolvedValueOnce(false)
+      .mockRejectedValueOnce("Permission denied").mockResolvedValueOnce(true);
+    render(<ReportsView envelope={mockScan}/>);
+    const output=screen.getByLabelText("Export preview");
+    await waitFor(()=>expect(output).toHaveTextContent("# Report"));
+    fireEvent.click(screen.getByRole("button",{name:"JSON"}));
+    await waitFor(()=>expect(output).toHaveTextContent("findings"));
+    fireEvent.click(screen.getByLabelText(/Include relative/));
+    await waitFor(()=>expect(output).toHaveTextContent("src/lib"));
+    const save=screen.getByRole("button",{name:/Save report/});
+    fireEvent.click(save);
+    expect(await screen.findByText("Save canceled.")).toBeTruthy();
+    expect(api).toHaveBeenLastCalledWith("write_report_export",{scanId:"s",format:"json",paths:true,preview:output.textContent});
+    fireEvent.click(save);
+    expect(await screen.findByText(/Permission denied/)).toBeTruthy();
+    fireEvent.click(save);
+    expect(await screen.findByText("Report saved.")).toBeTruthy();
   });
 });

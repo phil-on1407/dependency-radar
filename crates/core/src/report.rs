@@ -317,6 +317,18 @@ pub fn render_markdown_report(report: &PortableReport) -> String {
         out.push('\n');
     }
 
+    for f in &report.findings {
+        if !f.relative_paths.is_empty() {
+            out.push_str(&format!("- {} · {} · {}\\n", escape_markdown_cell(&f.package_name),
+                escape_markdown_cell(&f.advisory_id), escape_markdown_cell(&f.relative_paths.join(", "))));
+        }
+    }
+    for (heading, values) in [("Source freshness", &report.source_freshness), ("Changes", &report.change_history)] {
+        if !values.is_empty() {
+            out.push_str(&format!("\\n## {heading}\\n\\n"));
+            for value in values { out.push_str(&format!("- {}\\n", escape_markdown_cell(value))); }
+        }
+    }
     if !report.unknowns.is_empty() {
         out.push_str("## Unknowns\n\n");
         for u in &report.unknowns {
@@ -351,33 +363,25 @@ pub fn write_report_atomically(
     if canceled.map(|f| f.load(Ordering::SeqCst)).unwrap_or(false) {
         return Err(ReportError::Canceled);
     }
+    let parent = dest.parent().filter(|p| !p.as_os_str().is_empty()).unwrap_or(Path::new("."));
+    let parent = fs::canonicalize(parent)?;
     if let Some(root) = scanned_root {
-        let canon_root = fs::canonicalize(root).unwrap_or_else(|_| root.to_path_buf());
-        let parent = dest.parent().unwrap_or_else(|| Path::new("."));
-        let canon_parent = fs::canonicalize(parent).unwrap_or_else(|_| parent.to_path_buf());
-        if canon_parent.starts_with(&canon_root) {
+        if parent.starts_with(fs::canonicalize(root)?) {
             return Err(ReportError::DestinationInsideTarget);
         }
     }
-    if dest.exists() && !overwrite {
+    let dest = parent.join(dest.file_name().ok_or(std::io::ErrorKind::InvalidInput).map_err(std::io::Error::from)?);
+    if dest.is_symlink() || (dest.exists() && !overwrite) {
         return Err(ReportError::DestinationExists);
     }
-    let parent = dest.parent().unwrap_or_else(|| Path::new("."));
-    let tmp_name = format!(
-        ".philon-radar-export-{}-{}.tmp",
-        std::process::id(),
-        dest.file_name().and_then(|s| s.to_str()).unwrap_or("report")
-    );
-    let tmp_path = parent.join(tmp_name);
-    let mut file = fs::File::create(&tmp_path)?;
-    file.write_all(content.as_bytes())?;
-    file.sync_all()?;
-    drop(file);
-    if canceled.map(|f| f.load(Ordering::SeqCst)).unwrap_or(false) {
-        let _ = fs::remove_file(&tmp_path);
+    let mut tmp = tempfile::NamedTempFile::new_in(parent)?;
+    tmp.write_all(content.as_bytes())?;
+    tmp.as_file().sync_all()?;
+    if canceled.is_some_and(|flag| flag.load(Ordering::SeqCst)) {
         return Err(ReportError::Canceled);
     }
-    fs::rename(&tmp_path, dest)?;
+    if overwrite { tmp.persist(dest) } else { tmp.persist_noclobber(dest) }
+        .map_err(|e| e.error)?;
     Ok(())
 }
 
@@ -509,6 +513,8 @@ mod tests {
             Err(ReportError::DestinationExists)
         ));
         write_report_atomically(&outside, Some(&target_repo), "updated", true, None).unwrap();
+        assert!(matches!(write_report_atomically(&outside,Some(&target_repo),"canceled",true,Some(&AtomicBool::new(true))),Err(ReportError::Canceled)));
+        assert!(write_report_atomically(&outside.join("nested"),Some(&target_repo),"x",false,None).is_err());
         assert_eq!(fs::read_to_string(&outside).unwrap(), "updated");
     }
 }

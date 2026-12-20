@@ -910,7 +910,7 @@ export function App({ bridge = tauriBridge }: AppProps) {
     }
 
     if (activeNav === "reports" && scanEnvelope) {
-      return <ReportsView envelope={scanEnvelope} />;
+      return <ReportsView key={scanEnvelope.scanId} envelope={scanEnvelope} />;
     }
 
     return (

@@ -24,5 +24,4 @@ polycvss = "0.4"
 packageurl = "0.4"
 chrono.workspace = true
 
-[dev-dependencies]
 tempfile.workspace = true
