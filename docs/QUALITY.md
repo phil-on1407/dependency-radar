@@ -37,7 +37,7 @@ Measured separately from disk I/O, network requests, UI initial paint, and scrol
 
 ## Code Coverage & Pending Gaps
 
-- **Rust line coverage (`>= 85%` target)**: **Pending / Not measured** — `cargo-llvm-cov`, `grcov`, and `cargo-tarpaulin` are not installed on this offline macOS runner. No estimated percentage is claimed.
+- **Core line coverage** reached 86.90% (2,049 of 2,358 executable lines) on macOS arm64 with Rust 1.100.1 on 2026-12-20. Run `rustup component add llvm-tools-preview` and `node tools/core-coverage.mjs`. The Linux smoke job enforces the 85% minimum. The script merges the core package unit and integration test profiles using the active toolchain's LLVM binaries. It measures library code under `crates/core/src`, excluding the schema generator and trailing inline test modules. This metric does not cover the UI or other crates.
 - **Cross-OS hardening**: Windows NTFS symlink/path-case edge cases and Linux WebKitGTK memory behavior are **Pending** until CI runners execute them.
 - **Clippy** passed with warnings denied in the [build 6 checks](../context/progress/56.json). The missing-tool note from step 29 is superseded. See the [later release benchmark](RELEASE-MATRIX.md#post-audit-release-performance) for the latest recorded latency results.
 - **Cyclic `Why installed?` graph path note**: In the synthetic `cyclic` fixture, `graph_paths=0` because `cyc-hub` is reachable only through a 5-node cycle starting from `cyc-0-0`, and the reverse-edge graph returned cleanly without looping or panicking. Confirming cycle-entry path presentation in `crates/core/src/graph.rs` is noted for follow-up refinement if needed.

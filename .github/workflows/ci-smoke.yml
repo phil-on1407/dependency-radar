@@ -65,6 +65,12 @@ jobs:
       - name: Run Rust tests
         run: cargo test --locked --workspace
 
+      - name: Enforce the 85 percent core line coverage target
+        if: runner.os == 'Linux'
+        run: |
+          rustup component add llvm-tools-preview
+          node tools/core-coverage.mjs
+
       - name: Measure release topology latency
         run: cargo test --locked --release -p philon-radar-parsers --test perf_hardening -- --nocapture
 
