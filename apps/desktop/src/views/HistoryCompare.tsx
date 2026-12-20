@@ -1,3 +1,4 @@
+import { useReviews } from "./ReviewDecisionPanel.js";
 import { useEffect, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { Button } from "@philon-radar/ui";
@@ -5,6 +6,7 @@ import type { ComparisonReport } from "@philon-radar/contracts";
 import type { StoredScanSummaryDto } from "../bridge.js";
 
 export function HistoryCompare({projectKey, target}: {projectKey:string;target:string}) {
+  const reviews=useReviews(target);
   const [list,setList]=useState<StoredScanSummaryDto[]>([]);
   const [baseline,setBaseline]=useState("");
   const [report,setReport]=useState<ComparisonReport>();
@@ -37,9 +39,13 @@ export function HistoryCompare({projectKey, target}: {projectKey:string;target:s
       <Button variant="primary" disabled={!baseline||status==="Comparing…"} onClick={()=>void compare()}>Compare with current</Button>
     </div>}
     <p role="status">{status}</p>
+    {reviews?.failed && <p role="alert">Review status unavailable.</p>}
     {report && <><h2>{report.overallOutcome.replaceAll("_"," ")}</h2>
       {report.groups.map((g,i)=><article key={i}><strong>{g.canonicalPackage} · {g.advisoryId}</strong>
-        <p>{g.reason}</p><p>Remaining parents · {g.targetAffectedRoutes.join(", ") || "None recorded"}</p></article>)}
+        <p>{g.reason}</p><p>Remaining parents · {g.targetAffectedRoutes.join(", ") || "None recorded"}</p>
+        {reviews?.items.filter(d=>d.ecosystem===g.ecosystem && d.packageName===g.canonicalPackage && d.advisoryId===g.advisoryId)
+          .map((d,j)=><p key={j}>Current review · {d.workspace} · {d.packageVersion} · {d.status} · {d.state} {d.expiresAt && "· expires "+d.expiresAt.slice(0,10)}</p>)}
+        </article>)}
       {[...report.sourceChanges,...report.localDriftNotes].map((note,i)=><p key={i}>{note}</p>)}</>}
   </section>;
 }

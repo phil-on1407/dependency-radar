@@ -48,7 +48,7 @@ pub use planner::{
 };
 pub use protocol::*;
 pub use report::{
-    build_portable_report, escape_markdown_cell, redact_sensitive_text, render_markdown_report,
+    review_summaries, build_portable_report, escape_markdown_cell, redact_sensitive_text, render_markdown_report,
     write_report_atomically, PortableExceptionSummary, PortableFindingSummary, PortableReport,
     ReportError, ReportExportOptions, ReportFormat,
 };

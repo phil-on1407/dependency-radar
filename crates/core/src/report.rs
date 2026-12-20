@@ -58,6 +58,9 @@ pub struct PortableFindingSummary {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct PortableExceptionSummary {
+    pub finding_id: String,
+    pub ecosystem: String,
+    pub state: crate::EffectiveDecisionState,
     pub advisory_id: String,
     pub package_name: String,
     pub package_version: String,
@@ -121,6 +124,42 @@ pub fn escape_markdown_cell(input: &str) -> String {
         .replace('<', "&lt;")
         .replace('>', "&gt;")
         .replace('`', "\\`")
+}
+
+/// Match the exact workspace/version pair on a single path, never their cross product.
+pub fn review_summaries(report:&ScanReport, decisions:&[ReviewDecision]) -> Vec<PortableExceptionSummary> {
+    let mut rows=Vec::new();
+    if decisions.is_empty(){return rows;}
+    let now=chrono::Utc::now().to_rfc3339();
+    let copies:std::collections::HashMap<_,_>=report.occurrences.iter().map(|o|(&o.id,o)).collect();
+    for d in decisions {
+        let scope=&d.scope;
+        for f in &report.findings {
+            if f.project_key!=scope.project_key || f.ecosystem!=scope.ecosystem || f.canonical_package!=scope.canonical_package
+                || f.advisory_id!=scope.advisory_id || !f.affected_versions.contains(&scope.package_version){continue;}
+            let matches=|root:&String,leaf:&String| {
+                copies.get(root).is_some_and(|o|o.workspace==scope.workspace) &&
+                copies.get(leaf).is_some_and(|o|o.version.exact_value()==Some(scope.package_version.as_str()))
+            };
+            let applies=if f.affected_paths.is_empty(){
+                f.affected_occurrence_ids.iter().any(|id|matches(id,id))
+            }else{
+                f.affected_paths.iter().any(|p|p.occurrence_ids.first().zip(p.occurrence_ids.last()).is_some_and(|(a,b)|matches(a,b)))
+            };
+            if !applies {continue;}
+            rows.push(PortableExceptionSummary{
+                finding_id:f.id.clone(), ecosystem:scope.ecosystem.clone(),
+                state:crate::evaluate_decision(d,f,&scope.workspace,&now),
+                advisory_id:redact_sensitive_text(&scope.advisory_id),
+                package_name:redact_sensitive_text(&scope.canonical_package),
+                package_version:redact_sensitive_text(&scope.package_version),
+                workspace:redact_sensitive_text(&scope.workspace),
+                status:format!("{:?}",d.status),
+                expires_at:d.expires_at.clone(),revoked:d.revoked_at.is_some()
+            });
+        }
+    }
+    rows
 }
 
 /// Builds a default-redacted portable report containing zero raw payloads, keys, or absolute host roots.
@@ -246,18 +285,7 @@ pub fn build_portable_report(
     };
 
     let exception_policy = if opts.include_decisions {
-        decisions
-            .iter()
-            .map(|d| PortableExceptionSummary {
-                advisory_id: redact_sensitive_text(&d.scope.advisory_id),
-                package_name: redact_sensitive_text(&d.scope.canonical_package),
-                package_version: redact_sensitive_text(&d.scope.package_version),
-                workspace: redact_sensitive_text(&d.scope.workspace),
-                status: format!("{:?}", d.status),
-                expires_at: d.expires_at.clone(),
-                revoked: d.revoked_at.is_some(),
-            })
-            .collect()
+        review_summaries(report, decisions)
     } else {
         vec![]
     };
@@ -345,6 +373,15 @@ pub fn render_markdown_report(report: &PortableReport) -> String {
         out.push('\n');
     }
 
+    if !report.exception_policy.is_empty() {
+        out.push_str("\n## Scoped review decisions\n\n");
+        for d in &report.exception_policy {
+            out.push_str(&format!("- {} · {}/{}@{} · {} · {} ({:?}) · expires {}\n",
+                escape_markdown_cell(&d.workspace),escape_markdown_cell(&d.ecosystem),escape_markdown_cell(&d.package_name),
+                escape_markdown_cell(&d.package_version),escape_markdown_cell(&d.advisory_id),d.status,d.state,
+                escape_markdown_cell(d.expires_at.as_deref().unwrap_or("unspecified"))));
+        }
+    }
     out.push_str("## Omissions and privacy\n\n");
     for o in &report.omissions {
         out.push_str(&format!("- {}\n", escape_markdown_cell(o)));

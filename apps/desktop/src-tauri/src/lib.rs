@@ -1018,6 +1018,7 @@ pub fn run() {
             commands::revoke_review_decision,
             commands::list_review_decisions,
             commands::list_decision_audit,
+            reports::review_summaries,
             reports::preview_report_export,
             reports::write_report_export,
             commands::monitor_probe,commands::get_monitor_settings,

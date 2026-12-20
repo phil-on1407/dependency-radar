@@ -110,3 +110,18 @@ describe("FindingsTable and RiskInspector (Step 21)", () => {
     expect(filterSafeHttpsUrl("https://rustsec.org/advisories/RUSTSEC-2025-0001")).not.toBeNull();
   });
 });
+
+it("keeps review filters scoped to the workspace and preserves affected status",()=>{
+  const example=rows[0];
+  if(!example)throw new Error("Missing finding");
+  render(<FindingsTable selectedId={null} onSelect={()=>{}} rows={[{...example,workspaces:["a","b"],
+    reviews:[{workspace:"a",packageVersion:"4.17.20",state:"expired",status:"AcceptedRisk"}]}]}/>);
+  const change=(label:string,value:string)=>fireEvent.change(screen.getByLabelText("Filter by "+label),{target:{value}});
+  change("review","expired");
+  expect(screen.getByRole("table")).toHaveTextContent("Affected");
+  change("workspace","b");
+  expect(screen.queryByRole("table")).toBeNull();
+  change("workspace","a");
+  change("review","AcceptedRisk");
+  expect(screen.queryByRole("table")).toBeNull();
+});

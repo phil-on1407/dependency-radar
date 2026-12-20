@@ -5,6 +5,7 @@ fn prepare(
     scan_id: &str,
     format: ReportFormat,
     paths: bool,
+    decisions: bool,
 ) -> Result<(String, Option<PathBuf>), String> {
     let store = state.open_storage()?;
     let env = store
@@ -29,10 +30,17 @@ fn prepare(
         format,
         scope_label: env.coverage.scope_description.clone(),
         include_relative_paths: paths,
-        include_decisions: false,
+        include_decisions: decisions,
         include_comparison: false,
     };
-    let report = build_portable_report(&env.payload, &env.coverage, &[], None, &options);
+    let reviews = if decisions {
+        store
+            .list_review_decisions(&scan.project_key)
+            .map_err(|_| "Cannot read decisions.")?
+    } else {
+        vec![]
+    };
+    let report = build_portable_report(&env.payload, &env.coverage, &reviews, None, &options);
     let text = match format {
         ReportFormat::Json => {
             serde_json::to_string_pretty(&report).map_err(|_| "Cannot encode report.")?
@@ -43,13 +51,33 @@ fn prepare(
 }
 
 #[tauri::command]
+pub fn review_summaries(
+    state: tauri::State<'_, DesktopState>,
+    scan_id: String,
+) -> Result<Vec<philon_radar_core::PortableExceptionSummary>, String> {
+    let store = state.open_storage()?;
+    let scan = store
+        .get_scan(&scan_id)
+        .map_err(|_| "Cannot read scan.")?
+        .ok_or("Select a saved scan.")?;
+    let decisions = store
+        .list_review_decisions(&scan.payload.scan.project_key)
+        .map_err(|_| "Cannot load decisions.")?;
+    Ok(philon_radar_core::review_summaries(
+        &scan.payload,
+        &decisions,
+    ))
+}
+
+#[tauri::command]
 pub fn preview_report_export(
     state: tauri::State<'_, DesktopState>,
     scan_id: String,
     format: ReportFormat,
     paths: bool,
+    decisions: bool,
 ) -> Result<String, String> {
-    prepare(&state, &scan_id, format, paths).map(|(text, _)| text)
+    prepare(&state, &scan_id, format, paths, decisions).map(|(text, _)| text)
 }
 
 #[tauri::command]
@@ -58,9 +86,10 @@ pub fn write_report_export(
     scan_id: String,
     format: ReportFormat,
     paths: bool,
+    decisions: bool,
     preview: String,
 ) -> Result<bool, String> {
-    let (text, root) = prepare(&state, &scan_id, format, paths)?;
+    let (text, root) = prepare(&state, &scan_id, format, paths, decisions)?;
     if text != preview {
         return Err("Evidence changed. Refresh the preview.".into());
     }
@@ -100,6 +129,42 @@ pub fn write_report_export(
 mod tests {
     use super::*;
     #[test]
+    fn decisions_match_exact_scope_and_omit_reviewer_notes() {
+        let mut env: ProtocolEnvelope<ScanReport> = serde_json::from_str(include_str!(
+            "../../../../examples/protocol/full-scan.v1.json"
+        ))
+        .unwrap();
+        env.payload.scan.is_sample = false;
+        let dir = tempfile::tempdir().unwrap();
+        let state = DesktopState::with_db_path(dir.path().join("db.sqlite3"));
+        let mut db = state.open_storage().unwrap();
+        let key = &env.payload.scan.project_key;
+        db.upsert_project(key, "app", dir.path().to_str().unwrap())
+            .unwrap();
+        db.save_scan_snapshot(&env).unwrap();
+        let f = &env.payload.findings[0];
+        for workspace in [&env.payload.occurrences[0].workspace, "wrong-workspace"] {
+            let d:ReviewDecision=serde_json::from_value(serde_json::json!({"decisionId":workspace,"scope":{"workspace":workspace,"ecosystem":f.ecosystem,
+                "canonicalPackage":f.canonical_package,"projectKey":key,"packageVersion":f.affected_versions[0],"advisoryId":f.advisory_id},
+                "owner":"private-owner","reason":"private-note","createdAt":"2019-01-01T00:00:00Z","expiresAt":"2020-01-01T00:00:00Z","status":"accepted_risk"})).unwrap();
+            db.save_review_decision(&d).unwrap();
+        }
+        for format in [ReportFormat::Json, ReportFormat::Markdown] {
+            let (text, _) = prepare(&state, &env.scan_id, format, false, true).unwrap();
+            assert!(
+                text.contains("AcceptedRisk")
+                    && text.to_lowercase().contains("expired")
+                    && text.contains("affected")
+            );
+            assert!(!text.contains("wrong-workspace") && !text.contains("private-"));
+            assert!(!prepare(&state, &env.scan_id, format, false, false)
+                .unwrap()
+                .0
+                .contains("AcceptedRisk"));
+        }
+    }
+
+    #[test]
     fn saved_preview_and_file_match_with_paths_only_on_request() {
         let dir = tempfile::tempdir().unwrap();
         let root = dir.path().join("project");
@@ -121,9 +186,11 @@ mod tests {
         )
         .unwrap();
         db.save_scan_snapshot(&env).unwrap();
+        let decisions = false;
         for format in [ReportFormat::Markdown, ReportFormat::Json] {
             for paths in [false, true] {
-                let (text, boundary) = prepare(&state, &env.scan_id, format, paths).unwrap();
+                let (text, boundary) =
+                    prepare(&state, &env.scan_id, format, paths, decisions).unwrap();
                 assert_eq!(boundary.as_ref(), Some(&root));
                 assert_eq!(text.contains("packages/confirmed-lib"), paths);
                 assert!(!text.contains("CANARY_PATH") && !text.contains("sk-SECRET123"));

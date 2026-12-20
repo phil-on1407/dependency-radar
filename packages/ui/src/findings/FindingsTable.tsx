@@ -10,6 +10,7 @@ export interface FindingTableRow {
   aliases: readonly string[];
   workspace: string;
   workspaces?: readonly string[];
+  reviews?: readonly {workspace:string;packageVersion:string;status:string;state:string}[];
   impact: "affected" | "unverified" | "clean_verified" | "not_requested" | "unknown";
   severityLabel: string;
   severityScore?: number | undefined;
@@ -41,6 +42,7 @@ export function FindingsTable({
 }: FindingsTableProps) {
   const [query, setQuery] = useState("");
   const [workspaceFilter, setWorkspaceFilter] = useState("all");
+  const [reviewFilter,setReviewFilter]=useState("all");
   const [envFilter, setEnvFilter] = useState<"all" | "Runtime" | "Dev / CI">("all");
   const [sevFilter, setSevFilter] = useState("all");
   const [fixFilter, setFixFilter] = useState<"all" | "fix_available" | "no_fix">("all");
@@ -59,6 +61,8 @@ export function FindingsTable({
     const q = query.trim().toLowerCase();
     const out = rows.filter((r) => {
       if (workspaceFilter !== "all" && !(r.workspaces ?? [r.workspace]).includes(workspaceFilter)) return false;
+      if (reviewFilter!=="all" && !r.reviews?.some(d=> (workspaceFilter==="all" || d.workspace===workspaceFilter) &&
+        (d.state===reviewFilter || (d.state==="active" && d.status===reviewFilter)))) return false;
       if (envFilter !== "all" && r.scope !== envFilter && r.scope !== "Mixed") return false;
       if (sevFilter !== "all" && (r.severityLabel === "Unavailable" ? "unknown" : r.severityLabel.toLowerCase()) !== sevFilter) return false;
       if (fixFilter === "fix_available" && !r.fixedVersion) return false;
@@ -88,7 +92,7 @@ export function FindingsTable({
       return sortDesc ? -cmp : cmp;
     });
     return out;
-  }, [rows, query, workspaceFilter, envFilter, sevFilter, fixFilter, kevOnly, hasKev, coverageFilter, sortKey, sortDesc]);
+  }, [rows, query, workspaceFilter, reviewFilter, envFilter, sevFilter, fixFilter, kevOnly, hasKev, coverageFilter, sortKey, sortDesc]);
 
   const toggleSort = (key: SortKey) => {
     if (sortKey === key) setSortDesc((d) => !d);
@@ -101,6 +105,7 @@ export function FindingsTable({
   const resetAll = () => {
     setQuery("");
     setWorkspaceFilter("all");
+    setReviewFilter("all");
     setEnvFilter("all");
     setSevFilter("all");
     setFixFilter("all");
@@ -163,6 +168,16 @@ export function FindingsTable({
           <option value="all">Any fix status</option>
           <option value="fix_available">Candidate available</option>
           <option value="no_fix">No single candidate</option>
+        </select>
+        <select className="radar-select" aria-label="Filter by review" value={reviewFilter} onChange={e=>setReviewFilter(e.target.value)}>
+          <option value="all">All reviews</option>
+          <option value="active">Active decisions</option>
+          <option value="AcceptedRisk">Accepted risk</option>
+          <option value="Mitigated">Mitigated</option>
+          <option value="Deferred">Deferred</option>
+          <option value="NotApplicableNote">Not applicable</option>
+          <option value="expired">Expired</option>
+          <option value="revoked">Revoked</option>
         </select>
         <select
           aria-label="Filter by coverage"
@@ -263,6 +278,8 @@ export function FindingsTable({
                         {[...new Set([row.advisoryId,...row.aliases.filter(id=>id.startsWith("CVE-"))])].join(" · ")}
                         {row.directParents.length > 0 ? ` · via ${row.directParents.join(", ")}` : ""}
                       </div>
+                      {row.reviews?.filter(d=>workspaceFilter==="all" || d.workspace===workspaceFilter).map((d,i)=>
+                        <div key={i}><small>{d.workspace} · {d.packageVersion} · {d.status.replace(/([a-z])([A-Z])/g,"$1 $2")} · {d.state}</small></div>)}
                     </td>
                     <td style={{ padding: "9px 10px", whiteSpace: "nowrap" }}>
                       {row.impact === "affected" ? (

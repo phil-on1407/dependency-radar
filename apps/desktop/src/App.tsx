@@ -41,7 +41,7 @@ import { findingWorkspaces, fixFor, lookupCounts, severity, severityDetail } fro
 import { OverviewView } from "./views/OverviewView.js";
 import { UpgradePlanView } from "./views/UpgradePlanView.js";
 import { FindingAssistant } from "./views/AiAssistantPanel.js";
-import { SavedReview } from "./views/ReviewDecisionPanel.js";
+import { SavedReview, useReviews } from "./views/ReviewDecisionPanel.js";
 import { HistoryCompare } from "./views/HistoryCompare.js";
 import { Portfolio, useProjectTree, type EpssCatalog, type KevCatalog } from "./views/Portfolio.js";
 import { DependencyActions, ProjectPatchPrompt } from "./views/DependencyActions.js";
@@ -223,6 +223,8 @@ export function App({ bridge = tauriBridge }: AppProps) {
     [scanEnvelope, whyTargetOccId, whyMaxPaths],
   );
 
+  const [reviewRevision,setReviewRevision]=useState(0);
+  const reviews=useReviews(activeNav==="findings"?scanEnvelope?.scanId:undefined,reviewRevision);
   const findingRows: readonly FindingTableRow[] = useMemo(() => {
     if (!scanEnvelope) return [];
     const occurrences = new Map(scanEnvelope.payload.occurrences.map(o=>[o.id,o]));
@@ -255,6 +257,7 @@ export function App({ bridge = tauriBridge }: AppProps) {
       const fixedVersion = fixFor(f) ?? null;
       return {
         id: f.id,
+        reviews:reviews?.items.filter(item=>item.findingId===f.id)??[],
         packageName: f.canonicalPackage,
         version: f.affectedVersions.join(", ") || "unknown",
         advisoryId: f.advisoryId,
@@ -277,7 +280,7 @@ export function App({ bridge = tauriBridge }: AppProps) {
         summary: adv?.summary ?? "No upstream summary recorded.",
       };
     });
-  }, [scanEnvelope, kev, epss]);
+  }, [scanEnvelope, kev, epss,reviews]);
 
   const activeFindingDetail: RiskInspectorDetail | null = useMemo(() => {
     if (!scanEnvelope || activeNav !== "findings" || findingRows.length === 0) return null;
@@ -830,6 +833,7 @@ export function App({ bridge = tauriBridge }: AppProps) {
             {activeRow?.impact === "affected" && (
               <div><Button variant="secondary" onClick={()=>{setSelectedFindingId(activeRow.id);setActiveNav("upgrade");}}>Review fixes</Button></div>
             )}
+            {reviews?.failed && <p role="alert">Review status unavailable. Reopen Findings to retry.</p>}
             <FindingsTable key={scanEnvelope.scanId}
               rows={findingRows}
               selectedId={activeRow?.id ?? null}
@@ -842,7 +846,7 @@ export function App({ bridge = tauriBridge }: AppProps) {
               scanId={scanEnvelope.scanId} findingId={activeRow.id}
               versions={scanEnvelope.payload.findings.find(f=>f.id===activeRow.id)?.affectedVersions??[]}/>}
             {activeRow && <SavedReview key={scanEnvelope.scanId + activeRow.id}
-              report={scanEnvelope.payload} findingId={activeRow.id}/>}
+              report={scanEnvelope.payload} findingId={activeRow.id} onChange={()=>setReviewRevision(n=>n+1)}/>}
           </div>
         );
       }

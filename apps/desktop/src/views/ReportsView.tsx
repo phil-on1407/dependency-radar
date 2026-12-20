@@ -11,6 +11,7 @@ export interface ReportsViewProps {
 export function ReportsView({ envelope }: ReportsViewProps) {
   const [format, setFormat] = useState<"markdown" | "json">("markdown");
   const [includeRelPaths, setIncludeRelPaths] = useState(false);
+  const [decisions,setDecisions]=useState(false);
   const [preview,setPreview]=useState("");
   const [notice,setNotice]=useState("");
   const [saving,setSaving]=useState(false);
@@ -19,16 +20,16 @@ export function ReportsView({ envelope }: ReportsViewProps) {
     let active=true;
     setPreview("");
     setNotice("Preparing preview…");
-    void invoke<string>("preview_report_export",{scanId,format,paths:includeRelPaths}).then(text=>{
+    void invoke<string>("preview_report_export",{scanId,format,decisions,paths:includeRelPaths}).then(text=>{
       if(active){setPreview(text);setNotice("");}
     }).catch(()=>{if(active)setNotice("Cannot load the report. Reopen the saved scan.");});
     return ()=>{active=false;};
-  },[scanId,format,includeRelPaths]);
+  },[scanId,format,includeRelPaths,decisions]);
 
   async function save(){
     setSaving(true);
     try{
-      const saved=await invoke<boolean>("write_report_export",{scanId,format,paths:includeRelPaths,preview});
+      const saved=await invoke<boolean>("write_report_export",{scanId,format,decisions,paths:includeRelPaths,preview});
       setNotice(saved?"Report saved.":"Save canceled.");
     }catch(e){setNotice("Save failed. "+String(e));}
     finally{setSaving(false);}
@@ -80,6 +81,7 @@ export function ReportsView({ envelope }: ReportsViewProps) {
           Include relative file paths (opt-in)
         </label>
 
+        <label><input type="checkbox" disabled={saving} checked={decisions} onChange={e=>setDecisions(e.target.checked)}/> Include review status, workspace and expiry (no notes)</label>
         <Button variant="primary" disabled={!preview || saving} onClick={()=>void save()}>Save report…</Button>
       </div>
       {notice && <div role="status">{notice}</div>}

@@ -205,7 +205,28 @@ type Scope = Pick<LocalReviewDecisionItem,"workspace"|"canonicalPackage"|"packag
 type Stored = Omit<LocalReviewDecisionItem,keyof Scope> & {scope:Scope};
 type Audit = {action:string; actor:string; timestamp:string; redactedNote:string};
 
-export function SavedReview({report,findingId}:{report:ScanReport;findingId:string}) {
+export type ReviewSummary={findingId:string;ecosystem:string;packageName:string;advisoryId:string;workspace:string;packageVersion:string;state:"active"|"expired"|"revoked";status:string;expiresAt:string|null};
+
+export function useReviews(scanId:string|undefined,revision=0){
+  const [data,setData]=useState<{id:string;items:ReviewSummary[];failed:boolean}>();
+  useEffect(()=>{
+    if(!scanId)return;
+    const id=scanId;
+    let active=true;
+    async function load(){
+      try{
+        const items=await invoke<ReviewSummary[]>("review_summaries",{scanId});
+        if(active)setData({id,items:items??[],failed:false});
+      }catch{if(active)setData({id,items:[],failed:true});}
+    }
+    void load();
+    const timer=window.setInterval(()=>void load(),60000);
+    return ()=>{active=false;window.clearInterval(timer);};
+  },[scanId,revision]);
+  return data?.id===scanId?data:undefined;
+}
+
+export function SavedReview({report,findingId,onChange}:{report:ScanReport;findingId:string;onChange:()=>void}) {
   const [selection,setSelection]=useState(0);
   const f=report.findings.find(item=>item.id===findingId);
   if(!f)return null;
@@ -229,11 +250,11 @@ export function SavedReview({report,findingId}:{report:ScanReport;findingId:stri
       onChange={e=>setSelection(Number(e.target.value))}>
       {scopes.map((s,i)=><option key={i} value={i}>{s.workspace} · {s.canonicalPackage}@{s.packageVersion}</option>)}
     </select>}
-    <DecisionStore key={selection} scope={scope}/>
+    <DecisionStore key={selection} scope={scope} onChange={onChange}/>
   </>;
 }
 
-function DecisionStore({scope}:{scope:Scope}) {
+function DecisionStore({scope,onChange}:{scope:Scope;onChange:()=>void}) {
   const [items,setItems]=useState<Stored[]>();
   const [busy,setBusy]=useState(false);
   const [error,setError]=useState("");
@@ -252,6 +273,7 @@ function DecisionStore({scope}:{scope:Scope}) {
     try{
       const updated=await invoke(command,args);
       if(updated===false)throw new Error();
+      onChange();
       setItems(await invoke<Stored[]>("list_review_decisions",{projectKey}));
     }catch{setError("Could not confirm the change. Reopen Findings before retrying.");}
     finally{setBusy(false);}

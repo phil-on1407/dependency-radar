@@ -92,8 +92,9 @@ pub fn evaluate_decision(
         return EffectiveDecisionState::VersionMismatch;
     }
     if let Some(exp) = &decision.expires_at {
-        // RFC3339 UTC strings sort lexicographically when normalized.
-        if now_iso >= exp.as_str() {
+        let current = chrono::DateTime::parse_from_rfc3339(now_iso);
+        let expiry = chrono::DateTime::parse_from_rfc3339(exp);
+        if !matches!((current,expiry),(Ok(now),Ok(until)) if now < until) {
             return EffectiveDecisionState::Expired;
         }
     }

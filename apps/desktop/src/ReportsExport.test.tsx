@@ -92,7 +92,7 @@ describe("ReportsView",()=>{
     const save=screen.getByRole("button",{name:/Save report/});
     fireEvent.click(save);
     expect(await screen.findByText("Save canceled.")).toBeTruthy();
-    expect(api).toHaveBeenLastCalledWith("write_report_export",{scanId:"s",format:"json",paths:true,preview:output.textContent});
+    expect(api).toHaveBeenLastCalledWith("write_report_export",{scanId:"s",format:"json",paths:true,decisions:false,preview:output.textContent});
     fireEvent.click(save);
     expect(await screen.findByText(/Permission denied/)).toBeTruthy();
     fireEvent.click(save);
