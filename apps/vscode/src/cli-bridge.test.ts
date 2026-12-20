@@ -4,7 +4,7 @@ import { chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, rmSync, wr
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import {
-  CliBridge,
+  CliBridge, cliFilename,
   MissingBundledCliError,
   ProtocolMismatchError,
   WorkspaceTrustError,
@@ -14,8 +14,8 @@ import {
 function findLocalCliBinary(): string | null {
   const root = resolve(process.cwd(), "../..");
   const candidates = [
-    join(root, "target", "release", "philon-radar"),
-    join(root, "target", "debug", "philon-radar"),
+    join(root, "target", "release", cliFilename()),
+    join(root, "target", "debug", cliFilename()),
   ];
   for (const c of candidates) {
     if (existsSync(c)) return c;
@@ -27,6 +27,12 @@ describe("VS Code / Cursor CLI transport (Step 37)", () => {
   it("resolves strictly inside extensionDir/bin/<platform>-<arch> without PATH lookup", () => {
     const extDir = mkdtempSync(join(tmpdir(), "dr-vscode-bin-"));
     try {
+      assert.equal(cliFilename("win32"),"philon-radar.exe");
+      assert.equal(cliFilename("linux"),"philon-radar");
+      const windows=join(extDir,"bin","win32-x64");
+      mkdirSync(windows,{recursive:true});
+      writeFileSync(join(windows,cliFilename("win32")),"");
+      assert.equal(resolveBundledCliPath(extDir,"win32","x64"),join(windows,"philon-radar.exe"));
       // Missing binary throws structured error even if target exists in PATH or workspace.
       assert.throws(
         () => resolveBundledCliPath(extDir, "darwin", "arm64"),
@@ -63,7 +69,7 @@ describe("VS Code / Cursor CLI transport (Step 37)", () => {
     try {
       const targetDir = join(extDir, "bin", `${process.platform}-${process.arch}`);
       mkdirSync(targetDir, { recursive: true });
-      const bundled = join(targetDir, process.platform === "win32" ? "philon-radar.exe" : "philon-radar");
+      const bundled = join(targetDir, cliFilename());
       copyFileSync(realBin, bundled);
       if (process.platform !== "win32") chmodSync(bundled, 0o755);
 

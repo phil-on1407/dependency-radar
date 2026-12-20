@@ -67,6 +67,10 @@ export class WorkspaceTrustError extends Error {
   }
 }
 
+export function cliFilename(platform:string=process.platform):string {
+  return platform==="win32" ? "philon-radar.exe" : "philon-radar";
+}
+
 const SUPPORTED_TARGETS = new Set([
   "darwin-arm64",
   "darwin-x64",
@@ -84,7 +88,7 @@ export function resolveBundledCliPath(
   arch: string = process.arch,
 ): string {
   const target = `${platform}-${arch}`;
-  const binaryName = platform === "win32" ? "philon-radar.exe" : "philon-radar";
+  const binaryName = cliFilename(platform);
   const expectedPath = join(resolve(extensionDir), "bin", target, binaryName);
 
   if (!SUPPORTED_TARGETS.has(target)) {

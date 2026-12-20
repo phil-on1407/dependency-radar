@@ -2,7 +2,7 @@ import { describe, it } from "node:test";
 import * as assert from "node:assert/strict";
 import { existsSync } from "node:fs";
 import { join, resolve } from "node:path";
-import { CliBridge } from "./cli-bridge.js";
+import { CliBridge, cliFilename } from "./cli-bridge.js";
 import { activateWithHost } from "./extension.js";
 import {
   CREATOR_NAME,
@@ -18,8 +18,8 @@ import type { DiagnosticCollectionLike, DiagnosticLike, EditorHostApi, Extension
 
 function findLocalCliBinary(): string {
   const root = resolve(process.cwd(), "../..");
-  const rel = join(root, "target", "release", "philon-radar");
-  return existsSync(rel) ? rel : join(root, "target", "debug", "philon-radar");
+  const rel = join(root, "target", "release", cliFilename());
+  return existsSync(rel) ? rel : join(root, "target", "debug", cliFilename());
 }
 
 function makeMockHost(trusted: boolean, workspaceRoot: string | undefined) {
