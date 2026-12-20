@@ -1,4 +1,10 @@
-# Local candidate gate · 2026-12-19
+# Release status · 2026-12-20
+
+**Public binary release remains on hold.** The source is on GitHub. See [build 6 status and open work](STATUS.md) for the current feature counts and release checks. The [push smoke run for 5c09eb2](https://github.com/phil-on1407/dependency-radar/actions/runs/50560977618) passed on macOS and Ubuntu. Windows stopped in the editor CLI handshake test. The separate packaging workflow requires manual dispatch.
+
+The newest local desktop ZIP is [build 6](#desktop-build-6--toolbar-and-project-prompts). Older DMG, CLI and VSIX results below refer to their respective builds. No matching build 6 installer set has been verified.
+
+## Earlier local candidate gate · 2026-12-19
 
 **Public release decision — NO-GO.** All artifacts remain local. The candidate uses version 0.1.0, protocol 1.0 and provisional net.philon.radar / philon-radar identifiers. See [feature status](PARITY.md), [build instructions](DELIVERY.md) and [draft notes](../CHANGELOG.md). This entry supersedes the earlier beta gate.
 
@@ -77,7 +83,7 @@ This matrix tracks **actual observed verification** on real hosts. Targets that 
 - **Known issues**:
   - Transient empty-state flash on `dependencies` `mode=tree` while async sample snapshot loads in standalone Vite dev mode (logged in `docs/design/REVIEW-LOG.md`).
   - `deep` / `cyclic` 5,000-node npm v3 parse time is ~460–510 ms in release mode (well under 3,000 ms target, optimization candidate for >20k nodes).
-  - CLI `philon-radar export --input ... --output report.json` currently outputs Markdown format (`956 B`, identical to `report.md`); explicit `--format json` flag parity will be addressed in a follow-up CLI refinement.
+  - CLI export defaults to Markdown even for a JSON filename. Follow-up verification on 2026-12-20 confirmed both `--format json` and `--report-format json` produce valid JSON.
 - **Private beta artifact list**:
   - `dist-local/philon-radar-0.1.0-macos-arm64.tar.gz` (`2,164,840` bytes, SHA-256 `3c31f20846b0f8ac07cde7db39174add38f9d3daa065b05f3a5926e967d8de2c`, gitignored).
 - **Rollback procedure**: See [docs/DELIVERY.md](DELIVERY.md#rollback-procedure) — keep prior verified binary/checksum, back up SQLite before downgrading across schema versions, and revoke outbound consent if reverting to strict local-only operation.

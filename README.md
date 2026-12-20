@@ -6,7 +6,7 @@
 
 Dependency Radar is free, open source and local-first. The desktop app, CLI and editor extension share one Rust scanner. You can inspect a project without an account, subscription or AI key.
 
-[Install](#install) · [Build from source](#build-from-source) · [First scan](#first-scan) · [Scan a project](#scan-a-project) · [CLI guide](#cli-guide) · [Supported formats](#supported-formats) · [Troubleshooting](#troubleshooting)
+[Project status](docs/STATUS.md) · [Install](#install) · [Build from source](#build-from-source) · [First scan](#first-scan) · [Scan a project](#scan-a-project) · [CLI guide](#cli-guide) · [Supported formats](#supported-formats) · [Troubleshooting](#troubleshooting)
 
 **Already installed?** Open a local repository in the desktop app or run `philon-radar scan --path /path/to/your/project --mode local-only --format human`. An API key is unnecessary for either option.
 
@@ -316,4 +316,4 @@ node tools/flow.mjs check
 
 Created by [Phil On](https://philon.net). [Support on Ko-fi](https://ko-fi.com/philon1988) is voluntary. All scanner features are free.
 
-The proposed project license is [Apache-2.0](LICENSE), pending final distribution and branding review. Third-party packages retain their own licenses. See the [advisory source notes](docs/SOURCES.md) for data providers and coverage.
+The project uses [Apache-2.0](LICENSE). The full license text, distribution and branding review remain on the [release checklist](docs/STATUS.md). Third-party packages retain their own licenses. See the [advisory source notes](docs/SOURCES.md) for data providers and coverage.

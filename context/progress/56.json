@@ -86,7 +86,9 @@
     "apps/desktop/src/views/AiAssistantPanel.tsx",
     "apps/desktop/src/views/DependencyActions.tsx",
     "apps/desktop/src-tauri/src/advisory_link.rs",
-    "apps/desktop/src-tauri/src/patch_prompt.rs"
+    "apps/desktop/src-tauri/src/patch_prompt.rs",
+    "docs/STATUS.md",
+    "docs/QUALITY.md"
   ],
   "checks": [
     "pnpm build:web and cargo build --locked --offline --release for desktop with tauri/custom-protocol and CLI passed. Native strip and ad hoc signing removed debug paths. Strict codesign validation passed after extraction.",
@@ -102,11 +104,13 @@
     "Desktop build 3. cargo test --locked --offline --workspace passed 123 tests with one opt-in GitHub network test skipped. Strict Clippy, pnpm check:contracts, typecheck, lint:js, test:js (61), build:web and the release desktop build passed. Verified add with no prior snapshot, rejection of edited approvals, and a dated offline index returning a scored CVE and matching branch fix. Replayed 88 stored findings locally. Verified the separate update ZIP after extraction. No live OSV query or AI request, native session restart or vault write.",
     "2026-12-20 build 4. cargo test --locked --offline --workspace passed 134 tests with one opt-in GitHub network smoke skipped. Strict Clippy, contracts, typecheck, ESLint, 65 JS/TS tests, production build, flow recovery, extracted ad hoc signature and ZIP checksum passed. Rust package review and independent node-semver replay agreed on 93 constraints across 39 candidate rows. Native saved-snapshot review checked grouped advisories, split versions and blocking ranges without outbound requests. Offline index recheck and mock AI preview tests passed. Live candidate queries and paid AI were not run.",
     "2026-12-20 build 5. Passed cargo test --locked --offline --workspace (136 passed, one opt-in network test skipped), strict Clippy, pnpm check:contracts, typecheck, lint:js, test:js (69), build:web, release build, ZIP extraction, ad hoc signature and checksum. Verified native macOS keyboard switching between two saved projects, both dependency views, two NVD link destinations and a locally generated multi-CVE prompt with an unverified target and blocked parent. Clipboard success and denial were tested with a mock. No provider request, actual clipboard overwrite or new OSV lookup.",
-    "2026-12-20 build 6. cargo test --locked --offline --workspace passed 139 tests with one opt-in network test skipped. Strict Clippy, pnpm check:contracts, typecheck, lint:js, test:js (70), build:web, release build, ZIP extraction, checksum and ad hoc signature passed. Verified toolbar switching in native Findings, Graph and Tree. Two real saved scans matched the grouped prompt previews. Clipboard success and denial were simulated. No provider call, external advisory lookup or system clipboard change."
+    "2026-12-20 build 6. cargo test --locked --offline --workspace passed 139 tests with one opt-in network test skipped. Strict Clippy, pnpm check:contracts, typecheck, lint:js, test:js (70), build:web, release build, ZIP extraction, checksum and ad hoc signature passed. Verified toolbar switching in native Findings, Graph and Tree. Two real saved scans matched the grouped prompt previews. Clipboard success and denial were simulated. No provider call, external advisory lookup or system clipboard change.",
+    "2026-12-20 status review at 5c09eb2. See docs/STATUS.md. CI Smoke run 50560977618 passed on Ubuntu and macOS. Windows failed to find the CLI in the editor handshake test. Local checks passed for 25 desktop tests, two cache_freshness tests, CLI export with explicit JSON and Markdown formats, node tools/test-flow.mjs, node tools/flow.mjs check and the build 6 ZIP checksum."
   ],
   "gaps": [
-    "No Developer ID, notarization or other OS verification. Live Dock inspection timed out. Cursor, screen-reader, real vault, hosted AI generation, independent privacy, naming and license review remain open. No publication."
+    "Developer ID, notarization and cross-platform installer verification remain open. Live Dock inspection timed out. Cursor, screen-reader, real vault, hosted AI generation, independent privacy, naming and redistribution review remain open. Source pushed to GitHub. No binary release.",
+    "Windows CI failed before the full Rust suite. Desktop report saving, scan cache integration and decision policy display remain partial. See docs/STATUS.md for the scope and remaining host checks."
   ],
-  "next": "Use the staged Project-prompt build. Verify native clipboard transfer and external links in a disposable profile before distribution. See docs/RELEASE-MATRIX.md for remaining platform checks.",
+  "next": "Check the platform-specific CLI filename in both VS Code test helpers, then verify the full Windows smoke job. Follow docs/STATUS.md for desktop gaps and release checks.",
   "blocker": ""
 }

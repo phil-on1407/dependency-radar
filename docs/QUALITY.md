@@ -39,5 +39,5 @@ Measured separately from disk I/O, network requests, UI initial paint, and scrol
 
 - **Rust line coverage (`>= 85%` target)**: **Pending / Not measured** — `cargo-llvm-cov`, `grcov`, and `cargo-tarpaulin` are not installed on this offline macOS runner. No estimated percentage is claimed.
 - **Cross-OS hardening**: Windows NTFS symlink/path-case edge cases and Linux WebKitGTK memory behavior are **Pending** until CI runners execute them.
-- **Clippy**: `cargo-clippy` is not installed on this host.
+- **Clippy** passed with warnings denied in the [build 6 checks](../context/progress/56.json). The missing-tool note from step 29 is superseded. See the [later release benchmark](RELEASE-MATRIX.md#post-audit-release-performance) for the latest recorded latency results.
 - **Cyclic `Why installed?` graph path note**: In the synthetic `cyclic` fixture, `graph_paths=0` because `cyc-hub` is reachable only through a 5-node cycle starting from `cyc-0-0`, and the reverse-edge graph returned cleanly without looping or panicking. Confirming cycle-entry path presentation in `crates/core/src/graph.rs` is noted for follow-up refinement if needed.

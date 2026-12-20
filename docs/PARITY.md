@@ -1,5 +1,7 @@
 # Feature and handoff review
 
+See the [build 6 status and open work](STATUS.md) for counts, hosted CI results and the distinction between implementation and release readiness.
+
 Each row links the assignment and its evidence record including implementation files, checks and limitations. W means working within the documented profile. P means partial, U unverified and – unsupported or outside this surface. A working shared reader does not certify every native host. The editor was exercised on macOS using an isolated VS Code development host. No Cursor installation was available.
 
 | Step | Feature | Desktop | CLI | VS Code | Cursor | Verification boundary |
@@ -18,9 +20,9 @@ Each row links the assignment and its evidence record including implementation f
 | [12](../prompts/12-scan-modes.md) | Build the local scan and consent workflow | W | W | P | U | Choose OSV online or offline after Add. CLI and editor still support inventory-only scans · [evidence](../context/progress/12.json) |
 | [13](../prompts/13-osv-batch.md) | Implement OSV batch lookups | P | P | – | U | OSV batch and partial-hit replay. Live refresh only after desktop project approval · [evidence](../context/progress/13.json) |
 | [14](../prompts/14-advisory-details.md) | Resolve records and normalize advisory identity | P | P | – | U | CVSS 3.0/3.1/4.0 bases, alias and branch tests. No universal advisory merge across feeds · [evidence](../context/progress/14.json) |
-| [15](../prompts/15-cache.md) | Add freshness, cache and manual refresh | P | P | – | U | Cache unit tests. Manual refresh and index age · [evidence](../context/progress/15.json) |
+| [15](../prompts/15-cache.md) | Add freshness, cache and manual refresh | P | P | – | U | Cache helper tested separately. No production scan integration found · [evidence](../context/progress/15.json) |
 | [16](../prompts/16-prioritization.md) | Enrich with CISA KEV and FIRST EPSS | P | P | – | U | Local KEV and EPSS parsers. Session KEV and dated local EPSS JSON. No hosted downloads · [evidence](../context/progress/16.json) |
-| [17](../prompts/17-production-cli.md) | Complete the real CLI and source status | P | W | P | U | Production CLI integration and editor handshake · [evidence](../context/progress/17.json) |
+| [17](../prompts/17-production-cli.md) | Complete the real CLI and source status | P | W | P | U | CLI inventory, local index and supplied responses. Live OSV refresh is desktop-only · [evidence](../context/progress/17.json) |
 | [18](../prompts/18-projects.md) | Create Projects and Overview | W | W | – | U | Separate Add and Scan actions, saved snapshots, filters and session tree state · [evidence](../context/progress/18.json) |
 | [19](../prompts/19-dependency-tree.md) | Build the dependency explorer | W | W | P | U | Tree adapter and explain. Editor locks grouped where locators carry file IDs · [evidence](../context/progress/19.json) |
 | [20](../prompts/20-why-installed.md) | Add a focused dependency graph | W | W | P | U | Why installed graph and CLI paths. Editor shows selected locator · [evidence](../context/progress/20.json) |
@@ -28,7 +30,7 @@ Each row links the assignment and its evidence record including implementation f
 | [22](../prompts/22-upgrade-planner.md) | Implement the upgrade planner | P | W | – | U | Package-wide ranges, parent checks and explicit target rechecks on desktop. CLI uses supplied evidence. No registry installation or automatic update · [evidence](../context/progress/22.json) |
 | [23](../prompts/23-compare.md) | Compare real scans and verify fixes | W | W | P | U | Saved baselines with route and coverage checks. Editor compares its two latest local inventories · [evidence](../context/progress/23.json) |
 | [24](../prompts/24-review-decisions.md) | Add local risk review decisions | P | P | – | U | SQLite-backed scoped decisions, expiry, renewal, revocation and history · [evidence](../context/progress/24.json) |
-| [25](../prompts/25-report-export.md) | Export portable JSON and Markdown | P | W | – | U | Portable preview and CLI exports · [evidence](../context/progress/25.json) |
+| [25](../prompts/25-report-export.md) | Export portable JSON and Markdown | P | W | – | U | Desktop preview only. CLI writes JSON and Markdown without decisions or comparison · [evidence](../context/progress/25.json) |
 | [26](../prompts/26-monitor.md) | Watch open projects and new advisories | P | – | – | U | Opt-in polling and approved daily OSV refresh for the open project. In-app notices · [evidence](../context/progress/26.json) |
 | [27](../prompts/27-credits.md) | Finish settings, privacy and Credits | P | W | P | U | Project controls, session profile storage and credit links · [evidence](../context/progress/27.json) |
 | [28](../prompts/28-usability.md) | Run usability and accessibility review | P | – | P | U | Keyboard and viewport tests. Assistive technology pending · [evidence](../context/progress/28.json) |
@@ -40,9 +42,9 @@ Each row links the assignment and its evidence record including implementation f
 | [34](../prompts/34-ai-compatible.md) | Support DeepSeek, OpenRouter and compatible endpoints | P | – | – | U | DeepSeek, OpenRouter and compatible profile tests · [evidence](../context/progress/34.json) |
 | [35](../prompts/35-ai-more.md) | Add Gemini and local inference profiles | P | – | – | U | Gemini and loopback adapter tests · [evidence](../context/progress/35.json) |
 | [36](../prompts/36-ai-actions.md) | Deliver grounded AI actions | P | – | – | U | Seven actions linked to public snapshot evidence. Hosted generation unverified · [evidence](../context/progress/36.json) |
-| [37](../prompts/37-editor-bridge.md) | Build the editor transport | – | W | W | U | CLI bridge cancellation and trust · [evidence](../context/progress/37.json) |
+| [37](../prompts/37-editor-bridge.md) | Build the editor transport | – | W | W | U | CLI bridge cancellation and trust. Windows test binary lookup failed on 5c09eb2 · [evidence](../context/progress/37.json) |
 | [38](../prompts/38-editor-views.md) | Create editor views and commands | – | – | P | U | Tree, diagnostics, isolated inspector and commands · [evidence](../context/progress/38.json) |
-| [39](../prompts/39-vsix.md) | Package and check VSIX distributions | – | – | P | U | VSIX extraction and activation on macOS. Manual installation pending · [evidence](../context/progress/39.json) |
+| [39](../prompts/39-vsix.md) | Package and check VSIX distributions | – | – | P | U | VS Code macOS arm64 isolated installation, activation and removal. Other platforms pending · [evidence](../context/progress/39.json) |
 | [40](../prompts/40-ruby.md) | Support RubyGems and Rails | W | W | P | U | Ruby lockfile tests. No Gemfile evaluation · [evidence](../context/progress/40.json) |
 | [41](../prompts/41-pnpm.md) | Support pnpm workspaces | W | W | W | U | pnpm v9 plus native and editor fixture scan · [evidence](../context/progress/41.json) |
 | [42](../prompts/42-yarn.md) | Support Yarn Classic and modern Yarn | W | W | P | U | Yarn v1 and modern metadata. No PnP execution · [evidence](../context/progress/42.json) |
