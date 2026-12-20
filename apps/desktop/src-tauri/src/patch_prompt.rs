@@ -318,6 +318,18 @@ fn generate_project(
     Ok(lines.join("\n"))
 }
 
+#[cfg(target_os = "macos")]
+fn copy_to_board(board: &objc2_app_kit::NSPasteboard, text: &str) -> Result<(), String> {
+    use objc2_app_kit::NSPasteboardTypeString;
+    use objc2_foundation::NSString;
+    board.clearContents();
+    // SAFETY: AppKit exports a constant string for the plain-text type.
+    if !board.setString_forType(&NSString::from_str(text), unsafe { NSPasteboardTypeString }) {
+        return Err("Copy the prompt manually.".into());
+    }
+    Ok(())
+}
+
 #[tauri::command]
 pub async fn dependency_patch_prompt(
     state: tauri::State<'_, DesktopState>,
@@ -341,18 +353,7 @@ pub async fn dependency_patch_prompt(
         };
         if copy {
             #[cfg(target_os = "macos")]
-            {
-                use objc2_app_kit::{NSPasteboard, NSPasteboardTypeString};
-                use objc2_foundation::NSString;
-                let board = NSPasteboard::generalPasteboard();
-                board.clearContents();
-                // SAFETY: AppKit exports a constant string for the plain-text type.
-                if !board.setString_forType(&NSString::from_str(&text), unsafe {
-                    NSPasteboardTypeString
-                }) {
-                    return Err("Copy the prompt manually.".into());
-                }
-            }
+            copy_to_board(&objc2_app_kit::NSPasteboard::generalPasteboard(), &text)?;
             #[cfg(not(target_os = "macos"))]
             return Err("Use the preview to copy manually.".into());
         }
@@ -365,6 +366,22 @@ pub async fn dependency_patch_prompt(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    #[ignore = "Requires a macOS pasteboard server. Uses an isolated board only."]
+    fn private_pasteboard_round_trip() {
+        use objc2_app_kit::{NSPasteboard, NSPasteboardTypeString};
+        let board = NSPasteboard::pasteboardWithUniqueName();
+        let dir = tempfile::tempdir().unwrap();
+        let state = DesktopState::with_db_path(dir.path().join("db.sqlite3"));
+        let prompt = generate_project(&state, &project()).unwrap();
+        copy_to_board(&board, &prompt).unwrap();
+        // SAFETY: This is AppKit's constant identifying plain text.
+        let copied = board.stringForType(unsafe { NSPasteboardTypeString }).unwrap();
+        board.clearContents();
+        assert_eq!(copied.to_string(), prompt);
+    }
 
     #[test]
     fn patch_prompt_uses_only_public_evidence_for_the_chosen_version() {
