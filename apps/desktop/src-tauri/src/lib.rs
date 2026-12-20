@@ -1,4 +1,5 @@
 mod reports;
+mod notifications;
 mod patch_prompt;
 mod advisory_link;
 mod upgrades;
@@ -486,13 +487,17 @@ mod commands {
             if philon_radar_engine::project_key_for_root(Path::new(&root)).map_err(|_|"Root unavailable.")?!=key{return Err("Project root changed. Open the new location first.".into())}
             let prefs=store.get_project_preferences(&key).map_err(|_|"Missing project settings.")?;
             let mode=rescan_mode(prefs.as_ref().map(|p|p.scan_mode.as_str()))?;
-            if let Some(id)=scheduled_scan {
-                let probe=check_monitor(&store,key.clone(),&id)?;
+            if let Some(id)=scheduled_scan.as_deref() {
+                let probe=check_monitor(&store,key.clone(),id)?;
                 let allowed=if mode=="authorized_online" {probe.due}
-                    else {probe.changed && read_monitor(&store,key)?.watch_lockfiles};
+                    else {probe.changed && read_monitor(&store,key.clone())?.watch_lockfiles};
                 if !allowed {return Err("Scheduled scan paused. Review the project and permissions.".into());}
             }
-            scan_folder(state,&root,mode,check_installed,cancel,Some(on_progress))
+            let result=scan_folder(state,&root,mode,check_installed,cancel,Some(on_progress))?;
+            if let Some(id)=scheduled_scan.filter(|_| !result.payload.scan.canceled && !cancel.is_canceled()) {
+                notifications::completed(store,&result,&id);
+            }
+            Ok(result)
         }).await
     }
     #[tauri::command]
@@ -779,7 +784,7 @@ mod commands {
         read_monitor(&state.open_storage()?,project_key)
     }
 
-    fn read_monitor(store:&Storage,project_key:String)->Result<MonitorSettings,String>{
+    pub(super) fn read_monitor(store:&Storage,project_key:String)->Result<MonitorSettings,String>{
         let raw=store.get_setting(&format!("monitor:{project_key}")).map_err(|_|"Settings unavailable.")?;
         let Some(raw)=raw else {return Ok(MonitorSettings{project_key,..Default::default()})};
         let settings:MonitorSettings=serde_json::from_str(&raw).map_err(|_|"Invalid monitor settings.")?;
@@ -794,10 +799,15 @@ mod commands {
     }
 
     #[tauri::command]
-    pub async fn monitor_probe(state:tauri::State<'_,DesktopState>,project_key:String,scan_id:String)
+    pub async fn monitor_probe(state:tauri::State<'_,DesktopState>,project_key:String,scan_id:String,confirm_change:Option<bool>)
         ->Result<philon_radar_engine::monitor::MonitorProbe,String>{
         let state=state.inner().clone();
-        tauri::async_runtime::spawn_blocking(move||check_monitor(&state.open_storage()?,project_key,&scan_id))
+        tauri::async_runtime::spawn_blocking(move||{
+            let store=state.open_storage()?;
+            let mut probe=check_monitor(&store,project_key.clone(),&scan_id)?;
+            probe.notice=notifications::probe_notice(store,&project_key,&scan_id,probe.changed,confirm_change.unwrap_or(false));
+            Ok(probe)
+        })
             .await.map_err(|_|"Monitoring interrupted.")?
     }
 
@@ -1021,7 +1031,7 @@ pub fn run() {
             reports::compare_replacement,reports::review_summaries,
             reports::preview_report_export,
             reports::write_report_export,
-            commands::monitor_probe,commands::get_monitor_settings,
+            notifications::request_notifications,commands::monitor_probe,commands::get_monitor_settings,
             commands::update_monitor_settings,
             commands::clear_advisory_cache,
             commands::apply_scan_retention,

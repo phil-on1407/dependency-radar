@@ -6,7 +6,7 @@ use serde::{Deserialize, Serialize};
 
 pub const DAILY_REFRESH_INTERVAL_SECS: i64 = DEFAULT_CACHE_TTL_SECS;
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct MonitorSettings {
     pub project_key: String,
@@ -16,20 +16,6 @@ pub struct MonitorSettings {
     pub os_notifications_enabled: bool,
     pub last_refresh_epoch_secs: Option<i64>,
     pub last_source_revision: Option<String>,
-}
-
-impl Default for MonitorSettings {
-    fn default() -> Self {
-        Self {
-            project_key: String::new(),
-            watch_lockfiles: false,
-            daily_advisory_refresh: false,
-            muted: false,
-            os_notifications_enabled: true,
-            last_refresh_epoch_secs: None,
-            last_source_revision: None,
-        }
-    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -216,6 +202,16 @@ pub struct MonitorProbe {
     pub due: bool,
     pub paused: bool,
     pub next: i64,
+    pub notice: Option<String>,
+}
+
+/// Compare confirmed package/advisory/version evidence, never counts alone.
+pub fn new_matches(before:&philon_radar_core::ScanReport,after:&philon_radar_core::ScanReport)->usize {
+    fn identities(report:&philon_radar_core::ScanReport)->BTreeSet<(&str,&str,&str,&str)> {
+        report.findings.iter().filter(|f|f.evidence_state==philon_radar_core::EvidenceState::Affected)
+            .flat_map(|f|f.affected_versions.iter().map(move |v|(f.ecosystem.as_str(),f.canonical_package.as_str(),f.advisory_id.as_str(),v.as_str()))).collect()
+    }
+    identities(after).difference(&identities(before)).count()
 }
 
 /// Only inspect previously identified inputs. A changed online project needs a manual review.
@@ -254,7 +250,7 @@ pub fn probe(store:&philon_radar_storage::Storage, settings:&MonitorSettings, sc
         philon_radar_core::build_outbound_preview(&policy.destination,&env.payload.occurrences,None)
             .is_ok_and(|p| !p.candidate_public_keys.is_empty() && p.candidate_public_keys.iter().all(|k| policy.approved_keys.contains(k)))
     });
-    Ok(MonitorProbe {changed, due:due && approved && !changed, paused:online && !approved, next})
+    Ok(MonitorProbe {changed, due:due && approved && !changed, paused:online && !approved, next,notice:None})
 }
 
 #[cfg(test)]

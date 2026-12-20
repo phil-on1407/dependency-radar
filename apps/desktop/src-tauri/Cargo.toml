@@ -15,6 +15,7 @@ crate-type = ["staticlib", "cdylib", "rlib"]
 tauri-build.workspace = true
 
 [dependencies]
+notify-rust = { version = "4.19.0", features = ["preview-macos-un"] }
 rfd = { version = "0.18.0", default-features = false, features = ["xdg-portal"] }
 philon-radar-core.workspace = true
 philon-radar-local.workspace = true
@@ -30,6 +31,7 @@ chrono.workspace = true
 tempfile.workspace = true
 
 [target.'cfg(target_os = "macos")'.dependencies]
+mac-usernotifications = "0.3.1"
 objc2 = "0.6"
 objc2-app-kit = { version = "0.3.2", default-features = false, features = ["std","NSApplication","NSImage","NSOpenPanel","NSSavePanel","NSWindow","NSPanel","NSResponder","NSPasteboard"] }
 objc2-foundation = { version = "0.3.2", default-features = false, features = ["std","NSData"] }

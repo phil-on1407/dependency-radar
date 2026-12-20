@@ -449,9 +449,10 @@ impl Storage {
 
     /// Deletes a single project's database records only; never modifies project files or other projects.
     pub fn delete_project(&mut self, project_key: &str) -> Result<bool, StorageError> {
-        let affected = self
-            .conn
-            .execute("DELETE FROM projects WHERE project_key = ?1", [project_key])?;
+        let tx = self.conn.transaction()?;
+        let affected = tx.execute("DELETE FROM projects WHERE project_key = ?1", [project_key])?;
+        tx.execute("DELETE FROM settings WHERE key IN ('monitor:'||?1,'monitor-files:'||?1,'monitor-scan:'||?1)",[project_key])?;
+        tx.commit()?;
         Ok(affected > 0)
     }
 
@@ -509,6 +510,19 @@ impl Storage {
     /// Resets global application settings without removing project history or scans.
     pub fn clear_settings(&mut self) -> Result<usize, StorageError> {
         Ok(self.conn.execute("DELETE FROM settings", [])?)
+    }
+
+    /// Only one app instance may dispatch a given event for the current snapshot.
+    pub fn claim_monitor_notice(&mut self, project:&str, scan:&str, files:bool, value:&str) -> Result<bool,StorageError> {
+        let kind=if files {"files"} else {"scan"};
+        let key=format!("monitor-{kind}:{project}");
+        let count=self.conn.execute(
+            "INSERT INTO settings (key,value_json,updated_at)
+             SELECT ?1, ?2, ?3 WHERE EXISTS (SELECT 1 FROM scans WHERE project_key=?4 AND scan_id=?5 AND is_latest_good=1)
+             ON CONFLICT(key) DO UPDATE SET value_json=excluded.value_json,updated_at=excluded.updated_at
+             WHERE json_extract(settings.value_json,'$.scan') != ?5",
+            params![key,value,Utc::now().to_rfc3339(),project,scan])?;
+        Ok(count==1)
     }
 
     pub fn set_setting(&mut self, key: &str, value_json: &str) -> Result<(), StorageError> {

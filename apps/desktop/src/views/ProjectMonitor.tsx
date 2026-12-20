@@ -2,9 +2,9 @@ import { invoke } from "@tauri-apps/api/core";
 import { useEffect, useRef, useState } from "react";
 
 type Settings = {
-  projectKey:string; watchLockfiles:boolean; dailyAdvisoryRefresh:boolean; muted:boolean;
+  projectKey:string; watchLockfiles:boolean; dailyAdvisoryRefresh:boolean; muted:boolean; osNotificationsEnabled:boolean;
 };
-type Probe = { changed:boolean; paused:boolean; due:boolean; next:number };
+type Probe = { changed:boolean; paused:boolean; due:boolean; next:number; notice?:string|null };
 
 export function ProjectMonitor({projectKey, scanId,online,busy,settings,refresh}:{
   projectKey:string; scanId:string; online:boolean; busy:boolean; settings:boolean; refresh:()=>void;
@@ -12,6 +12,7 @@ export function ProjectMonitor({projectKey, scanId,online,busy,settings,refresh}
   const [config,setConfig]=useState<Settings>();
   const [saving,setSaving]=useState(false);
   const [notice,setNotice]=useState("");
+  const [permissionNotice,setPermissionNotice]=useState("");
   const [next,setNext]=useState<number>();
   const lastAttempt=useRef("");
   const callback=useRef(refresh);
@@ -31,7 +32,7 @@ export function ProjectMonitor({projectKey, scanId,online,busy,settings,refresh}
       if(pending||!active)return;
       pending=true;
       try{
-        const result=await invoke<Probe>("monitor_probe",{projectKey,scanId});
+        const result=await invoke<Probe>("monitor_probe",{projectKey,scanId,confirmChange:changed});
         if(!active)return;
         setNext(result.next);
         const stable=changed && result.changed;
@@ -45,7 +46,7 @@ export function ProjectMonitor({projectKey, scanId,online,busy,settings,refresh}
             setNotice("Refreshing the open project…");
             callback.current();
           }else setNotice("Automatic retry paused. Rescan manually to resume.");
-        }else setNotice("");
+        }else setNotice(result.notice??"");
       }catch(e){if(active)setNotice(String(e));}
       finally{pending=false;}
     }
@@ -56,10 +57,18 @@ export function ProjectMonitor({projectKey, scanId,online,busy,settings,refresh}
 
   async function update(patch:Partial<Settings>){
     if(!config)return;
-    const updated={...config,...patch,osNotificationsEnabled:false};
+    const updated={...config,...patch};
     setSaving(true);
     try{
+      if(patch.osNotificationsEnabled){
+        const allowed=await invoke<boolean>("request_notifications").catch(()=>false);
+        if(!allowed){
+          setPermissionNotice("System notifications unavailable. Monitoring notices will still appear here.");
+          return;
+        }
+      }
       await invoke("update_monitor_settings",{settings:updated});
+      setPermissionNotice("");
       setConfig(updated);setNotice("");lastAttempt.current="";
     }catch{setNotice("Could not save monitoring settings.");}
     finally{setSaving(false);}
@@ -73,8 +82,12 @@ export function ProjectMonitor({projectKey, scanId,online,busy,settings,refresh}
       onChange={e=>void update({dailyAdvisoryRefresh:e.target.checked})}/> Refresh approved OSV lookups every 24 hours</label>
     <small>{!online ? "Requires Authorized online mode and project approval." :
       config?.dailyAdvisoryRefresh && next ? "Next check due "+new Date(next*1000).toLocaleString() : "No AI calls or new permissions."}</small>
-    <label><input type="checkbox" disabled={!config||saving} checked={!!config?.muted}
-      onChange={e=>void update({muted:e.target.checked})}/> Mute in-app monitoring notices</label>
-    {notice && <p role="status">{notice}</p>}
+    <label><input type="checkbox" disabled={!config||saving||busy||config.muted} checked={!!config?.osNotificationsEnabled}
+      onChange={e=>void update({osNotificationsEnabled:e.target.checked})}/> Also send system notifications</label>
+    <small>Only the update type and counts appear outside the app. Enable file watching or daily refresh to receive notices.</small>
+    {permissionNotice && <p role="status">{permissionNotice}</p>}
+    <label><input type="checkbox" disabled={!config||saving||busy} checked={!!config?.muted}
+      onChange={e=>void update({muted:e.target.checked})}/> Mute all monitoring notices for this project</label>
+    {notice && !config?.muted && <p role="status">{notice}</p>}
   </>;
 }
