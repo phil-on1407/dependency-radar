@@ -377,7 +377,7 @@ it("opens and switches saved projects inside Dependencies without starting a sca
   render(<App bridge={{getAppInfo:async()=>mockInfo,listProjects:async()=>recent,loadProjectSnapshot,prepareProject,refreshProject}}/>);
   fireEvent.click(screen.getByRole("button",{name:"Dependencies"}));
   await screen.findByRole("option",{name:/owner\/repo/});
-  const choose=(value:string)=>fireEvent.change(screen.getByLabelText("Dependency project"),{target:{value}});
+  const choose=(value:string)=>fireEvent.change(screen.getByRole("combobox",{name:"Switch project"}),{target:{value}});
   choose("local");
   expect(await screen.findByRole("button",{name:/local-lib/})).toBeTruthy();
   fireEvent.click(screen.getByRole("button",{name:/local-lib/}));
@@ -386,8 +386,15 @@ it("opens and switches saved projects inside Dependencies without starting a sca
   expect(await screen.findByRole("treeitem",{name:/github_test-lib/})).toBeTruthy();
   expect(screen.queryByText("local-lib")).toBeNull();
   expect(screen.getByRole("heading",{name:"Dependencies"})).toBeTruthy();
+  fireEvent.click(screen.getByRole("button",{name:"Findings"}));
+  expect(screen.getByRole("combobox",{name:"Switch project"})).toHaveValue("github_test");
+  choose("local");
+  expect(await screen.findByText("Opened project local.")).toBeTruthy();
+  expect(screen.getByRole("heading",{name:"Findings"})).toBeTruthy();
+  expect(screen.getByRole("combobox",{name:"Switch project"})).toHaveValue("local");
   choose("pending");
   expect(await screen.findByText("No saved scan")).toBeTruthy();
+  expect(screen.getByRole("heading",{name:"Findings"})).toBeTruthy();
   expect(screen.queryByRole("treeitem")).toBeNull();
   expect(prepareProject).not.toHaveBeenCalled();
   expect(refreshProject).not.toHaveBeenCalled();

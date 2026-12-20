@@ -32,7 +32,7 @@ export interface AppShellProps {
   toolbarTitle: ReactNode;
   compactRail?: boolean;
   onFind?: ((query: string) => void) | undefined;
-  onChooseProject?: () => void;
+  projectPicker?: ReactNode;
   toolbarMeta?: ReactNode;
   primaryAction?: ReactNode;
   inspectorTitle?: string;
@@ -83,7 +83,7 @@ export function AppShell({
   toolbarTitle,
   compactRail = false,
   onFind,
-  onChooseProject,
+  projectPicker,
   toolbarMeta,
   primaryAction,
   inspectorTitle = "Risk inspector",
@@ -236,10 +236,11 @@ export function AppShell({
               <PanelLeftIcon size={16} />
             </Button>
           )}
-          {projectName && onChooseProject ? (
-            <button type="button" className="project-switch" title="Switch project" onClick={onChooseProject}>
+          {projectPicker ? (
+            <div className="project-switch">
               <span className="radar-toolbar-title">{toolbarTitle}</span><ChevronDownIcon size={15}/>
-            </button>
+              {projectPicker}
+            </div>
           ) : projectName ? <div className="radar-toolbar-title">{toolbarTitle}</div> : null}
           {toolbarMeta}
         </div>
@@ -250,7 +251,7 @@ export function AppShell({
             onFind(search.current?.value.trim() ?? "");
           }}>
             <SearchIcon size={17}/>
-            <input type="search" ref={search} placeholder="Search" aria-label="Search dependencies" aria-keyshortcuts="Meta+k Control+k" />
+            <input key={projectName} type="search" ref={search} placeholder="Search" aria-label="Search dependencies" aria-keyshortcuts="Meta+k Control+k" />
             <kbd>⌘ K</kbd>
           </form>}
           <div className="radar-theme-switch" role="group" aria-label="Appearance theme">
