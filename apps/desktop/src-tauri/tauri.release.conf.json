@@ -1,0 +1,9 @@
+{
+  "bundle": {
+    "resources": {
+      "../../../LICENSE": "LICENSE",
+      "../../../NOTICE": "NOTICE",
+      "../../../dist-local/THIRD-PARTY.md": "THIRD-PARTY.md"
+    }
+  }
+}

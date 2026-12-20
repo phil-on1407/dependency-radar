@@ -76,3 +76,11 @@ jobs:
 
       - name: Run CLI version smoke check
         run: cargo run -p philon-radar-cli -- version --json
+
+      - name: Check CLI and VSIX packaging without uploading
+        env:
+          RADAR_SMOKE: "1"
+        run: |
+          node tools/notices.mjs
+          node tools/package-cli.mjs
+          node tools/package-vsix.mjs
