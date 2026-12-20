@@ -17,7 +17,7 @@ cursor --install-extension philon-radar-0.1.0-<platform>-<arch>.vsix
 - **Upgrade**: Install the newer matching platform `.vsix` over the existing version.
 - **Uninstall**: `code --uninstall-extension philon.philon-radar` (or remove via Extensions sidebar).
 
-## Local-Only & Security Posture
+## Local defaults and optional requests
 
 - Bundles the platform-specific `philon-radar` binary strictly under `bin/<platform>-<arch>/`. **Never** searches `PATH` or executes binaries inside your workspace.
 - Scanning real project folders requires **Workspace Trust**. Untrusted workspaces cannot start project scans.
@@ -26,7 +26,10 @@ cursor --install-extension philon-radar-0.1.0-<platform>-<arch>.vsix
 
 ## Commands
 
-- **Dependency Radar: Scan Workspace**
+- **Dependency Radar: Scan Workspace** reads the inventory locally.
+- **Dependency Radar: Review and Scan with OSV** shows exact public versions from the bundled CLI. Select the entries and confirm **Check once**. Only the selected public versions and returned advisory IDs go to OSV. A missing or declined approval makes no request.
+- **Dependency Radar: Manage Editor AI Key** lets you save, replace or delete an editor-only key in SecretStorage. Desktop settings and keys remain separate.
+- **Dependency Radar: Explain Finding with AI** requires a confirmed public finding from the current online scan. Choose a finding, version, provider and model. Check the destination, model, cost notice and exact redacted evidence before **Send once**. The editor uses fixed OpenAI, Anthropic, DeepSeek, OpenRouter, Gemini, Ollama or LM Studio profiles. Local profiles take no cloud key. Cancel stops the local process. It cannot recall a transmitted request.
 - **Dependency Radar: Why Installed?**
 - **Dependency Radar: Open Finding**
 - **Dependency Radar: Compare Scans** compares file hashes and package occurrences from the last two local scans of the same trusted folder. Switching roots or clearing diagnostics discards that in-memory pair. Use desktop history to verify advisory outcomes.

@@ -58,7 +58,7 @@ To keep the command available in new terminals, add the `export PATH` line to yo
 3. Open a local project folder you trust. Run **Dependency Radar: Scan Workspace** and select a folder if the workspace contains several.
 4. Open **Findings & Coverage** in the Dependency Radar sidebar. Check diagnostics for file locations and incomplete evidence.
 
-Workspace scans are local-only and require Workspace Trust. VS Code was tested on macOS. Cursor, remote workspaces and other native hosts remain unverified. See the [editor guide](apps/vscode/README.md) for commands and removal.
+**Scan Workspace** stays local. **Review and Scan with OSV** lets you choose exact public versions and confirm a single online scan. **Manage Editor AI Key** and **Explain Finding with AI** use separate editor credentials and a reviewed payload. Both scan commands require Workspace Trust. VS Code was tested on macOS. Cursor, remote workspaces and other native hosts remain unverified. See the [editor guide](apps/vscode/README.md) for commands and removal.
 
 ### Build from source
 
@@ -143,7 +143,9 @@ The scanner skips top-level `examples`, `fixtures` and `dist-local` directories 
 - **Dependencies** offers a searchable tree and graph. Use **⌘ K** or **Ctrl K** to search from the toolbar. Select a node to see its version and parent paths in **Risk inspector**.
 - **Findings** groups advisory evidence. Use **Review fixes** to examine candidate versions and constraints. Make changes with your own package manager, then select **Rescan** and **Compare**.
 - **Project** groups saved folders and GitHub repositories. Expand a project to see its dependency files by directory. Search by name, filename, package or advisory. **Copy totals** excludes project names and paths.
-- **Reports** previews redacted Markdown and JSON. You can also generate a CycloneDX 1.6 inventory or compare a build SBOM with the same artifact name.
+- **Reports** previews redacted Markdown and JSON. Choose optional relative paths, scoped review status or a saved comparison baseline. Select **Save report…** and choose a location outside the scanned folder. You can also generate a CycloneDX 1.6 inventory or compare a build SBOM with the same artifact name.
+
+- **Compare** shows before and after dependency paths, newly introduced routes and unknown parents. For local snapshots, **Preview a replacement lockfile** accepts a supported lockfile with the same filename from a different folder. Other dependency files must match the current snapshot. This compares inventory in memory. Use a fresh advisory scan to verify any fixes.
 
 ### Read the results
 
@@ -192,8 +194,9 @@ For optional assistance, select a confirmed public finding, open **Optional AI a
 
 ### Review decisions, monitoring and dated evidence
 
-- In **Findings**, select a specific workspace and locked version where available. Enter the decision owner, reason and expiry date. **Save local decision** writes to local SQLite. Review history, renew with the selected date, or revoke. A decision leaves technical evidence unchanged.
+- In **Findings**, select a specific workspace and locked version where available. Enter the decision owner, reason and expiry date. **Save local decision** writes to local SQLite. Review history, renew with the selected date, or revoke. Filter Findings by review state, including expired or revoked decisions. A decision leaves technical evidence unchanged.
 - In **Settings**, enable monitoring for the open project. Two consecutive changed checks can refresh a project using its offline index. Online projects require manual review when inputs change. Daily OSV refresh requires separate opt-in, connectivity and valid approval. Switching projects stops the previous monitor. File checks cover known inputs only. Use **Rescan** after adding new lockfiles.
+- In **Project**, expand the KEV or EPSS section. **Download KEV once** reads the [official CISA repository](https://github.com/cisagov/kev-data). **Download EPSS once** reads the [FIRST daily score file](https://www.first.org/epss/data.html). The downloads send no package names or CVE lists. They require a separate click each time.
 - Import a local FIRST EPSS JSON response under **Project → Local EPSS forecast**. Findings displays the highest reported probability across CVE aliases separately from severity. An unavailable prediction is distinct from zero. Catalogs older than seven days are marked stale. Future dates are rejected.
 
 The scanner reads dependency files as data. It does not install packages, run project scripts or edit the target. Private registries, local paths, Git sources and unverified origins are excluded from public lookups. Optional **Review local usage** reads JS/TS files only when requested. A static reference does not prove execution, exposure or compromise.
@@ -230,6 +233,18 @@ Read the top-level `scanId` from each JSON file and substitute those values belo
 philon-radar compare --db "$OUT/history.sqlite3" --from BEFORE_ID --to AFTER_ID --format human
 ```
 
+### Check advisories online
+
+Generate a one-time OSV policy outside the scanned repository. Inspect the exact versions, remove entries you do not want to send and change `revoked` from `true` to `false` only after review. Keep the generated project key and destination unchanged.
+
+```sh
+philon-radar consent-preview --path "$REPO" > "$OUT/osv-policy.json"
+# Review the file before the next command.
+philon-radar scan --path "$REPO" --mode online --consent-file "$OUT/osv-policy.json" --db "$OUT/history.sqlite3" --format json > "$OUT/checked.json"
+```
+
+Only approved public package versions and returned advisory IDs go to OSV. Unapproved versions remain unchecked. Removing or revoking the policy blocks further requests. A local history database enables a 24-hour cache. Pass `--refresh` to request fresh evidence. The desktop uses the cache for a prepared scan. **Rescan** and target checks request fresh data.
+
 ### Check advisories offline
 
 Set `FEED` to your feed file and replace `VERIFIED_SHA256` with the digest you verified against a trusted source. Use separate SQLite files for the index and scan history.
@@ -243,7 +258,7 @@ philon-radar scan --path "$REPO" --mode offline-index --index "$OUT/osv.db" \
   --db "$OUT/history.sqlite3" --format json > "$OUT/checked.json"
 ```
 
-The CLI supports local indexes and recorded responses. Use the desktop app for live OSV refresh. No external feed is bundled.
+Offline scans use the imported index or recorded responses without an online fallback. No external feed is bundled.
 
 ### Export reports and run CI
 

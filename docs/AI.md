@@ -8,7 +8,11 @@ Input fields may include action, public package, ecosystem, exact version, evide
 
 Require structured output fields summary, evidenceIds, conditions, uncertainties, suggestedChanges, regressionChecks and sources. Validate claims against supplied data. Reject ungrounded advisory IDs and versions. Keep cited sources within the approved set. If code usage or release notes are missing, state exactly what cannot be assessed. Discard unauthorized output actions. A generated coding prompt or issue is a local draft for the human to review.
 
-## Provider support to build
+## Editor risk explanation
+
+The editor can request Explain Risk for a confirmed public package from its current trusted OSV scan. Seven fixed provider profiles are available, excluding custom origins. The editor stores optional cloud keys separately in VS Code SecretStorage. The bundled CLI reconstructs evidence locally. The user reviews the provider destination, model and redacted payload before the key is read. A changed preview blocks the request. The secret goes only to the trusted CLI over stdin and never through a command argument or workspace file. Local inference uses no cloud credential. No hosted generation or real key operation was part of the build 8 tests.
+
+## Provider support
 
 - OpenAI Responses, Anthropic Messages and Gemini each have a dedicated serializer and response parser.
 - DeepSeek, OpenRouter and custom OpenAI-compatible profiles use tested protocol subsets. Keep capability and model selection per profile.

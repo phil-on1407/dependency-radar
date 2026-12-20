@@ -36,6 +36,14 @@ The local OSV index accepts one user-selected JSON envelope or gzip stream. SHA-
 
 Local JS/TS review runs only through the Usage command or explicit inspector action. It visits at most 10,000 entries, 1,000 files, 256 KiB per file, about 16 MiB total and 2,000 references with a ten-second syntax budget. Symlinks, ignored directories and sensitive filenames are skipped. Results contain relative filenames, line numbers and evidence kinds. Dynamic imports are unattributed. Static evidence and manual precondition confirmation disappear when cleared or when selection changes. No source text enters reports, history or advisory requests.
 
+## Build 7 data paths
+
+- A prepared online scan can reuse successful OSV batches for 24 hours within the approved project. Detail reuse requires a matching upstream modification timestamp. Explicit refresh bypasses the cache. Failed refreshes keep previous IDs separate from partial hits. Revocation is checked before each request.
+- The CLI reads an external reviewed OSV policy or a one-time policy from stdin. The editor passes only the approved public keys to the local CLI. The network destination remains fixed. Inventory-only scans do not acquire an online client.
+- Full catalog downloads take a source and an approved origin. The CISA mirror uses a fixed path on raw.githubusercontent.com. FIRST scores use dated files on epss.empiricalsecurity.com. A missing daily file can fall back to the previous UTC date. Neither download includes project data.
+- An optional editor explanation passes scan evidence to the bundled CLI locally. The same public-finding selector and grounded action validator serve desktop and editor. A separate editor key is read only after approval, then passed through a private stdin pipe. No key is placed in argv, a file or the preview. Local inference accepts no provider key.
+- Reports are regenerated from stored scans and checked against the preview before opening a native save dialog. Relative paths, scoped decisions and comparison history require separate choices. Reviewer names and notes are omitted. Replacement lockfiles are read locally without modifying the saved scan or the project.
+
 ## Project scan progress
 
 Desktop open and refresh use a dedicated IPC channel for each scan. Events carry only stable request and scan IDs, sequence, stage, numeric counts and a fixed status message. UI selection, saved history and live results reject sample data or a mismatched project. A real project scan has no demo fallback. OSV permission is scoped to a reviewed list for the selected project. Saving a provider key cannot authorize public advisory lookup or trigger a scan.

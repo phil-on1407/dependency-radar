@@ -1,8 +1,16 @@
 # Release status · 2026-12-20
 
-**Public binary release remains on hold.** The source is on GitHub. See [build 6 status and open work](STATUS.md) for the current feature counts and release checks. The [push smoke run for 5c09eb2](https://github.com/phil-on1407/dependency-radar/actions/runs/50560977618) passed on macOS and Ubuntu. Windows stopped in the editor CLI handshake test. The separate packaging workflow requires manual dispatch.
+**Public binary release remains on hold.** See [build 8 status](STATUS.md) for the scope of the current release candidate. Source pushes trigger the [CI smoke matrix](https://github.com/phil-on1407/dependency-radar/actions/workflows/ci-smoke.yml). The separate packaging workflow requires manual dispatch.
 
-The newest local desktop ZIP is [build 6](#desktop-build-6--toolbar-and-project-prompts). Older DMG, CLI and VSIX results below refer to their respective builds. No matching build 6 installer set has been verified.
+## Build 8 on Apple silicon
+
+The local `dist-local/Build-8/` directory contains all three packages. Verified ZIP extraction, the ad hoc signature, bundle version 8, checksums and identical CLI bytes inside the two CLI distributions. Build 7 was superseded after a synchronous macOS save dialog stopped responding during cancellation. Build 8 uses asynchronous native sheets. Escape and Cancel both returned to Reports. Native checks also exposed the scoped review filter and saved before/after paths. Actual report writes were verified in temporary directories through Rust tests. Other native hosts, editor UI, provider generation, OS vault operation and signing for distribution remain open.
+
+| Artifact | SHA-256 |
+|---|---|
+| `Dependency-Radar-Build-8.zip` | `af8994878fc7dec1ad88dc85ba78c1867b1b056f44e6faed74e157367a766436` |
+| `philon-radar-0.1.0-darwin-arm64.vsix` | `a0102a906b7fd44dd6c11204214e7999de930096ac275da3d0e88afbb5d956e3` |
+| `philon-radar-0.1.0-macos-arm64.tar.gz` | `70b2bb36f42ac02063f80d2e442d5c56f8506b38ee605a997578ff585b429907` |
 
 ## Earlier local candidate gate · 2026-12-19
 
