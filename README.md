@@ -156,9 +156,19 @@ To compare installed npm packages with the lockfile, enable **Check installed np
 
 ### Browse projects and copy a patch prompt
 
-1. Open **Dependencies** and choose a saved local folder or GitHub repository from **Project**. Switching projects loads the saved snapshot and keeps the current Graph or Tree view. A project without a snapshot needs a scan first.
+1. Click the project name in the top bar and choose a saved local folder or GitHub repository. **Findings** stays open when you switch. **Dependencies** keeps your Graph or Tree view. This reads a saved scan. Use **Project** in the sidebar to add projects or set up a first scan.
 2. Select an affected package version. Open **Risk inspector** if it is collapsed. **Advisory details** lists the CVEs for that copy. Click a CVE to open its NVD page, or follow the OSV link for a finding without a CVE.
 3. Expand **Preview AI prompt** to review the locally generated text. Use **Copy patch prompt** and paste it into your coding assistant. If copying is blocked, select the text in the preview and copy it manually.
+
+### Copy one prompt for the whole project
+
+On **Overview**, **Findings** or **Dependencies**, select **Preview** to inspect the draft or **Copy project patch prompt** to copy it in one click. The action appears when the scan has confirmed findings. It covers the selected scan across all workspaces, including findings hidden by filters. Each public package has one section with affected versions, scores when available and links to NVD or OSV.
+
+- **VERIFY FIRST** marks a candidate that needs a fresh advisory and compatibility check.
+- **HOLD** means a range blocks the fix, the evidence is incomplete, the recheck found advisories or no common fix was established.
+- **RE-RESOLVE** means an affected parent could change the dependency path. Resolve the parent first and check the child again.
+
+The draft asks your coding assistant to coordinate shared parents, keep incompatible version lines separate, regenerate the lockfile, test and rescan. Review the resulting changes before merging. A saved scan alone cannot guarantee a conflict-free upgrade.
 
 The prompt uses confirmed public dependency evidence, CVE or advisory links, reported scores, safe parent constraints and checks to perform after editing. It flags partial coverage and unverified targets. No AI key or provider call is needed. Review the text before sharing it with another service.
 
