@@ -1,6 +1,6 @@
 # Feature and handoff review
 
-See the [build 8 status and open work](STATUS.md) for counts, hosted CI results and the distinction between implementation and release readiness.
+See the [build 9 status and open work](STATUS.md) for counts, hosted CI results and the distinction between implementation and release readiness.
 
 Each row links the assignment and its evidence record including implementation files, checks and limitations. W means working within the documented profile. P means partial, U unverified and – unsupported or outside this surface. A working shared reader does not certify every native host. The editor was exercised on macOS using an isolated VS Code development host. No Cursor installation was available.
 
@@ -31,7 +31,7 @@ Each row links the assignment and its evidence record including implementation f
 | [23](../prompts/23-compare.md) | Compare real scans and verify fixes | W | W | P | U | Saved before/after paths and parent summaries. Desktop replacement inventory diff is read-only. Editor compares inventories · [evidence](../context/progress/23.json) |
 | [24](../prompts/24-review-decisions.md) | Add local risk review decisions | W | P | – | U | SQLite decisions, scoped filters, current policy in Compare, opt-in export without owner or reason · [evidence](../context/progress/24.json) |
 | [25](../prompts/25-report-export.md) | Export portable JSON and Markdown | W | W | – | U | Native desktop preview and atomic save. Optional decisions and comparison on desktop. CLI file export · [evidence](../context/progress/25.json) |
-| [26](../prompts/26-monitor.md) | Watch open projects and new advisories | P | – | – | U | Opt-in polling and approved daily OSV refresh for the open project. In-app notices · [evidence](../context/progress/26.json) |
+| [26](../prompts/26-monitor.md) | Watch open projects and new advisories | W | – | – | U | Open-project polling, approved daily OSV refresh, private native notifications and in-app fallback. Actual OS banner delivery pending · [evidence](../context/progress/26.json) |
 | [27](../prompts/27-credits.md) | Finish settings, privacy and Credits | P | W | P | U | Project controls, session profile storage and credit links · [evidence](../context/progress/27.json) |
 | [28](../prompts/28-usability.md) | Run usability and accessibility review | P | – | P | U | Keyboard and viewport tests. Assistive technology pending · [evidence](../context/progress/28.json) |
 | [29](../prompts/29-hardening.md) | Harden the scanner and measure performance | P | P | – | U | Bounded reader and 5,000-node performance tests · [evidence](../context/progress/29.json) |

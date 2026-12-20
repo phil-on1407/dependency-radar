@@ -36,6 +36,10 @@ The local OSV index accepts one user-selected JSON envelope or gzip stream. SHA-
 
 Local JS/TS review runs only through the Usage command or explicit inspector action. It visits at most 10,000 entries, 1,000 files, 256 KiB per file, about 16 MiB total and 2,000 references with a ten-second syntax budget. Symlinks, ignored directories and sensitive filenames are skipped. Results contain relative filenames, line numbers and evidence kinds. Dynamic imports are unattributed. Static evidence and manual precondition confirmation disappear when cleared or when selection changes. No source text enters reports, history or advisory requests.
 
+## Project notifications
+
+File monitoring, daily refresh and system notices default to off. Native notifications require a project preference. macOS requests notification authorization only on opt-in. Windows and Linux may suppress delivery through system preferences. The Rust process constructs generic event text and counts. No source, package, advisory ID, path or credential is displayed outside the app. A local copy remains available when delivery fails. Muting suppresses both channels, leaving the scan schedule unchanged. SQLite retains the last notice per project and event type to prevent repeats. Removing a project or clearing settings removes this state.
+
 ## Build 7 data paths
 
 - A prepared online scan can reuse successful OSV batches for 24 hours within the approved project. Detail reuse requires a matching upstream modification timestamp. Explicit refresh bypasses the cache. Failed refreshes keep previous IDs separate from partial hits. Revocation is checked before each request.

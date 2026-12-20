@@ -1,6 +1,23 @@
 # Release status · 2026-12-20
 
-**Public binary release remains on hold.** See [build 8 status](STATUS.md) for the scope of the current release candidate. Source pushes trigger the [CI smoke matrix](https://github.com/phil-on1407/dependency-radar/actions/workflows/ci-smoke.yml). The separate packaging workflow requires manual dispatch.
+**Public binary release remains on hold.** See [build 9 status](STATUS.md) and [delivery instructions](DELIVERY.md). The [smoke checks](https://github.com/phil-on1407/dependency-radar/actions/workflows/ci-smoke.yml) run on pushes to main. Changes to packaging configuration also verify unsigned installers without uploading them.
+
+## Build 9 · 2026-12-20
+
+All eight local packages below are in `dist-local/Build-9/`. The CLI is byte-identical to the one inside the corresponding VSIX. Both read-only DMGs passed image verification. Each app was copied from a read-only mount into a temporary installation, checked against the ZIP and removed. The Apple silicon app also passed a file-level rollback to build 8 and back. Both CLIs scanned with fresh databases and reopened history in separate processes. Intel executables were cross-compiled on Apple silicon and the CLI ran through Rosetta. The arm64 VSIX installed and uninstalled in a disposable VS Code profile. Its ten commands, handshake, declined permission and redacted preview were verified separately.
+
+These artifacts are for engineering use. The macOS apps carry ad hoc signatures. No Developer ID, notarization, Windows signing, hardware certification or independent review is implied. The target notice generator found license texts for 306 resolved dependencies on each Mac target, 378 on Linux and 297 on Windows.
+
+| Artifact | SHA-256 |
+|---|---|
+| `philon-radar-0.1.0-darwin-arm64.vsix` | `d4113380ca63400918097e1b948d8b2877f27160a68c42d2de6b835504fe9a1f` |
+| `philon-radar-0.1.0-darwin-x64.vsix` | `f9c0cc0a2e8114cebdec636f8f58caacb50a819d1dfce25227faf8763cb8bf82` |
+| `philon-radar-0.1.0-macos-arm64.tar.gz` | `f77989450625b87141e5373b969ac7d805401f1f06f274be7ddfc50b9b2de1cc` |
+| `philon-radar-0.1.0-macos-x64.tar.gz` | `c3dc7760c6c31c2f8f90ee3d60efcf22f369cc38b059192c90cbf754008e69d3` |
+| `philon-radar-desktop-0.1.0-macos-arm64.dmg` | `063f277a4c86e469d275ee3960b81ba65d66ea6300cc874c98defa528ae1ec05` |
+| `philon-radar-desktop-0.1.0-macos-arm64.zip` | `0b76c54636b79cb942e402f2561bfd3f6b51cc8fe44a7d3e454bdba56da7af9a` |
+| `philon-radar-desktop-0.1.0-macos-x64.dmg` | `a4a0f5a2abaca3e2db5b612ee2b430d0689df4e253848e614231eef649b9b6ef` |
+| `philon-radar-desktop-0.1.0-macos-x64.zip` | `ed6710ade1e60f26b98a395434246a9f3c60b4f3ebffb3892b1e34d2ea3495ba` |
 
 ## Build 8 on Apple silicon
 

@@ -1,6 +1,6 @@
 # Dependency Radar implementation audit
 
-For the latest implementation gaps and hosted CI results, see [build 8 status](docs/STATUS.md). The counts below describe the original audit and its follow-ups.
+For the latest implementation gaps and hosted CI results, see [build 9 status](docs/STATUS.md). The counts below describe the original audit and its follow-ups.
 
 **2026-12-19 · 12 confirmed application defects, all 12 corrected in the reviewed paths.** Critical 0 · High 3 · Medium 8 · Low 1 · Informational 0. These ratings describe errors in the scanner. The dependency findings in a project have their own severity distribution.
 

@@ -1,15 +1,15 @@
 # Dependency Radar status
 
-Reviewed 2026-12-20 against [build 8 at dfe2bdb](https://github.com/phil-on1407/dependency-radar/commit/dfe2bdbc72ce10e88c5db86d7e1b2c7643869183), desktop 0.1.0 build 8.
+Reviewed 2026-12-20. The local desktop candidate is version 0.1.0 build 9, built from [8b18d01](https://github.com/phil-on1407/dependency-radar/commit/8b18d01167726a36ba99a9353c8387389a8ea6c0).
 
-**Ready for local evaluation on Apple silicon. Public binary release remains on hold.** The three P0 and five P1 changes are implemented. Check the [latest hosted run](https://github.com/phil-on1407/dependency-radar/actions/workflows/ci-smoke.yml) for the Windows runner result after the test path fix.
+**Ready for local evaluation. Public binary distribution remains on hold.** The P0, P1 and P2 changes are implemented. The [release matrix](RELEASE-MATRIX.md) records completed checks and external sign-off still needed.
 
 ## What the numbers mean
 
 - **56 of 56** [planned steps](../context/plan.json) have closed work records. No numbered step is active. Each record can include limitations.
 - **12 of 12** original [audit defects](../PROJECT_AUDIT.md) have recorded fixes. All five follow-up groups have implementation evidence. This count covers that audit only.
-- **221 tests passed locally** in the [build 7 run](../context/progress/56.json), comprising 146 Rust and 75 JS/TS tests. Two opt-in network checks were excluded. The catalog test passed separately. Build 8 retested the native dialog fix and report pipeline. Strict Clippy, contracts, type checks, ESLint and the production build passed.
-- **2 of 3** [hosted smoke jobs](https://github.com/phil-on1407/dependency-radar/actions/runs/50560977618) passed on the earlier build 6 commit. Ubuntu and macOS passed. Windows failed during JS/TS tests, before the full Rust suite and release benchmark.
+- **230 tests passed locally** for build 9, comprising 153 Rust and 77 JS/TS tests. Four opt-in tests are excluded from the offline run. The live target and isolated pasteboard checks passed separately. Strict Clippy, schema, type, lint and web build checks passed.
+- **All three hosted smoke jobs** passed on the [previous build 8 commit](https://github.com/phil-on1407/dependency-radar/actions/runs/50564189276), including the Windows CLI handshake. See the [current smoke runs](https://github.com/phil-on1407/dependency-radar/actions/workflows/ci-smoke.yml) and [unsigned installer checks](https://github.com/phil-on1407/dependency-radar/actions/workflows/release-packages.yml) for subsequent commits.
 
 ### Coverage by interface
 
@@ -17,12 +17,12 @@ The [feature matrix](PARITY.md) classifies each step within the documented scope
 
 | Interface | Working in stated scope | Partial | Unverified | Outside scope or unsupported |
 |---|---:|---:|---:|---:|
-| Desktop | 32 | 17 | 0 | 7 |
+| Desktop | 33 | 16 | 0 | 7 |
 | CLI | 37 | 8 | 0 | 11 |
 | VS Code | 6 | 26 | 0 | 24 |
 | Cursor | 0 | 0 | 56 | 0 |
 
-**36 distinct steps** have at least one partial rating across desktop, CLI and VS Code. The ratings overlap. Cursor has no host verification, so its 56 entries represent one untested host. These counts cannot establish a completion percentage or certify an operating system.
+**35 distinct steps** have at least one partial rating across desktop, CLI and VS Code. The ratings overlap. Cursor has no host verification, so its 56 entries represent one untested host. These counts cannot establish a completion percentage or certify an operating system.
 
 ## P0 and P1 implementation
 
@@ -37,15 +37,20 @@ The [feature matrix](PARITY.md) classifies each step within the documented scope
 | P1 | CLI online · `d656baa` | An external one-time policy selects exact public keys. A temporary public lodash 4.17.20 case returned four advisories including CVE-2021-23337. The next scan reused the cache. |
 | P1 | Editor · `d6b9c9f`, `98fcc23` | Trusted online scan selection and optional risk explanation with separate SecretStorage, reviewed payload and cancellation. Tested the CLI bridge and mocked editor approval. Live AI, native storage and Cursor are unverified. |
 
-**Remaining P2 work.** Monitoring covers the open project with in-app notices. Native notifications, mute behavior across hosts and fallback verification remain open.
+## P2 and release preparation
 
-## What still needs verification
+- **Monitoring** · `6a23f8a`. The open project can opt into native notices, mute both channels and retain local fallback text. Notifications contain only generic changes or counts. The stored event identity suppresses repeats across restarts. Removal clears the project preference and notice records.
+- **Quality** · `edb7a56`, `8b18d01`. Measured core library line coverage reached 86.90%. The 5,000-dependency benchmark peaked at 520.77 ms p95. Cancellation at the analysis stage now returns Canceled even without a history database.
+- **Packaging** · `7662def`, `4ce36ff`, `63d45c2`, `d59b463`. The full Apache-2.0 text, copyright notice and target-specific notices ship with the packages. Verification checks the CLI and extension binary bytes. Push checks do not upload packages.
+- **Evidence checks** · `6d2c8eb`, `03ed4fd`. In a disposable project OSV confirmed a minimist 1.2.5 finding. A one-time 1.2.6 target check left the original scan approval unchanged. Comparison stayed unverified until a new approved scan. A project prompt also round-tripped through an isolated macOS pasteboard.
 
-- **Desktop workflows.** Build 6 retained Findings, Graph and Tree while switching saved projects, including a GitHub snapshot. Two real previews matched the stored evidence. Test actual clipboard transfer, opening NVD and OSV links in the system browser, the live Dock icon, narrow and light layouts, 125–200% scaling and screen readers. Clipboard success and denial used mocks.
-- **Fix verification.** The [package planner](../crates/core/src/planner/package.rs) checks recorded ranges. The project prompt separates blocked targets, affected parents and unverified candidates. The earlier replay identified 34 distinct candidate versions. They were never submitted for a live recheck. Validate a representative approved target and a before/after rescan in a disposable project. A generated prompt cannot guarantee a conflict-free lockfile.
-- **Optional AI.** [Eight profiles and seven actions](AI.md) have offline evidence. Hosted generation, live local inference and actual OS vault operations remain unverified. The earlier DeepSeek connection attempt did not confirm success. Prompt generation needs no provider. Keep credentialed and potentially billed tests separate from routine checks.
-- **Quality.** The worst recorded 5,000-node release p95 was 511.20 ms against a 3,000 ms target on the reference Mac. The 85% core line-coverage target remains unmeasured. Peak memory, scrolling and cancellation under load, independent privacy review and a real pilot remain open. See [quality](QUALITY.md) and the [release matrix](RELEASE-MATRIX.md).
-- **Distribution.** Build 8 contains matching local desktop, CLI and VSIX artifacts. Verify clean installation, upgrade, rollback and removal on Apple silicon, Intel macOS, Windows and Ubuntu. Exercise Cursor separately. Complete signing, notarization where applicable, public name and identifier review, full Apache-2.0 license text and redistribution review. The owner selected Apache-2.0 for the source repository. The current [license file](../LICENSE) still contains a provisional notice.
+## Remaining release checks
+
+1. Verify actual notification delivery, denial and click-through on each supported OS. Exercise the Dock tile, default browser links, system display scaling, screen readers and large-tree scrolling. Isolated keyboard, rendering and transport tests do not establish those outcomes.
+2. Verify clean install, upgrade, rollback and uninstall on independent hardware or VMs. Test the extension in Cursor and perform an independent developer pilot.
+3. Review the public name and namespace, third-party redistribution rights, advisory source terms and privacy controls independently. Automated notice checks establish text availability only.
+4. Complete protected signing, macOS notarization and signed artifact verification before public distribution. No release, tag or marketplace submission has been made.
+5. Optional hosted AI, live loopback inference and real vault operations remain unverified. The product works without these. No AI account, user credential or real vault entry was used in the release pass.
 
 ## Boundaries to preserve
 
@@ -53,4 +58,4 @@ The desktop uses real projects with explicit OSV or offline index selection. Sam
 
 ## Review evidence
 
-The [release matrix](RELEASE-MATRIX.md) records the archives and host. The [test receipt](../context/progress/56.json) separates the full offline suite from targeted checks. The public catalog and OSV tests used no user project, provider key or hosted AI request. See the [user guide](../README.md) for the new controls.
+The [release matrix](RELEASE-MATRIX.md) records the archives and host. The [test receipt](../context/progress/56.json) separates the full offline suite from targeted checks. The public catalog and OSV tests used isolated inputs and no provider key or hosted AI request. See the [user guide](../README.md) for the new controls.

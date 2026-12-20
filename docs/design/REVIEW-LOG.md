@@ -47,3 +47,9 @@ Used the supplied overview, network and inspector boards as visual references. A
 - Production web build in isolated Chrome with Rust CLI A–D results through a local test bridge. The welcome, overview, network and inspector captures are under `.local-review/ui-v2` with width and theme suffixes for 800×600 dark, 1024×768 dark, 1280×800 dark and 1440×900 light. Verified Enter navigation, sample selection, affected filtering and detail dismissal. Fixed rail overlap and minimap crowding at compact widths.
 - Native Tauri sample B showed the checked runtime path and affected dev path, source line, direct parent and fix version. The sample has no recorded upstream score so the UI shows Unknown. In real projects, the 30-day history uses the latest saved result per day. Incomplete and inventory-only results leave gaps.
 - Manual screen reader, non-macOS and full OS zoom testing remain open. The network is a bounded path projection. Use Tree and the focused Why installed view for deeper exploration.
+
+## Build 9 monitoring · 2026-12-20
+
+The production web bundle ran in Chrome on macOS with an isolated synthetic bridge, no outbound requests and no real credential access. Keyboard Enter opened the saved test project and Settings. Space enabled file watching and requested notification authorization. Simulated denial kept file monitoring enabled, the system box unchecked and the fallback visible. No horizontal overflow occurred in the monitoring section or document. The scale tests used reduced CSS viewports and matching device scale factors. OS scaling, native banners and screen-reader narration remain unverified.
+
+Local review captures under `.local-review/build9/` are excluded from distribution. The tested sizes were 1440 × 900 dark at 100%, 1280 × 800 light at 125%, 1024 × 768 dark at 150%, 800 × 600 light at 100% and 1280 × 960 dark at 200%.

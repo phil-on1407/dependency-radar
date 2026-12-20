@@ -2,6 +2,12 @@
 
 This document records actual measured benchmarks, hardening checks, and honest coverage gaps for **Dependency Radar**. No unmeasured numbers or synthetic pilot results are included.
 
+## Build 9 release verification · 2026-12-20
+
+The Apple silicon release run used the same three generated inputs and ten repetitions per shape. Parse, tree and graph p95 combined were 19.00 ms wide, 429.88 ms deep and 520.77 ms cyclic. The complete standalone test executable measured 63,897,600 bytes maximum resident set size via `/usr/bin/time -l`. This excludes the compiler, WebView and network.
+
+The [5,000-dependency cancellation test](../crates/engine/tests/scan_consent.rs) reproduced a false Completed result when a caller canceled during analysis without a database. The corrected release run took 3.71 ms after the Resolving callback and 5.48 ms after the Analyzing callback to return Canceled. These are individual measurements at progress boundaries. They do not bound a blocked network request or the middle of a parser call.
+
 ## Reference Environment
 
 - **Hardware**: Apple M3 Pro (arm64), 18 GB RAM (`19327352832` bytes)
@@ -24,7 +30,7 @@ Measured separately from disk I/O, network requests, UI initial paint, and scrol
 **Observations**:
 - Combined parse + tree + Why-Installed graph p95 is **21 ms – 651 ms**, well under the 3,000 ms p95 budget across all three topologies.
 - `deep` and `cyclic` parse times (~460–510 ms) are dominated by ancestor/node resolution traversal in `crates/parsers/src/npm/mod.rs` rather than JSON decoding; tracked as a future optimization candidate if >20,000-node repositories are targeted.
-- Peak RSS memory profiling, UI scrolling frame-time telemetry on 5,000 rendered rows, and cancellation-under-load timing are not yet automated on this host.
+- Build 9 adds the RSS and cancellation checks above. Scrolling frame times for a 5,000-row tree remain unmeasured.
 
 ## Hardening & Security Verification
 
