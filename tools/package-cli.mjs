@@ -4,19 +4,19 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import {output as outDir, binaries, arch, platform, windowsTar, verifyPackage} from "./packaging.mjs";
 
 const rootDir = path.resolve(import.meta.dirname, "..");
-const outDir = path.join(rootDir, "dist-local");
 const pkg = JSON.parse(fs.readFileSync(path.join(rootDir, "package.json"), "utf8"));
 const version = pkg.version || "0.1.0";
 
 const platMap = { darwin: "macos", linux: "linux", win32: "windows" };
 const archMap = { arm64: "arm64", x64: "x64" };
-const platLabel = platMap[process.platform] || process.platform;
-const archLabel = archMap[process.arch] || process.arch;
+const platLabel = platMap[platform] || platform;
+const archLabel = archMap[arch] || arch;
 const ext = process.platform === "win32" ? ".exe" : "";
 const binName = `philon-radar${ext}`;
-const releaseBin = path.join(rootDir, "target", "release", binName);
+const releaseBin = path.join(binaries,binName);
 
 if (!fs.existsSync(releaseBin)) {
   console.error(`Release CLI binary not found at ${releaseBin}. Run: cargo build --release -p philon-radar-cli --offline`);
@@ -41,12 +41,12 @@ for (const file of ["LICENSE","NOTICE"]) {
 }
 
 fs.copyFileSync(path.join(outDir, "THIRD-PARTY.md"), path.join(stageDir, "THIRD-PARTY.md"));
-const archivePath = path.join(outDir, `${bundleName}.tar.gz`);
+const archivePath = path.join(outDir, bundleName+(windowsTar?".zip":".tar.gz"));
 fs.rmSync(archivePath, { force: true });
-execFileSync("tar", ["-czf", archivePath, "-C", outDir, bundleName], { stdio: "inherit" });
+execFileSync(windowsTar??"tar", [windowsTar?"-acf":"-czf", archivePath, "-C", outDir, bundleName], { stdio: "inherit" });
 
 // Verify archive contents strictly exclude dev/sensitive files.
-const listing = execFileSync("tar", ["-tzf", archivePath], { encoding: "utf8" })
+const listing = execFileSync(windowsTar??"tar", ["-tf", archivePath], { encoding: "utf8" })
   .trim()
   .split("\n")
   .filter(Boolean);
@@ -81,8 +81,9 @@ fs.writeFileSync(shaPath, `${sha256}  ${path.basename(archivePath)}\n`, "utf8");
 // Clean-profile smoke test against the extracted archive binary.
 const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "philon-radar-smoke-"));
 try {
-  execFileSync("tar", ["-xzf", archivePath, "-C", tmpDir], { stdio: "inherit" });
+  execFileSync(windowsTar??"tar", ["-xf", archivePath, "-C", tmpDir], { stdio: "inherit" });
   const extractedBin = path.join(tmpDir, bundleName, binName);
+  verifyPackage(path.dirname(extractedBin),extractedBin);
   const versionRaw = execFileSync(extractedBin, ["version", "--json"], {
     encoding: "utf8",
     env: { PATH: process.env.PATH || "/usr/bin:/bin", HOME: tmpDir },

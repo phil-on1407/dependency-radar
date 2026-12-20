@@ -6,11 +6,11 @@ import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 
 if (process.platform !== "darwin") throw new Error("Run the DMG packager on macOS.");
+import {output,arch} from "./packaging.mjs";
 const root=path.resolve(import.meta.dirname,"..");
-const output=path.join(root,"dist-local");
 const app=path.join(output,"Dependency Radar.app");
 const {version}=JSON.parse(fs.readFileSync(path.join(root,"package.json"),"utf8"));
-const name="philon-radar-desktop-"+version+"-macos-"+process.arch+".dmg";
+const name="philon-radar-desktop-"+version+"-macos-"+arch+".dmg";
 const tmp=fs.mkdtempSync(path.join(os.tmpdir(),"radar-image-"));
 try {
   const stage=path.join(tmp,"stage");

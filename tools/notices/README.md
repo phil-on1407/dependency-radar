@@ -4,4 +4,6 @@ The offline generator matches the exact resolved package and version. Source lin
 
 The two macOS notification crates use the MIT notices from the exact repository revisions recorded by Cargo. The source archive includes the Apache-2.0 text and a separate copyright NOTICE.
 
+The Windows WebView2 and Linux dlopen2 notices come from their pinned Git revisions. libappindicator-sys shares the MIT notice with its parent only when both registry packages identify the same revision. A missing license text stops packaging.
+
 Run `node tools/notices.mjs` after updating Cargo.lock. Review new versions and licensing terms independently before redistribution, including SDK-derived bindings. This collection verifies text availability only.

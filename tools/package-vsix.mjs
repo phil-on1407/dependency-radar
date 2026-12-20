@@ -4,19 +4,17 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import {output as outDir, binaries, arch, platform, windowsTar, verifyPackage} from "./packaging.mjs";
 
 const rootDir = path.resolve(import.meta.dirname, "..");
 const vscodeDir = path.join(rootDir, "apps", "vscode");
-const outDir = path.join(rootDir, "dist-local");
 const pkg = JSON.parse(fs.readFileSync(path.join(vscodeDir, "package.json"), "utf8"));
 const version = pkg.version || "0.1.0";
 
-const platform = process.platform;
-const arch = process.arch;
 const target = `${platform}-${arch}`;
 const ext = platform === "win32" ? ".exe" : "";
 const binName = `philon-radar${ext}`;
-const cliBin = path.join(rootDir, "target", "release", binName);
+const cliBin = path.join(binaries,binName);
 
 if (!fs.existsSync(cliBin)) {
   console.error(`Release CLI binary missing at ${cliBin}. Run: cargo build --release -p philon-radar-cli --offline`);
@@ -43,8 +41,7 @@ for (const file of ["LICENSE","NOTICE"]) {
 }
 fs.copyFileSync(path.join(vscodeDir, "resources", "icon.svg"), path.join(extStage, "resources", "icon.svg"));
 
-for (const file of fs.readdirSync(path.join(vscodeDir, "dist"))) {
-  if (file.endsWith(".test.js") || file.endsWith(".map")) continue;
+for (const file of ["cli-bridge.js","editor-assistant.js","extension.js","main.js","views.js","vscode-api.js"]) {
   fs.copyFileSync(path.join(vscodeDir, "dist", file), path.join(extStage, "dist", file));
 }
 
@@ -113,13 +110,18 @@ fs.writeFileSync(
 
 const vsixPath = path.join(outDir, `philon-radar-${version}-${vsixTarget}.vsix`);
 fs.rmSync(vsixPath, { force: true });
-execFileSync("zip", ["-X", "-r", vsixPath, "[Content_Types].xml", "extension.vsixmanifest", "extension"], {
+const files=["[Content_Types].xml","extension.vsixmanifest","extension"];
+if(windowsTar){
+  const archive=vsixPath+".zip";
+  execFileSync(windowsTar,["-acf",archive,...files],{cwd:stageRoot,stdio:"inherit"});
+  fs.renameSync(archive,vsixPath);
+}else execFileSync("zip", ["-X", "-r", vsixPath, ...files], {
   cwd: stageRoot,
   stdio: "inherit",
 });
 
 // Verify VSIX inventory strictly excludes dev/test/sensitive files.
-const entries = execFileSync("unzip", ["-Z1", vsixPath], { encoding: "utf8" })
+const entries = execFileSync(windowsTar??"unzip", [windowsTar?"-tf":"-Z1", vsixPath], { encoding: "utf8" })
   .trim()
   .split("\n")
   .filter(Boolean);
@@ -150,8 +152,9 @@ fs.writeFileSync(`${vsixPath}.sha256`, `${sha256}  ${path.basename(vsixPath)}\n`
 // Clean-profile smoke test against the bundled CLI extracted from the VSIX.
 const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "philon-radar-vsix-smoke-"));
 try {
-  execFileSync("unzip", ["-q", vsixPath, "-d", tmpDir], { stdio: "inherit" });
+  execFileSync(windowsTar??"unzip", windowsTar?["-xf",vsixPath,"-C",tmpDir]:["-q", vsixPath, "-d", tmpDir], { stdio: "inherit" });
   const extractedBin = path.join(tmpDir, "extension", "bin", target, binName);
+  verifyPackage(path.join(tmpDir,"extension"),extractedBin);
   if (platform !== "win32") fs.chmodSync(extractedBin, 0o755);
   const verJson = JSON.parse(
     execFileSync(extractedBin, ["version", "--json"], {
