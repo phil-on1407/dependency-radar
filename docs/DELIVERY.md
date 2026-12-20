@@ -1,6 +1,6 @@
 # Delivery, Self-Build & Packaging Guide (Step 30)
 
-This document defines how **Dependency Radar** desktop installers and CLI archives are built, verified, installed, updated, uninstalled, and rolled back. Public release publication is intentionally disabled during beta readiness.
+This document defines how **Dependency Radar** desktop installers and CLI archives are built, verified, installed, updated, uninstalled, and rolled back. The v1.0 tag has an explicit publication path. Ordinary branch pushes and manual packaging runs cannot publish a release.
 
 ## Prerequisites
 
@@ -30,7 +30,9 @@ node tools/package-cli.mjs
 
 [Release packaging](../.github/workflows/release-packages.yml) checks native macOS arm64 and x64, Ubuntu x64 and Windows x64. Changes to the packaging scripts or workflow on main trigger verification with artifact retention disabled. Regular smoke jobs also build disposable CLI and VSIX archives from the debug binary. Never distribute smoke packages.
 
-A manual dispatch can omit the desktop jobs. Leave **retain_artifacts** off for a dry run. Only an explicitly authorized manual dispatch may retain unsigned candidates for seven days. No workflow creates a release, tag or marketplace listing.
+Only an owner-authorized push of tag `v1.0` in `phil-on1407/dependency-radar` publishes the matching 1.0.0 build. The workflow downloads the four target artifacts from that run, checks the 16 package digests and both download tables, requires the matching main smoke run to pass, then checks the GitHub draft against the local SHA-256 manifest. The release job alone has repository write permission. Marketplace publishing is excluded.
+
+A manual dispatch can omit the desktop jobs. Leave **retain_artifacts** off for a dry run. An explicitly authorized manual dispatch can retain unsigned candidates for seven days. Manual runs create no releases, tags or marketplace listings.
 
 To build an installer from a trusted checkout, install locked dependencies, run `node tools/notices.mjs`, run `pnpm build:web` and change to `apps/desktop`. Use `pnpm exec tauri build --ci --no-sign --config src-tauri/tauri.release.conf.json --bundles dmg` on macOS. Use `deb,appimage` on Linux or `nsis,msi` on Windows. The release configuration includes LICENSE, NOTICE and the generated third-party inventory. Before distribution, run installer checks on a fresh host and complete the protected signing steps below.
 
@@ -47,7 +49,7 @@ To cross-check Intel artifacts on Apple silicon, build both binaries with `--tar
 
 ### CLI (`philon-radar`)
 
-- **Verify checksum**: `shasum -a 256 -c philon-radar-0.1.0-macos-arm64.tar.gz.sha256`
+- **Verify checksum**: `shasum -a 256 -c philon-radar-1.0.0-macos-arm64.tar.gz.sha256`
 - **Install**: Extract the archive and place `philon-radar` in a directory on your `PATH` (e.g., `/usr/local/bin` or `~/.local/bin`).
 - **Smoke test**:
   ```bash

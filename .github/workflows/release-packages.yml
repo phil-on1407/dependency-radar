@@ -1,8 +1,9 @@
-name: Verify unsigned release candidates
+name: Package and verify Dependency Radar
 
 on:
   push:
     branches: [main]
+    tags: [v1.0]
     paths:
       - ".github/workflows/release-packages.yml"
       - "apps/desktop/src-tauri/tauri*.conf.json"
@@ -69,9 +70,13 @@ jobs:
           pnpm install --frozen-lockfile
           cargo fetch --locked --target ${{ matrix.target }}
           node tools/notices.mjs
-      - name: Build one CLI for both archives and run extracted smoke checks
+      - name: Build the versioned CLI
+        run: cargo build --locked --release -p philon-radar-cli
+      - name: Apply local macOS signatures before archiving the CLI
+        if: runner.os == 'macOS'
+        run: codesign --force --sign - target/release/philon-radar
+      - name: Package and run extracted smoke checks
         run: |
-          cargo build --locked --release -p philon-radar-cli
           node tools/package-cli.mjs
           node tools/package-vsix.mjs
       - name: Prepare unsigned desktop installers
@@ -79,23 +84,85 @@ jobs:
         run: |
           pnpm build:web
           pnpm --filter @philon-radar/desktop exec tauri --version
+      - name: Verify the ad hoc signed macOS ZIP and DMG
+        if: runner.os == 'macOS' && (github.event_name == 'push' || inputs.package_desktop)
+        run: |
+          cargo build --locked --release -p philon-radar-desktop --features tauri/custom-protocol
+          node tools/package-macos.mjs
+          node tools/package-dmg.mjs
       - name: Build with bundled license resources
-        if: github.event_name == 'push' || inputs.package_desktop
+        if: runner.os != 'macOS' && (github.event_name == 'push' || inputs.package_desktop)
         working-directory: apps/desktop
         run: pnpm exec tauri build --ci --no-sign --config src-tauri/tauri.release.conf.json --target ${{ matrix.target }} --bundles ${{ matrix.bundles }}
       - name: Verify each requested installer format
-        if: github.event_name == 'push' || inputs.package_desktop
+        if: runner.os != 'macOS' && (github.event_name == 'push' || inputs.package_desktop)
         run: node tools/stage-installers.mjs target/${{ matrix.target }}/release/bundle dist-local/installers ${{ matrix.bundles }}
       - name: Retain only reviewed package types and their checksums
-        if: github.event_name == 'workflow_dispatch' && inputs.retain_artifacts
+        if: github.ref == 'refs/tags/v1.0' || (github.event_name == 'workflow_dispatch' && inputs.retain_artifacts)
         uses: actions/upload-artifact@6f51ac03b9356f520e9adb1b1b7802705f340c2b
         with:
           name: unsigned-${{ matrix.target }}
           path: |
             dist-local/*.tar.gz
+            dist-local/*.dmg
             dist-local/*.zip
             dist-local/*.vsix
             dist-local/*.sha256
             dist-local/installers/*
           if-no-files-found: error
           retention-days: 7
+
+  publish:
+    if: github.event_name == 'push' && github.ref == 'refs/tags/v1.0' && github.repository == 'phil-on1407/dependency-radar'
+    needs: packages
+    runs-on: ubuntu-24.04
+    permissions:
+      actions: read
+      contents: write
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@39370e3970a6d050c480ffad4ff0ed4d3fdee5af
+        with:
+          node-version: "22"
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          pattern: unsigned-*
+          path: artifacts
+      - name: Require all 16 binaries, matching checksums and direct download links
+        run: |
+          test "$(node -p 'require("./package.json").version')" = 1.0.0
+          node tools/release-assets.mjs --source artifacts --out release
+          (cd release && sha256sum --check SHA256SUMS)
+      - name: Require passing main CI on this commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          for i in {1..60}; do
+            state=$(gh run list --workflow ci-smoke.yml --branch main --event push --commit "$GITHUB_SHA" --json status,conclusion --jq '.[0] | .conclusion // .status // "waiting"')
+            case "$state" in
+              success) exit 0 ;;
+              failure|cancelled|timed_out|skipped) echo "CI: $state"; exit 1 ;;
+            esac
+            sleep 15
+          done
+          exit 1
+      - name: Publish v1.0 only after checking the draft on GitHub
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(gh api "repos/$GITHUB_REPOSITORY/commits/v1.0" --jq .sha)" = "$GITHUB_SHA"
+          if gh release view v1.0 --json isDraft > /dev/null 2>&1; then
+            test "$(gh release view v1.0 --json isDraft --jq .isDraft)" = true
+            gh release upload v1.0 release/* --clobber
+          else
+            gh release create v1.0 --verify-tag --draft --title "Dependency Radar v1.0" --notes-file docs/releases/v1.0.md release/*
+          fi
+          id=$(gh release view v1.0 --json databaseId --jq .databaseId)
+          gh api "repos/$GITHUB_REPOSITORY/releases/$id/assets?per_page=100" > uploaded.json
+          node tools/release-assets.mjs --source artifacts --out release --verify uploaded.json
+          gh release edit v1.0 --draft=false --latest

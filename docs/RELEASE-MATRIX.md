@@ -1,6 +1,10 @@
 # Release status · 2026-12-20
 
-**Public binary release remains on hold.** See [build 9 status](STATUS.md) and [delivery instructions](DELIVERY.md). The [smoke checks](https://github.com/phil-on1407/dependency-radar/actions/workflows/ci-smoke.yml) run on pushes to main. Changes to packaging configuration also verify unsigned installers without uploading them.
+## v1.0 · 1.0.0
+
+The [public release](https://github.com/phil-on1407/dependency-radar/releases/tag/v1.0) provides desktop installers, standalone CLI archives and platform-specific VSIX files for both Mac architectures, Windows x64 and Linux x64. Use the [release checksum list](https://github.com/phil-on1407/dependency-radar/releases/download/v1.0/SHA256SUMS) for those downloads. Earlier checksums below apply only to historical builds.
+
+The tag workflow requires successful packaging on four runners and [smoke checks](https://github.com/phil-on1407/dependency-radar/actions/workflows/ci-smoke.yml) on the same main commit. It checks the draft asset names, sizes and SHA-256 digests before publication. The macOS app is ad hoc signed. Developer ID, notarization, Windows publisher signatures, native notification delivery on every OS, independent review and marketplace distribution remain open. See [delivery instructions](DELIVERY.md).
 
 ## Build 9 · 2026-12-20
 

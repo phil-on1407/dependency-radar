@@ -1,7 +1,7 @@
 {
   "id": "56",
   "status": "done",
-  "summary": "Prepared matching 0.1.0 local macOS arm64 desktop ZIP, CLI archive and VSIX. Generated notices, reviewed bundle contents, verified checksums, isolated demo startup, editor installation and rollback guidance. Public distribution remains NO-GO. Applied the subsequent owner UI v2 request, removed Upgrade plan navigation, updated icons and rebuilt the local candidates. Follow-up real-scan update added live progress, visible OSV consent, saved-versus-fresh state, real-only desktop navigation, English installation and usage documentation, and a local cover image. Post-plan review corrected 12 confirmed defects and rebuilt the three local artifacts. See PROJECT_AUDIT.md. Added the Project tree, direct public GitHub dependency reads, runtime Dock icon and a local read-only DMG. Fixed Project tree state and counts. Split Add from Scan with a reviewed public tuple list, online or indexed advisory selection, CVE aliases, scores and parent-based remediation. Build 4 groups package advisories across versions, derives joint targets, checks parent constraints, gates recommendations on fresh rechecks and offers grounded upgrade explanations. Desktop build 5 adds in-place project selection, validated advisory links and locally prepared patch prompts in both dependency views. Desktop build 6 switches saved projects in the toolbar and prepares a single local patch prompt grouped by package and locked release. Build 8 adds project-scoped OSV caching, saved reports, review filtering, replacement lockfile previews, live CLI and editor approval, approved KEV and EPSS refreshes and optional editor assistance. Build 9 adds optional private system notices, scope-specific deduplication and mute, an 85% coverage gate, corrected cancellation, full notices and isolated arm64 and Intel release checks.",
+  "summary": "Prepared matching 0.1.0 local macOS arm64 desktop ZIP, CLI archive and VSIX. Generated notices, reviewed bundle contents, verified checksums, isolated demo startup, editor installation and rollback guidance. Public distribution remains NO-GO. Applied the subsequent owner UI v2 request, removed Upgrade plan navigation, updated icons and rebuilt the local candidates. Follow-up real-scan update added live progress, visible OSV consent, saved-versus-fresh state, real-only desktop navigation, English installation and usage documentation, and a local cover image. Post-plan review corrected 12 confirmed defects and rebuilt the three local artifacts. See PROJECT_AUDIT.md. Added the Project tree, direct public GitHub dependency reads, runtime Dock icon and a local read-only DMG. Fixed Project tree state and counts. Split Add from Scan with a reviewed public tuple list, online or indexed advisory selection, CVE aliases, scores and parent-based remediation. Build 4 groups package advisories across versions, derives joint targets, checks parent constraints, gates recommendations on fresh rechecks and offers grounded upgrade explanations. Desktop build 5 adds in-place project selection, validated advisory links and locally prepared patch prompts in both dependency views. Desktop build 6 switches saved projects in the toolbar and prepares a single local patch prompt grouped by package and locked release. Build 8 adds project-scoped OSV caching, saved reports, review filtering, replacement lockfile previews, live CLI and editor approval, approved KEV and EPSS refreshes and optional editor assistance. Build 9 adds optional private system notices, scope-specific deduplication and mute, an 85% coverage gate, corrected cancellation, full notices and isolated arm64 and Intel release checks. Owner approved the v1.0 GitHub release. Aligned desktop, CLI and editor versions at 1.0.0 and added platform download links, checksum validation and a tag-only publication job.",
   "changed": [
     "CHANGELOG.md",
     "README.md",
@@ -142,7 +142,17 @@
     "tools/notices/mac-usernotifications.txt",
     "tools/notices/webview2.txt",
     "tools/packaging.mjs",
-    "tools/stage-installers.mjs"
+    "tools/stage-installers.mjs",
+    "Cargo.toml",
+    "SECURITY.md",
+    "docs/CI.md",
+    "examples/ci/github.yml",
+    "examples/ci/gitlab.yml",
+    "package.json",
+    "packages/contracts/package.json",
+    "packages/ui/package.json",
+    "docs/releases/v1.0.md",
+    "tools/release-assets.mjs"
   ],
   "checks": [
     "pnpm build:web and cargo build --locked --offline --release for desktop with tauri/custom-protocol and CLI passed. Native strip and ad hoc signing removed debug paths. Strict codesign validation passed after extraction.",
@@ -161,11 +171,12 @@
     "2026-12-20 build 6. cargo test --locked --offline --workspace passed 139 tests with one opt-in network test skipped. Strict Clippy, pnpm check:contracts, typecheck, lint:js, test:js (70), build:web, release build, ZIP extraction, checksum and ad hoc signature passed. Verified toolbar switching in native Findings, Graph and Tree. Two real saved scans matched the grouped prompt previews. Clipboard success and denial were simulated. No provider call, external advisory lookup or system clipboard change.",
     "2026-12-20 status review at 5c09eb2. See docs/STATUS.md. CI Smoke run 50560977618 passed on Ubuntu and macOS. Windows failed to find the CLI in the editor handshake test. Local checks passed for 25 desktop tests, two cache_freshness tests, CLI export with explicit JSON and Markdown formats, node tools/test-flow.mjs, node tools/flow.mjs check and the build 6 ZIP checksum.",
     "2026-12-20 P0/P1. cargo test --locked --offline --workspace (146 passed, two network tests ignored), strict Clippy, pnpm check:contracts, typecheck, lint:js, test:js (75), build:web and release builds passed. Separately exercised public KEV/EPSS downloads, an isolated public OSV CLI scan and cache hit and keyless editor preview. Build 8 retested reports and strict Clippy after switching to asynchronous dialogs. Native report cancellation, comparison paths and review filter verified. ZIP signature, matching bundled CLI and all three checksums verified. No user key access or model requests.",
-    "2026-12-20 build 9. cargo test --locked --offline --workspace passed 153 tests with four explicit opt-in skips. Clippy with denied warnings, pnpm check:contracts, typecheck, lint:js, test:js (77), build:web and node tools/core-coverage.mjs (2049/2358 lines) passed. Separate OSV target round trip and isolated NSPasteboard transfer passed. Five isolated keyboard/scale checks passed. Benchmark max p95 520.77 ms. Verified arm64 and Intel ZIP, DMG, CLI and VSIX archives, notice inventories and CLI identity. Isolated install, file rollback, removal and VS Code arm64 checks passed. No user AI requests or real vault operations."
+    "2026-12-20 build 9. cargo test --locked --offline --workspace passed 153 tests with four explicit opt-in skips. Clippy with denied warnings, pnpm check:contracts, typecheck, lint:js, test:js (77), build:web and node tools/core-coverage.mjs (2049/2358 lines) passed. Separate OSV target round trip and isolated NSPasteboard transfer passed. Five isolated keyboard/scale checks passed. Benchmark max p95 520.77 ms. Verified arm64 and Intel ZIP, DMG, CLI and VSIX archives, notice inventories and CLI identity. Isolated install, file rollback, removal and VS Code arm64 checks passed. No user AI requests or real vault operations.",
+    "v1.0. Local Rust workspace tests passed 153 with four opt-in skips. The JS/TS suite passed 77. Strict Clippy, ESLint, type checks, protocol verification, the web build and native arm64 desktop ZIP, CLI and VSIX packaging passed. Staging validated 16 packages and rejected missing assets, changed bytes, a missing download URL and a wrong remote digest in an isolated test."
   ],
   "gaps": [
-    "Open items in docs/STATUS.md include protected signing, notarization, independent platform installation and pilot, native notification delivery, accessibility, privacy, name and redistribution review. Cursor, hosted AI and real credential storage remain unverified. No binary publication."
+    "No Apple notarization, Developer ID or Authenticode signature. Cursor, hosted AI, native vault writes, independent privacy, brand and accessibility checks remain unverified. No marketplace publication."
   ],
-  "next": "Review the latest smoke and unsigned packaging results. Run the external checks in docs/STATUS.md on independent hosts before any public binary release.",
+  "next": "Check the v1.0 GitHub Release, published SHA256SUMS and per-platform URLs against the tagged build. Monitor feedback and keep signing follow-ups separate.",
   "blocker": ""
 }

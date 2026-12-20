@@ -2,7 +2,7 @@
 
 Reviewed 2026-12-20. The local desktop candidate is version 0.1.0 build 9, built from [8b18d01](https://github.com/phil-on1407/dependency-radar/commit/8b18d01167726a36ba99a9353c8387389a8ea6c0).
 
-**Ready for local evaluation. Public binary distribution remains on hold.** The P0, P1 and P2 changes are implemented. The [release matrix](RELEASE-MATRIX.md) records completed checks and external sign-off still needed.
+**Version 1.0.0** has a [dedicated GitHub release](https://github.com/phil-on1407/dependency-radar/releases/tag/v1.0). The following local evaluation describes its build 9 predecessor. The P0, P1 and P2 changes are implemented. The [release matrix](RELEASE-MATRIX.md) records completed checks and external sign-off still needed.
 
 ## What the numbers mean
 
@@ -44,12 +44,12 @@ The [feature matrix](PARITY.md) classifies each step within the documented scope
 - **Packaging** · `7662def`, `4ce36ff`, `63d45c2`, `d59b463`. The full Apache-2.0 text, copyright notice and target-specific notices ship with the packages. Verification checks the CLI and extension binary bytes. Push checks do not upload packages.
 - **Evidence checks** · `6d2c8eb`, `03ed4fd`. In a disposable project OSV confirmed a minimist 1.2.5 finding. A one-time 1.2.6 target check left the original scan approval unchanged. Comparison stayed unverified until a new approved scan. A project prompt also round-tripped through an isolated macOS pasteboard.
 
-## Remaining release checks
+## Verification limits and follow-up work
 
 1. Verify actual notification delivery, denial and click-through on each supported OS. Exercise the Dock tile, default browser links, system display scaling, screen readers and large-tree scrolling. Isolated keyboard, rendering and transport tests do not establish those outcomes.
 2. Verify clean install, upgrade, rollback and uninstall on independent hardware or VMs. Test the extension in Cursor and perform an independent developer pilot.
 3. Review the public name and namespace, third-party redistribution rights, advisory source terms and privacy controls independently. Automated notice checks establish text availability only.
-4. Complete protected signing, macOS notarization and signed artifact verification before public distribution. No release, tag or marketplace submission has been made.
+4. The v1.0 downloads lack publisher signatures and notarization. Protected signing and marketplace submission remain separate work.
 5. Optional hosted AI, live loopback inference and real vault operations remain unverified. The product works without these. No AI account, user credential or real vault entry was used in the release pass.
 
 ## Boundaries to preserve

@@ -12,53 +12,83 @@ Dependency Radar is free, open source and local-first. The desktop app, CLI and 
 
 ## Install
 
-Version **0.1.0** is a local release candidate. The packaged builds have been tested on **Apple silicon Macs**. Public downloads, notarized installers and Marketplace releases are pending. If you have a source checkout without a `dist-local/` folder, [build from source](#build-from-source).
+### Download Dependency Radar v1.0
 
-| Choose | Best for | Apple silicon package |
-|---|---|---|
-| Desktop | Exploring graphs, reviewing findings and comparing projects | `philon-radar-desktop-0.1.0-macos-arm64.zip` |
-| CLI | Terminal scans, JSON reports and CI checks | `philon-radar-0.1.0-macos-arm64.tar.gz` |
-| VS Code | Checking the open workspace without starting the desktop app | `philon-radar-0.1.0-darwin-arm64.vsix` |
+Pick the row for your computer. The **desktop app**, **CLI** and **VSIX** each work independently. The VSIX includes its own CLI.
 
-Each package works independently. The commands below use a macOS or Linux shell unless otherwise noted.
+| Operating system | Desktop installer | Command line | VS Code / Cursor |
+|---|---|---|---|
+| macOS · Apple silicon | [DMG](https://github.com/phil-on1407/dependency-radar/releases/download/v1.0/philon-radar-desktop-1.0.0-macos-arm64.dmg) · [ZIP](https://github.com/phil-on1407/dependency-radar/releases/download/v1.0/philon-radar-desktop-1.0.0-macos-arm64.zip) | [TAR.GZ](https://github.com/phil-on1407/dependency-radar/releases/download/v1.0/philon-radar-1.0.0-macos-arm64.tar.gz) | [VSIX](https://github.com/phil-on1407/dependency-radar/releases/download/v1.0/philon-radar-1.0.0-darwin-arm64.vsix) |
+| macOS · Intel | [DMG](https://github.com/phil-on1407/dependency-radar/releases/download/v1.0/philon-radar-desktop-1.0.0-macos-x64.dmg) · [ZIP](https://github.com/phil-on1407/dependency-radar/releases/download/v1.0/philon-radar-desktop-1.0.0-macos-x64.zip) | [TAR.GZ](https://github.com/phil-on1407/dependency-radar/releases/download/v1.0/philon-radar-1.0.0-macos-x64.tar.gz) | [VSIX](https://github.com/phil-on1407/dependency-radar/releases/download/v1.0/philon-radar-1.0.0-darwin-x64.vsix) |
+| Windows · x64 | [Setup EXE](https://github.com/phil-on1407/dependency-radar/releases/download/v1.0/philon-radar-desktop-1.0.0-windows-x64.exe) · [MSI](https://github.com/phil-on1407/dependency-radar/releases/download/v1.0/philon-radar-desktop-1.0.0-windows-x64.msi) | [ZIP](https://github.com/phil-on1407/dependency-radar/releases/download/v1.0/philon-radar-1.0.0-windows-x64.zip) | [VSIX](https://github.com/phil-on1407/dependency-radar/releases/download/v1.0/philon-radar-1.0.0-win32-x64.vsix) |
+| Linux · x64 | [DEB](https://github.com/phil-on1407/dependency-radar/releases/download/v1.0/philon-radar-desktop-1.0.0-linux-x64.deb) · [AppImage](https://github.com/phil-on1407/dependency-radar/releases/download/v1.0/philon-radar-desktop-1.0.0-linux-x64.AppImage) | [TAR.GZ](https://github.com/phil-on1407/dependency-radar/releases/download/v1.0/philon-radar-1.0.0-linux-x64.tar.gz) | [VSIX](https://github.com/phil-on1407/dependency-radar/releases/download/v1.0/philon-radar-1.0.0-linux-x64.vsix) |
+
+[Release notes and all downloads](https://github.com/phil-on1407/dependency-radar/releases/tag/v1.0) · [SHA256SUMS](https://github.com/phil-on1407/dependency-radar/releases/download/v1.0/SHA256SUMS)
+
+**Signing status** — The macOS app is ad hoc signed and has no Apple notarization. Windows packages have no Authenticode signature. Linux packages and editor extensions are unsigned. If your operating system blocks a download, keep its protections enabled and [build from source](#build-from-source).
+
+### Verify your download
+
+Download `SHA256SUMS` from the same release. Compare the SHA-256 value for your exact filename before installing. Replace the example filename with the one you downloaded.
+
+```sh
+# macOS
+shasum -a 256 philon-radar-desktop-1.0.0-macos-arm64.dmg
+# Linux
+sha256sum philon-radar-desktop-1.0.0-linux-x64.deb
+```
+
+```powershell
+# Windows PowerShell
+Get-FileHash .\philon-radar-desktop-1.0.0-windows-x64.exe -Algorithm SHA256
+```
 
 ### Desktop for macOS
 
-1. Open **About This Mac** and check that the chip is Apple silicon.
-2. Put the ZIP and its matching `.sha256` file in the same folder. Open Terminal in that folder and run the following command.
+Choose Apple silicon for an M-series chip or Intel for an Intel processor in **About This Mac**. Open the DMG and drag **Dependency Radar.app** to **Applications**. For the ZIP, extract the app and move it to **Applications**.
 
-   ```sh
-   shasum -a 256 -c philon-radar-desktop-0.1.0-macos-arm64.zip.sha256
-   ```
+### Desktop for Windows
 
-3. After the check prints `OK`, double-click the ZIP in Finder. Move **Dependency Radar.app** to **Applications** and open it. If you built the package locally, you can open `dist-local/Dependency Radar.app` directly.
+Choose **Setup EXE** for interactive installation or **MSI** for Windows Installer. Run one installer, then open **Dependency Radar** from Start. The app uses Microsoft Edge WebView2 Runtime.
 
-The current app has an ad hoc signature. If macOS blocks it, build from a trusted checkout or wait for a notarized release. Keep macOS security protections enabled.
+### Desktop for Linux
 
-### Command line for macOS
-
-From the directory containing the CLI archive and its checksum, run the following commands.
+On Ubuntu 24.04 x64, install the DEB from the download directory.
 
 ```sh
-shasum -a 256 -c philon-radar-0.1.0-macos-arm64.tar.gz.sha256 &&
-  tar -xzf philon-radar-0.1.0-macos-arm64.tar.gz &&
-  mkdir -p "$HOME/.local/bin" &&
-  install -m 755 philon-radar-0.1.0-macos-arm64/philon-radar "$HOME/.local/bin/philon-radar"
+sudo apt install ./philon-radar-desktop-1.0.0-linux-x64.deb
+```
 
+For a portable installation on a compatible x64 distribution, make the AppImage executable and run it.
+
+```sh
+chmod +x philon-radar-desktop-1.0.0-linux-x64.AppImage
+./philon-radar-desktop-1.0.0-linux-x64.AppImage
+```
+
+### Install the CLI
+
+On macOS or Linux, use the matching archive name. This example uses Apple silicon.
+
+```sh
+bundle=philon-radar-1.0.0-macos-arm64
+tar -xzf "$bundle.tar.gz"
+mkdir -p "$HOME/.local/bin"
+install -m 755 "$bundle/philon-radar" "$HOME/.local/bin/philon-radar"
 export PATH="$HOME/.local/bin:$PATH"
 philon-radar version --json
 ```
 
-To keep the command available in new terminals, add the `export PATH` line to your shell profile, such as `~/.zshrc` for Zsh.
+On Windows, extract the CLI ZIP, open PowerShell in the folder containing `philon-radar.exe` and run `.\philon-radar.exe version --json`. The version should be `1.0.0` and the protocol major should be `1`.
 
 ### VS Code and Cursor
 
-1. Choose the VSIX that matches the editor host's operating system and CPU. The extension includes its own CLI.
-2. In the Command Palette, run **Extensions: Install from VSIX...** and select the file. On macOS, you can also run `code --install-extension ./philon-radar-0.1.0-darwin-arm64.vsix` from the package directory.
-3. Open a local project folder you trust. Run **Dependency Radar: Scan Workspace** and select a folder if the workspace contains several.
+1. Download the VSIX for the editor host's operating system and CPU.
+2. In the Command Palette, run **Extensions: Install from VSIX...** and select the file. For example, on a Windows x64 host you can also run `code --install-extension philon-radar-1.0.0-win32-x64.vsix`.
+3. Open a trusted local folder. Run **Dependency Radar: Scan Workspace** and select a folder if the workspace contains several.
 4. Open **Findings & Coverage** in the Dependency Radar sidebar. Check diagnostics for file locations and incomplete evidence.
 
-**Scan Workspace** stays local. **Review and Scan with OSV** lets you choose exact public versions and confirm a single online scan. **Manage Editor AI Key** and **Explain Finding with AI** use separate editor credentials and a reviewed payload. Both scan commands require Workspace Trust. VS Code was tested on macOS. Cursor, remote workspaces and other native hosts remain unverified. See the [editor guide](apps/vscode/README.md) for commands and removal.
+**Scan Workspace** stays local. **Review and Scan with OSV** lets you choose exact public versions and confirm a single online scan. **Manage Editor AI Key** and **Explain Finding with AI** use separate editor credentials and a reviewed payload. Cursor and remote workspaces have not been independently verified. See the [editor guide](apps/vscode/README.md) for commands and removal.
 
 ### Build from source
 

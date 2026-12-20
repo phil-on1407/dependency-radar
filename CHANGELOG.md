@@ -1,5 +1,16 @@
 # Release notes
 
+## [v1.0](https://github.com/phil-on1407/dependency-radar/releases/tag/v1.0)
+
+Dependency Radar 1.0.0 is the first public release. Choose your desktop installer, standalone CLI or editor extension from the [download table](README.md#download-dependency-radar-v10).
+
+- Scan local repositories and public GitHub projects. Review exactly which public versions go to OSV or use an imported offline index.
+- Follow direct and transitive paths, inspect CVE scores, review compatible fixes and compare a fresh scan with a baseline.
+- Group a project's confirmed findings into one local patch prompt. Core workflows require no AI account or key.
+- Use scoped review decisions, opt-in private notifications, Markdown and JSON reports, CycloneDX exports and SARIF policy checks.
+
+macOS packages use ad hoc signing without notarization. Windows, Linux and VSIX downloads are unsigned. Verify the file against the release checksum list before installation.
+
 ## 0.1.0 build 9 · 2026-12-20 · local release candidate
 
 - Enable system notifications per open project, mute alerts and retain a private in-app fallback.
