@@ -901,7 +901,7 @@ export function App({ bridge = tauriBridge }: AppProps) {
     }
 
     if (activeNav === "compare" && activeProjectKey) {
-      return <HistoryCompare key={scanEnvelope.scanId} projectKey={activeProjectKey} target={scanEnvelope.scanId} />;
+      return <HistoryCompare key={scanEnvelope.scanId} projectKey={activeProjectKey} target={scanEnvelope.scanId} files={inputs} />;
     }
     if (activeNav === "upgrade" && scanEnvelope) {
       return (

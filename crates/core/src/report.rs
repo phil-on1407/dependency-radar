@@ -270,11 +270,14 @@ pub fn build_portable_report(
                     .iter()
                     .map(|g| {
                         format!(
-                            "{} ({}): {:?} — {}",
+                            "{} ({}): {:?} — {} · Before [{}] · After [{}] · Unverified [{}]",
                             redact_sensitive_text(&g.canonical_package),
                             redact_sensitive_text(&g.advisory_id),
                             g.outcome,
-                            redact_sensitive_text(&g.reason)
+                            redact_sensitive_text(&g.reason),
+                            redact_sensitive_text(&g.baseline_affected_routes.join(", ")),
+                            redact_sensitive_text(&g.target_affected_routes.join(", ")),
+                            redact_sensitive_text(&g.target_unknown_routes.join(", "))
                         )
                     })
                     .collect()

@@ -357,6 +357,7 @@ function makeCompareEnvelope(
           advisoryId: "GHSA-35jh-r3h4-6jhm",
           aliases: ["CVE-2021-23337"],
           outcome,
+          baselinePaths:[{routeId:"baseline",steps:["app","report-builder","lodash"],effectiveScope:"dev",occurrenceIds:[],directParent:"report-builder",truncated:false}],
           baselineAffectedRoutes: ["order-api", "report-builder"],
           targetAffectedRoutes: outcome === "remaining" ? ["report-builder"] : [],
           resolvedRoutes: outcome === "resolved_in_lockfile" ? ["report-builder"] : ["order-api"],
@@ -412,6 +413,8 @@ describe("Project comparison",()=>{
       fireEvent.click(screen.getByRole("button",{name:"Compare"}));
       fireEvent.click(await screen.findByRole("button",{name:"Compare with current"}));
       expect(await screen.findByRole("heading",{name:outcome})).toBeTruthy();
+      expect(screen.getByText(/app → report-builder → lodash/)).toBeTruthy();
+      expect(screen.getByText(/After ·/)).toBeTruthy();
     }
     expect(refresh).toHaveBeenCalledTimes(2);
     expect(vi.mocked(invoke).mock.calls.every(([cmd])=>!cmd.startsWith("demo"))).toBe(true);
@@ -669,4 +672,15 @@ it("copies the whole active project and discards the previous prompt on a toolba
     if(original)Object.defineProperty(navigator,"clipboard",original);
     else Reflect.deleteProperty(navigator,"clipboard");
   }
+});
+
+it("previews a selected replacement without starting an advisory lookup",async()=>{
+  const {HistoryCompare}=await import("./views/HistoryCompare.js");
+  vi.mocked(invoke).mockReset().mockImplementation(async cmd=>cmd==="compare_replacement"?{added:["lib@2"],removed:["lib@1"],issues:[]}:[]);
+  render(<HistoryCompare projectKey="repo" target="real-scan" files={["package.json","web/package-lock.json"]}/>);
+  fireEvent.click(screen.getByText("Preview a replacement lockfile"));
+  fireEvent.click(screen.getByText("Choose replacement…"));
+  expect(await screen.findByText("Inventory only · CVEs unverified")).toBeTruthy();
+  expect(screen.getByText("lib@2")).toBeTruthy();
+  expect(invoke).toHaveBeenCalledWith("compare_replacement",{scanId:"real-scan",relative:"web/package-lock.json"});
 });

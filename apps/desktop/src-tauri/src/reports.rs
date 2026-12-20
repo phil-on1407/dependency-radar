@@ -6,6 +6,7 @@ fn prepare(
     format: ReportFormat,
     paths: bool,
     decisions: bool,
+    baseline: Option<String>,
 ) -> Result<(String, Option<PathBuf>), String> {
     let store = state.open_storage()?;
     let env = store
@@ -31,7 +32,7 @@ fn prepare(
         scope_label: env.coverage.scope_description.clone(),
         include_relative_paths: paths,
         include_decisions: decisions,
-        include_comparison: false,
+        include_comparison: baseline.is_some(),
     };
     let reviews = if decisions {
         store
@@ -40,7 +41,38 @@ fn prepare(
     } else {
         vec![]
     };
-    let report = build_portable_report(&env.payload, &env.coverage, &reviews, None, &options);
+    let comparison = if let Some(id) = baseline {
+        let base = store
+            .get_scan(&id)
+            .map_err(|_| "Invalid baseline.")?
+            .ok_or("Missing baseline.")?;
+        if id == scan_id
+            || base.payload.scan.project_key != scan.project_key
+            || base.payload.scan.is_sample
+            || base.payload.scan.canceled
+        {
+            return Err("Select another saved scan from this project.".into());
+        }
+        Some(philon_radar_core::compare_scans(
+            &id,
+            &base.payload,
+            &base.coverage,
+            scan_id,
+            &env.payload,
+            &env.coverage,
+            "Baseline",
+            "Current",
+        ))
+    } else {
+        None
+    };
+    let report = build_portable_report(
+        &env.payload,
+        &env.coverage,
+        &reviews,
+        comparison.as_ref(),
+        &options,
+    );
     let text = match format {
         ReportFormat::Json => {
             serde_json::to_string_pretty(&report).map_err(|_| "Cannot encode report.")?
@@ -48,6 +80,45 @@ fn prepare(
         ReportFormat::Markdown => render_markdown_report(&report),
     };
     Ok((text, root))
+}
+
+#[tauri::command]
+pub async fn compare_replacement(
+    state: tauri::State<'_, DesktopState>,
+    scan_id: String,
+    relative: String,
+) -> Result<Option<philon_radar_engine::replacement::Changes>, String> {
+    let state = state.inner().clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        let store = state.open_storage()?;
+        let base = store
+            .get_scan(&scan_id)
+            .map_err(|_| "Invalid scan.")?
+            .ok_or("Missing scan.")?;
+        let key = &base.payload.scan.project_key;
+        if key.starts_with("github_") {
+            return Err("Select a local project.".into());
+        }
+        let root = store
+            .get_local_root(key)
+            .map_err(|_| "Missing folder.")?
+            .ok_or("Missing folder.")?;
+        let Some(selected) = rfd::FileDialog::new()
+            .set_title("Select a replacement lockfile with the same name")
+            .pick_file()
+        else {
+            return Ok(None);
+        };
+        philon_radar_engine::replacement::compare(
+            &base.payload,
+            Path::new(&root),
+            &relative,
+            &selected,
+        )
+        .map(Some)
+    })
+    .await
+    .map_err(|_| "Replacement comparison interrupted.")?
 }
 
 #[tauri::command]
@@ -76,8 +147,9 @@ pub fn preview_report_export(
     format: ReportFormat,
     paths: bool,
     decisions: bool,
+    baseline: Option<String>,
 ) -> Result<String, String> {
-    prepare(&state, &scan_id, format, paths, decisions).map(|(text, _)| text)
+    prepare(&state, &scan_id, format, paths, decisions, baseline).map(|(text, _)| text)
 }
 
 #[tauri::command]
@@ -87,9 +159,10 @@ pub fn write_report_export(
     format: ReportFormat,
     paths: bool,
     decisions: bool,
+    baseline: Option<String>,
     preview: String,
 ) -> Result<bool, String> {
-    let (text, root) = prepare(&state, &scan_id, format, paths, decisions)?;
+    let (text, root) = prepare(&state, &scan_id, format, paths, decisions, baseline)?;
     if text != preview {
         return Err("Evidence changed. Refresh the preview.".into());
     }
@@ -150,14 +223,14 @@ mod tests {
             db.save_review_decision(&d).unwrap();
         }
         for format in [ReportFormat::Json, ReportFormat::Markdown] {
-            let (text, _) = prepare(&state, &env.scan_id, format, false, true).unwrap();
+            let (text, _) = prepare(&state, &env.scan_id, format, false, true, None).unwrap();
             assert!(
                 text.contains("AcceptedRisk")
                     && text.to_lowercase().contains("expired")
                     && text.contains("affected")
             );
             assert!(!text.contains("wrong-workspace") && !text.contains("private-"));
-            assert!(!prepare(&state, &env.scan_id, format, false, false)
+            assert!(!prepare(&state, &env.scan_id, format, false, false, None)
                 .unwrap()
                 .0
                 .contains("AcceptedRisk"));
@@ -186,11 +259,34 @@ mod tests {
         )
         .unwrap();
         db.save_scan_snapshot(&env).unwrap();
+        let mut base = env.clone();
+        base.scan_id = "previous".into();
+        db.save_scan_snapshot(&base).unwrap();
+        let text = prepare(
+            &state,
+            &env.scan_id,
+            ReportFormat::Markdown,
+            false,
+            false,
+            Some(base.scan_id),
+        )
+        .unwrap()
+        .0;
+        assert!(text.contains("## Changes"));
+        assert!(prepare(
+            &state,
+            &env.scan_id,
+            ReportFormat::Markdown,
+            false,
+            false,
+            Some(env.scan_id.clone())
+        )
+        .is_err());
         let decisions = false;
         for format in [ReportFormat::Markdown, ReportFormat::Json] {
             for paths in [false, true] {
                 let (text, boundary) =
-                    prepare(&state, &env.scan_id, format, paths, decisions).unwrap();
+                    prepare(&state, &env.scan_id, format, paths, decisions, None).unwrap();
                 assert_eq!(boundary.as_ref(), Some(&root));
                 assert_eq!(text.contains("packages/confirmed-lib"), paths);
                 assert!(!text.contains("CANARY_PATH") && !text.contains("sk-SECRET123"));

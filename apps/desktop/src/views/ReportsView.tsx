@@ -1,3 +1,4 @@
+import type { StoredScanSummaryDto } from "../bridge.js";
 import { Sbom } from "./Sbom.js";
 import { invoke } from "@tauri-apps/api/core";
 import { useEffect, useState } from "react";
@@ -11,25 +12,35 @@ export interface ReportsViewProps {
 export function ReportsView({ envelope }: ReportsViewProps) {
   const [format, setFormat] = useState<"markdown" | "json">("markdown");
   const [includeRelPaths, setIncludeRelPaths] = useState(false);
+  const [history,setHistory]=useState<StoredScanSummaryDto[]>([]);
+  const [baseline,setBaseline]=useState("");
   const [decisions,setDecisions]=useState(false);
   const [preview,setPreview]=useState("");
   const [notice,setNotice]=useState("");
   const [saving,setSaving]=useState(false);
   const scanId=envelope.scanId;
+  const projectKey=envelope.payload.scan.projectKey;
+  useEffect(()=>{
+    let active=true;
+    void invoke<StoredScanSummaryDto[]>("project_history",{projectKey}).then(items=>{
+      if(active)setHistory(items.filter(s=>s.scanId!==scanId && ["completed","incomplete"].includes(s.status)));
+    }).catch(()=>{if(active)setNotice("Cannot load comparison history.");});
+    return ()=>{active=false;};
+  },[projectKey,scanId]);
   useEffect(()=>{
     let active=true;
     setPreview("");
     setNotice("Preparing preview…");
-    void invoke<string>("preview_report_export",{scanId,format,decisions,paths:includeRelPaths}).then(text=>{
+    void invoke<string>("preview_report_export",{scanId,format,decisions,baseline:baseline||null,paths:includeRelPaths}).then(text=>{
       if(active){setPreview(text);setNotice("");}
     }).catch(()=>{if(active)setNotice("Cannot load the report. Reopen the saved scan.");});
     return ()=>{active=false;};
-  },[scanId,format,includeRelPaths,decisions]);
+  },[scanId,format,includeRelPaths,decisions,baseline]);
 
   async function save(){
     setSaving(true);
     try{
-      const saved=await invoke<boolean>("write_report_export",{scanId,format,decisions,paths:includeRelPaths,preview});
+      const saved=await invoke<boolean>("write_report_export",{scanId,format,decisions,baseline:baseline||null,paths:includeRelPaths,preview});
       setNotice(saved?"Report saved.":"Save canceled.");
     }catch(e){setNotice("Save failed. "+String(e));}
     finally{setSaving(false);}
@@ -82,6 +93,10 @@ export function ReportsView({ envelope }: ReportsViewProps) {
         </label>
 
         <label><input type="checkbox" disabled={saving} checked={decisions} onChange={e=>setDecisions(e.target.checked)}/> Include review status, workspace and expiry (no notes)</label>
+        {history.length>0 && <label>Comparison <select className="radar-select" value={baseline} disabled={saving} onChange={e=>setBaseline(e.target.value)}>
+          <option value="">Omit comparison</option>
+          {history.map(s=><option key={s.scanId} value={s.scanId}>{new Date(s.endedAt).toLocaleString()} · {s.status}</option>)}
+        </select></label>}
         <Button variant="primary" disabled={!preview || saving} onClick={()=>void save()}>Save report…</Button>
       </div>
       {notice && <div role="status">{notice}</div>}

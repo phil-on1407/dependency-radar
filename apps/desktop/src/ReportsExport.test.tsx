@@ -79,7 +79,7 @@ vi.mock("@tauri-apps/api/core",()=>({invoke:vi.fn()}));
 describe("ReportsView",()=>{
   it("saves exactly the reviewed Rust preview, handles cancellation and denied writes",async()=>{
     const api=vi.mocked(invoke);
-    api.mockResolvedValueOnce("# Report").mockResolvedValueOnce('{"findings":[]}')
+    api.mockResolvedValueOnce([]).mockResolvedValueOnce("# Report").mockResolvedValueOnce('{"findings":[]}')
       .mockResolvedValueOnce('{"paths":["src/lib"]}').mockResolvedValueOnce(false)
       .mockRejectedValueOnce("Permission denied").mockResolvedValueOnce(true);
     render(<ReportsView envelope={mockScan}/>);
@@ -92,7 +92,7 @@ describe("ReportsView",()=>{
     const save=screen.getByRole("button",{name:/Save report/});
     fireEvent.click(save);
     expect(await screen.findByText("Save canceled.")).toBeTruthy();
-    expect(api).toHaveBeenLastCalledWith("write_report_export",{scanId:"s",format:"json",paths:true,decisions:false,preview:output.textContent});
+    expect(api).toHaveBeenLastCalledWith("write_report_export",{scanId:"s",format:"json",paths:true,decisions:false,baseline:null,preview:output.textContent});
     fireEvent.click(save);
     expect(await screen.findByText(/Permission denied/)).toBeTruthy();
     fireEvent.click(save);
