@@ -2,6 +2,7 @@
 //! All deterministic scanning, evidence matching, and comparison run without this crate.
 
 pub mod actions;
+pub mod evidence;
 pub mod providers;
 pub mod redaction;
 pub mod registry;

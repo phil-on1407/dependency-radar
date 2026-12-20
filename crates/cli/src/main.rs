@@ -1,4 +1,5 @@
 mod ci;
+mod editor_ai;
 use std::io::{self, Write};
 use std::path::PathBuf;
 use std::process::ExitCode;
@@ -43,6 +44,8 @@ struct Cli {
 
 #[derive(Debug, Subcommand)]
 enum Commands {
+    #[command(hide=true)]
+    EditorExplain,
     /// Produce local SARIF 2.1.0 with optional owner policy and baseline.
     Ci { #[arg(long)] input:PathBuf, #[arg(long)] policy:Option<PathBuf>, #[arg(long)] baseline:Option<PathBuf> },
     /// Opt into local JavaScript and TypeScript syntax review.
@@ -282,6 +285,7 @@ fn outcome_label(outcome: ComparisonOutcome) -> &'static str {
 
 fn run(cli: Cli) -> Result<u8, String> {
     match cli.command {
+        Commands::EditorExplain=>editor_ai::run(),
         Commands::Ci{input,policy,baseline}=>{
             let env=read_scan(&input)?;
             if env.status==EnvelopeStatus::Canceled || env.payload.scan.canceled{return Ok(EXIT_CANCELED)}

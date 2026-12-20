@@ -8,6 +8,7 @@ rust-version.workspace = true
 description = "Optional user-key AI provider boundary, secret storage, and grounded action validators for Dependency Radar."
 
 [dependencies]
+philon-radar-core.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 thiserror.workspace = true

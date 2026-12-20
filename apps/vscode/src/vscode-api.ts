@@ -41,6 +41,9 @@ export interface EditorHostApi {
   registerTreeDataProvider(viewId: string, provider: TreeDataProviderLike<TreeItemLike>): DisposableLike;
   createDiagnosticCollection(name: string): DiagnosticCollectionLike;
   createWebviewPanel(viewType: string, title: string): WebviewPanelLike;
+  choose?(title:string,items:string[]):Promise<number|undefined>;
+  input?(title:string,masked:boolean):Promise<string|undefined>;
+  confirm?(title:string,detail:string,action:string):Promise<boolean>;
   reviewKeys?(keys:string[]):Promise<string[]|undefined>;
   showInformationMessage(message: string): void;
   showWarningMessage(message: string): void;

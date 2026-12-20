@@ -85,6 +85,15 @@ export function activate(context: vscode.ExtensionContext) {
         dispose: () => panel.dispose(),
       };
     },
+    async choose(title,items){
+      return (await window.showQuickPick(items.map((label,index)=>({label,index})),{title}))?.index;
+    },
+    async input(title,masked){
+      return window.showInputBox({title,password:masked,ignoreFocusOut:false});
+    },
+    async confirm(title,detail,action){
+      return await window.showWarningMessage(title,{modal:true,detail},action)===action;
+    },
     async reviewKeys(keys){
       const chosen=await window.showQuickPick(keys.map(key=>({label:key,key})),{
         canPickMany:true,title:"OSV online · Select public versions for this scan only",

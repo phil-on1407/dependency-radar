@@ -276,3 +276,38 @@ it("gets exact one-time OSV consent in a trusted folder and never authorizes by 
     assert.equal(result.exitCode,3);
   }finally{ext.dispose();}
 });
+
+it("keeps editor credentials separate, waits for preview approval and uses only the private pipe",async()=>{
+  const {configureEditorKey,explainFinding}=await import("./editor-assistant.js");
+  const {host,context}=makeMockHost(true,"root");
+  let approved=false,reads=0,sends=0;
+  const raw="test-only-editor-marker";
+  const storage=context.secrets;
+  const get=storage.get;
+  storage.get=async key=>{reads++;return get(key);};
+  host.choose=async()=>0;
+  host.input=async(_,masked)=>masked?raw:"test-model";
+  host.confirm=async(_,detail,action)=>{
+    assert.ok(!detail.includes(raw));
+    return action==="Save key" || approved;
+  };
+  await configureEditorKey(host,storage);
+  const bridge=new CliBridge("unused");
+  bridge.runRaw=async(args,opts)=>{
+    assert.deepEqual(args,["editor-explain"]);
+    const request=JSON.parse(opts?.stdin??"{}");
+    if(!request.reviewed){
+      assert.equal(request.secret,undefined);
+      return {exitCode:0,stderr:"",stdout:JSON.stringify({destinationUrl:"https://api.openai.com/v1/responses",modelId:"test-model",redactedPayloadJson:"{}"})};
+    }
+    assert.equal(request.secret,raw);
+    sends++;
+    return {exitCode:0,stderr:"",stdout:JSON.stringify({summary:"Check evidence",conditions:[],evidenceIds:[],regressionChecks:[],uncertainties:[],missingEvidenceNotes:[]})};
+  };
+  const explain=()=>explainFinding(host,storage,bridge,{findings:[{id:"f",canonicalPackage:"lib",affectedVersions:["1.0.0"],evidenceState:"affected"}]},false,new AbortController().signal,()=>true);
+  await explain();
+  assert.equal(reads,0);assert.equal(sends,0);
+  approved=true;
+  assert.equal((await explain())?.summary,"Check evidence");
+  assert.equal(reads,1);assert.equal(sends,1);
+});

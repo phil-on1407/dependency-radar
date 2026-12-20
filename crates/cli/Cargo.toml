@@ -12,6 +12,7 @@ name = "philon-radar"
 path = "src/main.rs"
 
 [dependencies]
+philon-radar-ai.workspace = true
 philon-radar-core.workspace = true
 philon-radar-local.workspace = true
 philon-radar-storage.workspace = true

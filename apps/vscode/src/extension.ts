@@ -1,3 +1,4 @@
+import { configureEditorKey,explainFinding } from "./editor-assistant.js";
 import { CliBridge, resolveBundledCliPath } from "./cli-bridge.js";
 import {
   CREATOR_NAME,
@@ -25,6 +26,7 @@ export function activateWithHost(
 
   const diagnostics = host.createDiagnosticCollection("philon-radar");
   let activeAbort: AbortController | null = null;
+  let complete=false;
   let previous:ScanPayloadLike|undefined;
   let current:ScanPayloadLike|undefined;
   let lastRoot: string | undefined = host.workspaceRoot;
@@ -102,6 +104,7 @@ export function activateWithHost(
         }
         previous=current;
         current=envelope.payload;
+        complete=envelope.coverage.complete;
       }
       treeProvider.setEnvelope(envelope);
       if (host.workspaceRoot) {
@@ -138,6 +141,27 @@ export function activateWithHost(
   const subs = [
     diagnostics,
     host.registerTreeDataProvider("philonRadar.findingsView", treeProvider),
+    host.registerCommand("philonRadar.configureEditorKey",async()=>{
+      if(!host.isWorkspaceTrusted)return host.showWarningMessage("A trusted workspace is required.");
+      try{await configureEditorKey(host,context.secrets);}
+      catch{host.showErrorMessage("Editor credential storage is unavailable.");}
+    }),
+    host.registerCommand("philonRadar.explainRisk",async()=>{
+      const report=current,root=lastRoot;
+      if(!root || !host.isWorkspaceTrusted || root!==host.workspaceRoot || report?.scan?.mode!=="authorized_online"){
+        host.showInformationMessage("Run Review and Scan with OSV in a trusted local folder first.");return;
+      }
+      if(activeAbort){host.showInformationMessage("Wait for the current request or cancel it.");return;}
+      const controller=new AbortController();
+      activeAbort=controller;
+      const valid=()=>!controller.signal.aborted && root===host.workspaceRoot && report===current && host.isWorkspaceTrusted;
+      try{
+        const answer=await explainFinding(host,context.secrets,ensureBridge(),report,complete,controller.signal,valid);
+        if(valid() && answer)openInspector("AI risk explanation",answer.summary,"AI draft · Verify independently",
+          "This explanation cannot change the scan outcome.",answer.details,answer.unknowns);
+      }catch{if(valid())host.showErrorMessage("Unable to verify an explanation. Check the editor key, model and finding.");}
+      finally{if(activeAbort===controller)activeAbort=null;}
+    }),
     host.registerCommand("philonRadar.scanOnline",()=>scanWorkspace(undefined,undefined,true)),
     host.registerCommand("philonRadar.scanWorkspace", (demoCase?: unknown, cwdOverride?: unknown) =>
       scanWorkspace(
@@ -241,6 +265,7 @@ export function activateWithHost(
       host.showInformationMessage("Canceled active Dependency Radar scan.");
     }),
     host.registerCommand("philonRadar.clearDiagnostics", () => {
+      activeAbort?.abort();
       clearAllDiagnostics();
       previous=current=undefined;
       treeProvider.setEmpty("Diagnostics cleared.");

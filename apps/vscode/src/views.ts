@@ -321,6 +321,10 @@ export class EditorAiSecretAdapter {
     await this.secrets.store(this.keyName(profileId), rawKey.trim());
   }
 
+  async readReviewedKey(profileId:string):Promise<string|undefined>{
+    return this.secrets.get(this.keyName(profileId));
+  }
+
   async hasKey(profileId: string): Promise<boolean> {
     const val = await this.secrets.get(this.keyName(profileId));
     return typeof val === "string" && val.length > 0;
