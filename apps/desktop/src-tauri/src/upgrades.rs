@@ -91,13 +91,27 @@ pub fn review(
         .into_iter()
         .find(|p| p.package == f.canonical_package && p.ecosystem == f.ecosystem)
         .ok_or("No active package evidence.")?;
+    if let Some(result) = checked_review(state, scan_id, report, &plan)? {
+        return Ok(result);
+    }
+    Ok(Review::pending(scan_id, plan))
+}
+
+pub(super) fn checked_review(
+    state: &DesktopState,
+    scan_id: &str,
+    report: &ScanReport,
+    plan: &PackageReview,
+) -> Result<Option<Review>, String> {
     let now = SystemClock.now_epoch_secs();
     let cached = state
         .upgrade_check
         .lock()
         .map_err(|_| "Check unavailable.")?
-        .clone();
-    if let Some(result) = cached.filter(|r| r.valid_for(scan_id, &plan, now)) {
+        .as_ref()
+        .filter(|r| r.valid_for(scan_id, plan, now))
+        .cloned();
+    if let Some(result) = cached {
         let store = state.open_storage()?;
         let valid = match report.scan.mode {
             ScanMode::AuthorizedOnline => {
@@ -117,10 +131,10 @@ pub fn review(
             _ => false,
         };
         if valid && latest(&store, report, scan_id) {
-            return Ok(result);
+            return Ok(Some(result));
         }
     }
-    Ok(Review::pending(scan_id, plan))
+    Ok(None)
 }
 
 pub(super) fn evaluate(
