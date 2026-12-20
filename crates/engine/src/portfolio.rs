@@ -211,6 +211,10 @@ pub fn kev(raw: &str) -> Result<serde_json::Value, String> {
 pub fn epss(raw:&str)->Result<serde_json::Value,String> {
     let catalog=philon_radar_advisory::parse_epss_json(raw.as_bytes(), 16*1024*1024,false)
         .map_err(|_|"Invalid FIRST EPSS JSON.")?;
+    forecast(catalog)
+}
+
+pub(crate) fn forecast(catalog:philon_radar_advisory::EpssCatalog)->Result<serde_json::Value,String>{
     let date=chrono::NaiveDate::parse_from_str(&catalog.score_date,"%Y-%m-%d")
         .map_err(|_|"Missing EPSS score date.")?;
     let age=(Utc::now().date_naive()-date).num_days();

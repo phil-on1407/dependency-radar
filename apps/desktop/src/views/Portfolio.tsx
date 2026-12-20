@@ -52,6 +52,24 @@ export function Portfolio({branch,onAdd,onOpen, onProjects, kev, setKev,epss,set
   const [notice, setNotice] = useState("Loading saved projects…");
   const [pending, setPending] = useState<string[]>([]);
   const [failures, setFailures] = useState<Record<string,string>>({});
+  const [downloading,setDownloading]=useState("");
+  const downloadId=useRef(0);
+  useEffect(()=>()=>{downloadId.current++;},[]);
+  async function download(source:"kev"|"epss"){
+    const id=++downloadId.current;
+    const approvedOrigin=source==="kev"?"https://raw.githubusercontent.com":"https://epss.empiricalsecurity.com";
+    setDownloading(source);
+    setNotice("Downloading "+source.toUpperCase()+"…");
+    try{
+      const data=await invoke<KevCatalog|EpssCatalog>("download_catalog",{source,approvedOrigin});
+      if(id!==downloadId.current)return;
+      if("ids" in data)setKev(data);
+      else setEpss?.(data);
+      setNotice(source.toUpperCase()+" loaded for this session · "+data.date+(data.stale?" · Stale":""));
+    }catch(e){
+      if(id===downloadId.current)setNotice("Download failed. Previous catalog unchanged. "+String(e));
+    }finally{if(id===downloadId.current)setDownloading("");}
+  }
   async function forecast(file: File) {
     try {
       if (file.size>16777216) throw new Error("EPSS file exceeds 16 MiB.");
@@ -176,10 +194,14 @@ export function Portfolio({branch,onAdd,onOpen, onProjects, kev, setKev,epss,set
     })}
     <div className="project-catalogs">
     <details><summary>Local KEV catalog{kev ? ` · ${kev.date}${kev.stale ? " · Stale" : ""}` : " · Not loaded"}</summary>
-      <label>Session only <input type="file" accept=".json" onChange={e=>{const file=e.target.files?.[0]; if(file) void catalog(file);}} /></label>
+      <p>Download the full CISA catalog from raw.githubusercontent.com/cisagov/kev-data. No project data is sent.</p>
+      <Button disabled={!!downloading} onClick={()=>void download("kev")}>Download KEV once</Button>
+      <label>Session only <input disabled={!!downloading} type="file" accept=".json" onChange={e=>{const file=e.target.files?.[0]; if(file) void catalog(file);}} /></label>
     </details>
     {setEpss && <details><summary>Local EPSS forecast{epss ? " · "+epss.date+(epss.stale?" · Stale":"") : " · Not loaded"}</summary>
-      <label>FIRST EPSS JSON <input type="file" accept=".json" onChange={e=>{const file=e.target.files?.[0];if(file)void forecast(file);}}/></label>
+      <p>Download the daily CSV from epss.empiricalsecurity.com. No CVE list or project data is sent.</p>
+      <Button disabled={!!downloading} onClick={()=>void download("epss")}>Download EPSS once</Button>
+      <label>FIRST EPSS JSON <input disabled={!!downloading} type="file" accept=".json" onChange={e=>{const file=e.target.files?.[0];if(file)void forecast(file);}}/></label>
       <p>Session only. Findings shows the highest reported 30-day probability across matching CVE aliases.</p>
     </details>}
     </div>

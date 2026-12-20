@@ -399,6 +399,11 @@ async fn run_job<T:Send+'static>(
 mod commands {
     use super::*;
     #[tauri::command]
+    pub async fn download_catalog(source:String,approved_origin:String)->Result<serde_json::Value,String>{
+        tauri::async_runtime::spawn_blocking(move||philon_radar_engine::feeds::download(&source,&approved_origin))
+            .await.map_err(|_|"Catalog download interrupted.")?
+    }
+    #[tauri::command]
     pub fn epss_catalog(raw:String)->Result<serde_json::Value,String>{philon_radar_engine::portfolio::epss(&raw)}
     #[tauri::command]
     pub fn kev_catalog(raw:String)->Result<serde_json::Value,String>{philon_radar_engine::portfolio::kev(&raw)}
@@ -989,7 +994,7 @@ pub fn run() {
             setup::prepare_project,setup::scan_prepared,
             commands::import_github,commands::usage,
             commands::review_snapshot_keys,
-            commands::epss_catalog,commands::kev_catalog,commands::portfolio,commands::portfolio_consent,commands::refresh_project,
+            commands::download_catalog,commands::epss_catalog,commands::kev_catalog,commands::portfolio,commands::portfolio_consent,commands::refresh_project,
             commands::sbom,
             commands::offline_index,
             commands::get_app_info,

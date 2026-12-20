@@ -181,7 +181,8 @@ pub fn parse_epss_csv(raw_csv: &str, is_stale: bool) -> Result<EpssCatalog, Enri
         }
         if trimmed.starts_with('#') {
             if let Some(pos) = trimmed.find("score_date:") {
-                score_date = trimmed[pos + "score_date:".len()..].trim().to_string();
+                let field = trimmed[pos + "score_date:".len()..].trim();
+                score_date = field.split(['T', ' ', ',']).next().unwrap_or_default().to_string();
             }
             continue;
         }

@@ -16,6 +16,7 @@ pub fn index_action(db:&std::path::Path,operation:&str,input:Option<&std::path::
     }
     index.history(now)
 }
+pub mod feeds;
 pub mod github;
 pub mod monitor;
 pub mod scan;

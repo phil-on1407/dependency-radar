@@ -142,3 +142,19 @@ it("adds before mode selection, then sends only the scan selection to the prepar
   expect(await screen.findByText("Stopped before sending")).toBeTruthy();
   expect(scanPrepared.mock.calls[0]?.[1]).toBe("offline_index");
 });
+
+it("requires a separate click per public catalog and keeps previous data after failure",async()=>{
+  const setKev=vi.fn(),setEpss=vi.fn();
+  const api=vi.mocked(invoke).mockReset().mockResolvedValueOnce([]).mockResolvedValueOnce({ids:[],date:"2026-01-01",stale:true}).mockRejectedValueOnce("Timeout");
+  function Screen(){return <Portfolio branch={useProjectTree()} kev={undefined} setKev={setKev} setEpss={setEpss} onProjects={vi.fn()} onOpen={vi.fn()}/>;}
+  render(<Screen/>);
+  fireEvent.click(screen.getByText(/Local KEV catalog/));
+  expect(api).toHaveBeenCalledTimes(1);
+  fireEvent.click(screen.getByText("Download KEV once"));
+  await waitFor(()=>expect(setKev).toHaveBeenCalledTimes(1));
+  expect(api).toHaveBeenLastCalledWith("download_catalog",{source:"kev",approvedOrigin:"https://raw.githubusercontent.com"});
+  fireEvent.click(screen.getByText(/Local EPSS forecast/));
+  fireEvent.click(screen.getByText("Download EPSS once"));
+  expect(await screen.findByText(/Previous catalog unchanged/)).toBeTruthy();
+  expect(setEpss).not.toHaveBeenCalled();
+});
