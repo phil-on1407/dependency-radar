@@ -64,7 +64,7 @@ export function CreditsView({ info, onOpenExternalUrl }: CreditsViewProps) {
         }}
       >
         <div className="radar-mono" style={{ fontSize: "13px" }}>
-          <strong>{brand.displayName}</strong> v{info?.version ?? "0.1.0"} · {brand.license} (provisional) · Protocol v{info?.protocolSchemaVersion ?? "1.0.0"}
+          <strong>{brand.displayName}</strong> v{info?.version ?? "0.1.0"} · {brand.license} · Protocol v{info?.protocolSchemaVersion ?? "1.0.0"}
         </div>
         <div style={{ fontSize: "14px" }}>
           Created by{" "}

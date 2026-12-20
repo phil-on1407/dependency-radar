@@ -43,4 +43,4 @@ Created by **Phil On** — [https://philon.net](https://philon.net)
 
 Support development voluntarily: [Support on Ko-fi](https://ko-fi.com/philon1988) (`https://ko-fi.com/philon1988`)
 
-Proposed `Apache-2.0` (provisional pending final trademark clearance).
+Licensed under [Apache-2.0](LICENSE). See the bundled THIRD-PARTY.md for dependency notices.

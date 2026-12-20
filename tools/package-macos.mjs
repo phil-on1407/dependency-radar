@@ -16,11 +16,11 @@ const contents=path.join(app,"Contents");
 const bin="philon-radar-desktop";
 for(const sub of ["MacOS","Resources"]) fs.mkdirSync(path.join(contents,sub),{recursive:true});
 fs.copyFileSync(path.join(root,"target/release",bin),path.join(contents,"MacOS",bin));
-for(const [source,name] of [["LICENSE","LICENSE"],["dist-local/THIRD-PARTY.md","THIRD-PARTY.md"],["apps/desktop/src-tauri/icons/icon.png","icon.png"],["apps/desktop/src-tauri/icons/icon.icns","icon.icns"]]){
+for(const [source,name] of [["LICENSE","LICENSE"],["NOTICE","NOTICE"],["dist-local/THIRD-PARTY.md","THIRD-PARTY.md"],["apps/desktop/src-tauri/icons/icon.png","icon.png"],["apps/desktop/src-tauri/icons/icon.icns","icon.icns"]]){
  fs.copyFileSync(path.join(root,source),path.join(contents,"Resources",name));
 }
 const plist=path.join(contents,"Info.plist");
-const properties={CFBundleExecutable:bin,CFBundleName:productName,CFBundleDisplayName:productName,CFBundleIdentifier:identifier,CFBundlePackageType:"APPL",CFBundleShortVersionString:version,CFBundleVersion:"2",CFBundleIconFile:"icon.icns",NSHighResolutionCapable:true};
+const properties={CFBundleExecutable:bin,CFBundleName:productName,CFBundleDisplayName:productName,CFBundleIdentifier:identifier,CFBundlePackageType:"APPL",CFBundleShortVersionString:version,CFBundleVersion:conf.bundle.macOS.bundleVersion,CFBundleIconFile:"icon.icns",NSHighResolutionCapable:true};
 fs.writeFileSync(plist,JSON.stringify(properties));
 execFileSync("plutil",["-convert","xml1",plist]);
 execFileSync("codesign",["--force","--sign","-",app]);
@@ -28,7 +28,7 @@ execFileSync("codesign",["--verify","--strict",app]);
 const archive=path.join(output,"philon-radar-desktop-"+version+"-macos-"+process.arch+".zip");
 execFileSync("ditto",["-c","-k","--norsrc","--keepParent",app,archive]);
 const files=execFileSync("unzip",["-Z1",archive],{encoding:"utf8"}).trim().split("\n").filter(f=>!f.endsWith("/"));
-const allowed=["Info.plist","MacOS/"+bin,"Resources/LICENSE","Resources/THIRD-PARTY.md","Resources/icon.png","Resources/icon.icns","_CodeSignature/CodeResources"].map(f=>productName+".app/Contents/"+f);
+const allowed=["Info.plist","MacOS/"+bin,"Resources/LICENSE","Resources/NOTICE","Resources/THIRD-PARTY.md","Resources/icon.png","Resources/icon.icns","_CodeSignature/CodeResources"].map(f=>productName+".app/Contents/"+f);
 if(files.length!==allowed.length||files.some(f=>!allowed.includes(f))) throw new Error("Unexpected desktop bundle contents.");
 const sha=createHash("sha256").update(fs.readFileSync(archive)).digest("hex");
 fs.writeFileSync(archive+".sha256",sha+"  "+path.basename(archive)+"\n");

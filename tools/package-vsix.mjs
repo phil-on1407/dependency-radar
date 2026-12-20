@@ -38,7 +38,9 @@ fs.mkdirSync(path.join(extStage, "bin", target), { recursive: true });
 // Stage extension manifest, docs, license, icon, and compiled runtime JS (exclude tests).
 fs.copyFileSync(path.join(vscodeDir, "package.json"), path.join(extStage, "package.json"));
 fs.copyFileSync(path.join(vscodeDir, "README.md"), path.join(extStage, "README.md"));
-fs.copyFileSync(path.join(rootDir, "LICENSE"), path.join(extStage, "LICENSE"));
+for (const file of ["LICENSE","NOTICE"]) {
+  fs.copyFileSync(path.join(rootDir,file),path.join(extStage,file));
+}
 fs.copyFileSync(path.join(vscodeDir, "resources", "icon.svg"), path.join(extStage, "resources", "icon.svg"));
 
 for (const file of fs.readdirSync(path.join(vscodeDir, "dist"))) {
@@ -73,6 +75,7 @@ fs.writeFileSync(
   <Default Extension=".svg" ContentType="image/svg+xml"/>
   <Default Extension=".vsixmanifest" ContentType="text/xml"/>
   <Default Extension=".xml" ContentType="text/xml"/>
+  <Override PartName="/extension/NOTICE" ContentType="text/plain"/>
   <Override PartName="/extension/LICENSE" ContentType="text/plain"/>
 </Types>
 `,

@@ -36,8 +36,8 @@ if (process.platform !== "win32") {
 fs.copyFileSync(path.join(rootDir, "README.md"), path.join(stageDir, "README.md"));
 fs.mkdirSync(path.join(stageDir, "docs/assets"), { recursive: true });
 fs.copyFileSync(path.join(rootDir, "docs/assets/image-cover.png"), path.join(stageDir, "docs/assets/image-cover.png"));
-if (fs.existsSync(path.join(rootDir, "LICENSE"))) {
-  fs.copyFileSync(path.join(rootDir, "LICENSE"), path.join(stageDir, "LICENSE"));
+for (const file of ["LICENSE","NOTICE"]) {
+  fs.copyFileSync(path.join(rootDir,file),path.join(stageDir,file));
 }
 
 fs.copyFileSync(path.join(outDir, "THIRD-PARTY.md"), path.join(stageDir, "THIRD-PARTY.md"));

@@ -22,6 +22,8 @@ describe("Settings and About & Credits (Step 27)", () => {
 
     // Offline render sends zero external link requests automatically.
     expect(opener).not.toHaveBeenCalled();
+    expect(screen.getByText(/Apache-2.0 · Protocol/)).toBeInTheDocument();
+    expect(screen.queryByText(/Apache-2.0 provisional/)).toBeNull();
 
     fireEvent.click(screen.getByRole("link", { name: "Support on Ko-fi" }));
     expect(opener).toHaveBeenCalledWith("https://ko-fi.com/philon1988");

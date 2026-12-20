@@ -55,7 +55,7 @@ export const ADVISORY_SOURCES: readonly AdvisorySourceAttribution[] = [
 ];
 
 export const OPEN_SOURCE_LICENSES = [
-  "Rust workspace (Apache-2.0 provisional)",
+  "Rust workspace (Apache-2.0)",
   "Tauri 2 (MIT / Apache-2.0)",
   "React & TypeScript (MIT / Apache-2.0)",
   "SQLite via rusqlite (Public Domain / MIT)",

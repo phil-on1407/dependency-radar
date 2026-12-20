@@ -21,6 +21,21 @@
       "Mary <mary@mary.zone>"
     ]
   },
+  "mac-notification-sys 0.6.16": {
+    "file": "mac-notification-sys.txt",
+    "source": "https://github.com/h4llow3En/mac-notification-sys/blob/84e2028314b03e481a7f6890973a992b0c733301/LICENSE-MIT",
+    "authors": [
+      "Felix Döring",
+      "Hendrik Sollich"
+    ]
+  },
+  "mac-usernotifications 0.3.1": {
+    "file": "mac-usernotifications.txt",
+    "source": "https://github.com/hoodie/mac-usernotifications/blob/5f63a95e317262761242efdde8abe1c1c4b0e819/LICENSE-MIT",
+    "authors": [
+      "Hendrik Sollich"
+    ]
+  },
   "objc2 0.6.5": {
     "file": "objc2.txt",
     "source": "https://github.com/madsmtm/objc2/blob/d7d2fa23ceaa5e6096c923b081040e5d81b3b9df/LICENSE.md",
@@ -39,6 +54,11 @@
     "authors": []
   },
   "objc2-core-graphics 0.3.2": {
+    "file": "objc2.txt",
+    "source": "https://github.com/madsmtm/objc2/blob/7b1abfd750a2cacaea71d6a56ecfb83cb7de560b/LICENSE.md",
+    "authors": []
+  },
+  "objc2-core-location 0.3.2": {
     "file": "objc2.txt",
     "source": "https://github.com/madsmtm/objc2/blob/7b1abfd750a2cacaea71d6a56ecfb83cb7de560b/LICENSE.md",
     "authors": []
@@ -68,6 +88,16 @@
     "authors": []
   },
   "objc2-quartz-core 0.3.2": {
+    "file": "objc2.txt",
+    "source": "https://github.com/madsmtm/objc2/blob/7b1abfd750a2cacaea71d6a56ecfb83cb7de560b/LICENSE.md",
+    "authors": []
+  },
+  "objc2-uniform-type-identifiers 0.3.2": {
+    "file": "objc2.txt",
+    "source": "https://github.com/madsmtm/objc2/blob/7b1abfd750a2cacaea71d6a56ecfb83cb7de560b/LICENSE.md",
+    "authors": []
+  },
+  "objc2-user-notifications 0.3.2": {
     "file": "objc2.txt",
     "source": "https://github.com/madsmtm/objc2/blob/7b1abfd750a2cacaea71d6a56ecfb83cb7de560b/LICENSE.md",
     "authors": []
