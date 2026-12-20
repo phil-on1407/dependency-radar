@@ -318,3 +318,86 @@ mod tests {
         assert_ne!(blocked.fingerprint(), checked.fingerprint());
     }
 }
+
+#[test]
+#[ignore = "Explicit OSV check with isolated public minimist versions only"]
+fn public_target_round_trip() {
+    let tmp = tempfile::tempdir().unwrap();
+    let root = tmp.path().join("app");
+    std::fs::create_dir(&root).unwrap();
+    let state = DesktopState::with_db_path(tmp.path().join("test.db"));
+    let key = philon_radar_engine::project_key_for_root(&root).unwrap();
+    let mut db = state.open_storage().unwrap();
+    db.upsert_project(&key, "release-check", root.to_str().unwrap())
+        .unwrap();
+    let cancel = CancellationFlag::new();
+    let write = |version: &str| {
+        let data = serde_json::json!({"name":"release-check","lockfileVersion":3,"packages":{
+            "":{"name":"release-check","dependencies":{"minimist":"^1.2.5"}},
+            "node_modules/minimist":{"version":version,"resolved":format!("https://registry.npmjs.org/minimist/-/minimist-{version}.tgz")}
+        }});
+        std::fs::write(root.join("package-lock.json"), data.to_string()).unwrap();
+    };
+    let scan = || {
+        scan_folder(
+            &state,
+            root.to_str().unwrap(),
+            "authorized_online",
+            false,
+            &cancel,
+            None,
+        )
+        .unwrap()
+    };
+    write("1.2.5");
+    let approved = ["npm/minimist@1.2.5".into()].into();
+    db.save_consent_policy(&key, OSV_API_DESTINATION, "remembered", &approved)
+        .unwrap();
+    let before = scan();
+    assert!(before.coverage.complete);
+    let finding = before
+        .payload
+        .findings
+        .iter()
+        .find(|f| f.aliases.iter().any(|id| id == "CVE-2021-44906"))
+        .unwrap();
+    let selection = evaluate(&state, &before.scan_id, &finding.id, None, &cancel).unwrap();
+    assert_eq!(selection.keys, ["npm/minimist@1.2.6"]);
+    let checked = evaluate(
+        &state,
+        &before.scan_id,
+        &finding.id,
+        Some(selection.keys),
+        &cancel,
+    )
+    .unwrap();
+    assert!(checked.recommended.contains("1.2.5"));
+    assert_eq!(
+        db.get_consent_policy(&key, OSV_API_DESTINATION)
+            .unwrap()
+            .unwrap()
+            .approved_keys,
+        approved
+    );
+    write("1.2.6");
+    let pending = scan();
+    assert!(!pending.coverage.complete && pending.coverage.checked_count == 0);
+    let compare = |db: &Storage, target: &str| {
+        compare_persisted_snapshots(db, &before.scan_id, target, "before", "after")
+            .unwrap()
+            .overall_outcome
+    };
+    assert_eq!(
+        compare(&db,&pending.scan_id),
+        philon_radar_core::ComparisonOutcome::Unverified
+    );
+    let replacement = ["npm/minimist@1.2.6".into()].into();
+    db.save_consent_policy(&key, OSV_API_DESTINATION, "remembered", &replacement)
+        .unwrap();
+    let after = scan();
+    assert!(after.coverage.complete && after.coverage.checked_count == 1);
+    assert_eq!(
+        compare(&db,&after.scan_id),
+        philon_radar_core::ComparisonOutcome::ResolvedInLockfile
+    );
+}
