@@ -1,3 +1,4 @@
+import { ProjectPatchPrompt } from "./DependencyActions.js";
 import { useRef } from "react";
 import { lookupCounts } from "./evidence.js";
 import { ScanEvidence } from "./ScanProgress.js";
@@ -64,6 +65,7 @@ export function OverviewView({
     <div className="security-overview">
       <div className="v2-between v2-overview-head">
         <h1>Security overview</h1>
+        {!scanning && <ProjectPatchPrompt key={envelope.scanId} scan={envelope}/>}
         <small>Last scan · {new Date(payload.scan.endedAt).toLocaleString()}</small>
       </div>
 

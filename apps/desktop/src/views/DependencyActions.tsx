@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Button } from "@philon-radar/ui";
 import { invoke } from "@tauri-apps/api/core";
 import type { Finding, ProtocolEnvelope, ScanReport } from "@philon-radar/contracts";
@@ -80,4 +80,61 @@ function PatchPrompt({scanId,occurrenceId}:{scanId:string;occurrenceId:string}){
       <textarea aria-label="Patch prompt" readOnly value={text} rows={10} onFocus={e=>e.currentTarget.select()}/>
     </details>
   </>;
+}
+
+export function ProjectPatchPrompt({scan}:{scan:ProtocolEnvelope<ScanReport>}){
+  const [preview,setPreview]=useState("");
+  const [status,setStatus]=useState<"idle"|"busy"|"copied"|"manual"|"error">("idle");
+  const dialog=useRef<HTMLDialogElement>(null);
+  useEffect(()=>{
+    const panel=dialog.current;
+    if(!preview || !panel || panel.open)return;
+    if(panel.showModal)panel.showModal();
+    else panel.open=true;
+  },[preview]);
+  if(!scan.payload.findings.some(f=>f.evidenceState==="affected"))return null;
+
+  async function prepare(copy:boolean){
+    setStatus("busy");
+    const args={scanId:scan.scanId,occurrenceId:null};
+    const native=copy && isTauriRuntime() && /Mac/.test(navigator.platform);
+    const draft=()=>invoke<string>("dependency_patch_prompt",{...args,copy:false});
+    try{
+      if(native){
+        try{
+          await invoke("dependency_patch_prompt",{...args,copy:true});
+          setStatus("copied");
+          return;
+        }catch{ /* Show the local draft for manual copy. */ }
+      }
+      const text=await draft();
+      if(copy && !native){
+        try{
+          await navigator.clipboard.writeText(text);
+          setStatus("copied");
+          return;
+        }catch{ /* Keep the same draft for manual copy. */ }
+      }
+      setPreview(text);
+      setStatus(copy?"manual":"idle");
+    }catch{
+      setStatus("error");
+    }
+  }
+  return <div className="project-prompt">
+    <Button disabled={status==="busy"} onClick={()=>void prepare(true)}>Copy project patch prompt</Button>
+    <button type="button" className="v2-link" disabled={status==="busy"} aria-label="Preview project patch prompt"
+      onClick={()=>void prepare(false)}>Preview</button>
+    <small role="status">{status==="copied"?"Project prompt copied.":status==="busy"?"Preparing…":
+      status==="error"?"Open a saved scan with confirmed public advisories to generate a prompt.":""}</small>
+    {preview && <dialog ref={dialog} className="dependency-actions project-preview" aria-label="Project prompt preview"
+      onClose={()=>setPreview("")}>
+      <div className="v2-between"><strong>Project patch prompt</strong>
+        <Button onClick={()=>setPreview("")}>Close preview</Button>
+      </div>
+      <small>All confirmed public findings in this scan, grouped by package. Generated locally. No AI request sent.</small>
+      {status==="manual" && <strong role="status">Select and copy the project prompt below.</strong>}
+      <textarea aria-label="Project patch prompt" readOnly value={preview} onFocus={e=>e.currentTarget.select()}/>
+    </dialog>}
+  </div>;
 }

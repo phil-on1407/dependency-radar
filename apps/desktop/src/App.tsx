@@ -44,7 +44,7 @@ import { FindingAssistant } from "./views/AiAssistantPanel.js";
 import { SavedReview } from "./views/ReviewDecisionPanel.js";
 import { HistoryCompare } from "./views/HistoryCompare.js";
 import { Portfolio, useProjectTree, type EpssCatalog, type KevCatalog } from "./views/Portfolio.js";
-import { DependencyActions } from "./views/DependencyActions.js";
+import { DependencyActions, ProjectPatchPrompt } from "./views/DependencyActions.js";
 import { DependencyNetwork, NetworkInspector } from "./views/DependencyNetwork.js";
 import { Usage } from "./views/Usage.js";
 import { ReportsView } from "./views/ReportsView.js";
@@ -668,6 +668,8 @@ export function App({ bridge = tauriBridge }: AppProps) {
         </option>)}
       </select>
   );
+  const projectPrompt=scanEnvelope && !scanning && !loadingProject &&
+    <ProjectPatchPrompt key={scanEnvelope.scanId} scan={scanEnvelope}/>;
   const renderMainContent = () => {
     if (scanning && (activeNav === "overview" || activeNav === "portfolio")) return null;
 
@@ -799,7 +801,7 @@ export function App({ bridge = tauriBridge }: AppProps) {
       if (activeNav === "dependencies" && whyGraphData) {
         return (
           <div style={{ maxWidth: "960px" }}>
-            <div className="net-heading"><h1 className="demo-heading">Why installed?</h1></div>
+            <div className="net-heading"><h1 className="demo-heading">Why installed?</h1>{projectPrompt}</div>
             <p className="demo-subtitle">
               Reverse dependency routes leading to the selected occurrence (shortest path first).
             </p>
@@ -820,7 +822,7 @@ export function App({ bridge = tauriBridge }: AppProps) {
         return (
           <div style={{ maxWidth: "960px", display: "flex", flexDirection: "column", gap: "16px" }}>
             <div>
-              <h1 className="demo-heading">Findings</h1>
+              <div className="net-heading"><h1 className="demo-heading">Findings</h1>{projectPrompt}</div>
               <p className="demo-subtitle" style={{ marginBottom: 0 }}>
                 Sortable advisory matches and unverified lookups. Severity is kept separate from evidence of actual use.
               </p>
@@ -853,7 +855,7 @@ export function App({ bridge = tauriBridge }: AppProps) {
       );
       if(graphMode && liveTreeSlice && scanEnvelope){
         return <div className="net-page">
-          <div className="net-heading"><h1>Dependencies</h1>{explorerTabs}</div>
+          <div className="net-heading"><h1>Dependencies</h1>{projectPrompt}{explorerTabs}</div>
           <DependencyNetwork key={scanEnvelope.scanId} nodes={liveTreeSlice.nodes} envelope={scanEnvelope}
             selected={inspectorOpen?selectedNode:undefined} query={searchQuery} onQuery={setSearchQuery}
             searchRef={searchRef} truncated={liveTreeSlice.truncated}
@@ -863,7 +865,7 @@ export function App({ bridge = tauriBridge }: AppProps) {
       if (activeNav === "dependencies" && liveTreeSlice) {
         return (
           <div className="v2-tree">
-            <div className="net-heading"><h1>Dependencies</h1>{explorerTabs}</div>
+            <div className="net-heading"><h1>Dependencies</h1>{projectPrompt}{explorerTabs}</div>
             <DependencyTree key={scanEnvelope.scanId}
               nodes={liveTreeSlice.nodes}
               totalCount={liveTreeSlice.totalCount}

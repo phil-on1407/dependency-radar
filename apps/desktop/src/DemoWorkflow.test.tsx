@@ -620,3 +620,53 @@ it("prepares a local prompt on selection and only copies after the user asks",as
     else Reflect.deleteProperty(navigator,"clipboard");
   }
 });
+
+it("copies the whole active project and discards the previous prompt on a toolbar switch",async()=>{
+  vi.mocked(invoke).mockReset().mockImplementation(async (cmd,args)=>cmd==="dependency_patch_prompt"
+    ? "Draft for "+(args as {scanId:string}).scanId : []);
+  const writeText=vi.fn().mockResolvedValueOnce(undefined).mockRejectedValueOnce(new Error("denied"));
+  const original=Object.getOwnPropertyDescriptor(navigator,"clipboard");
+  Object.defineProperty(navigator,"clipboard",{configurable:true,value:{writeText}});
+  try{
+    render(<App bridge={{
+      getAppInfo:async()=>({brand:DEFAULT_BRAND,version:"0.1.0",protocolMajor:1,protocolSchemaVersion:"1.0.0",localOnlyDefault:true}),
+      listProjects:async()=>["A","B","C"].map(projectKey=>({projectKey,displayName:projectKey,rootExists:true,
+        scanMode:"offline_index",lastScan:null,updatedAt:"2026-12-19T00:00:00Z"})),
+      loadProjectSnapshot:async projectKey=>{
+        const scan=testScan(projectKey as DemoCaseId);
+        return {projectKey,displayName:projectKey,rootExists:true,scanMode:"offline_index",filtersJson:"{}",
+          snapshot:{...scan,payload:{...scan.payload,scan:{...scan.payload.scan,projectKey}}}};
+      },
+    }}/>);
+    fireEvent.click(screen.getByRole("button",{name:"Findings"}));
+    await screen.findByRole("option",{name:/A · Local/});
+    const choose=(value:string)=>fireEvent.change(screen.getByLabelText("Switch project"),{target:{value}});
+    const copy=()=>screen.findByRole("button",{name:"Copy project patch prompt"});
+    choose("A");
+    fireEvent.click(await copy());
+    expect(await screen.findByText("Project prompt copied.")).toBeTruthy();
+    expect(writeText).toHaveBeenCalledExactlyOnceWith("Draft for scan_demo_A");
+    expect(invoke).toHaveBeenCalledWith("dependency_patch_prompt",{scanId:"scan_demo_A",occurrenceId:null,copy:false});
+    choose("B");
+    await screen.findByText("Opened project B.");
+    expect(screen.queryByText("Project prompt copied.")).toBeNull();
+    fireEvent.click(screen.getByRole("button",{name:"Dependencies"}));
+    fireEvent.click(await copy());
+    expect(await screen.findByLabelText("Project patch prompt")).toHaveValue("Draft for scan_demo_B");
+    expect(screen.getByText(/Select and copy the project prompt/)).toBeTruthy();
+    expect(writeText).toHaveBeenCalledTimes(2);
+    fireEvent.click(screen.getByRole("button",{name:"Close preview"}));
+    fireEvent.click(screen.getByRole("button",{name:"Overview"}));
+    fireEvent.click(await screen.findByRole("button",{name:"Preview project patch prompt"}));
+    expect(await screen.findByLabelText("Project patch prompt")).toHaveValue("Draft for scan_demo_B");
+    expect(writeText).toHaveBeenCalledTimes(2);
+    fireEvent.click(screen.getByRole("button",{name:"Close preview"}));
+    choose("C");
+    await screen.findByText("Opened project C.");
+    expect(screen.queryByRole("button",{name:"Copy project patch prompt"})).toBeNull();
+    expect(vi.mocked(invoke).mock.calls.some(([cmd])=>cmd==="run_ai_action")).toBe(false);
+  } finally {
+    if(original)Object.defineProperty(navigator,"clipboard",original);
+    else Reflect.deleteProperty(navigator,"clipboard");
+  }
+});

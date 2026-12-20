@@ -351,3 +351,10 @@
 .dependency-actions small { font-size:12px; line-height:1.5; color:var(--radar-subtle); }
 .dependency-actions summary { font-weight:550; cursor:pointer; font-size:13px; }
 .dependency-actions textarea { width:100%; box-sizing:border-box; margin:8px 0 0; font:12px/1.55 var(--radar-font-code); color:var(--radar-ink); background:var(--radar-surface); border:1px solid var(--radar-border); padding:10px; border-radius:6px; resize:vertical; }
+
+.project-prompt { display:flex; flex-wrap:wrap; gap:10px; align-items:center; }
+.project-prompt small:empty { display:none; }
+.project-prompt .v2-link { font-size:13px; }
+.project-preview { width:min(760px,85vw); padding:20px; border:1px solid var(--radar-border); border-radius:10px; color:var(--radar-ink); background:var(--radar-surface-subtle); }
+.project-preview::backdrop { background:rgb(0 0 0 / .52); }
+.project-preview textarea { height:50vh; }
