@@ -406,6 +406,10 @@ fn scan_source(
         return Ok(canceled_envelope(request_id,scan_id,project_key,preview.root_display_name,opts.mode,started_at,Utc::now().to_rfc3339(),issues));
     }
     report(ProgressStage::Resolving, inventory.occurrences.len(), None, "Resolving dependency paths");
+    if opts.cancel.is_canceled() {
+        report(ProgressStage::Canceled, 0, None, "Scan canceled");
+        return Ok(canceled_envelope(request_id,scan_id,project_key,preview.root_display_name,opts.mode,started_at,Utc::now().to_rfc3339(),issues));
+    }
     if inventory.occurrences.is_empty() && issues.is_empty() {
         issues.push(DiagnosticIssue {
             code: "empty_inventory".into(), level: DiagnosticLevel::Warning,
@@ -537,7 +541,8 @@ fn scan_source(
                 let message = if index.is_some() { "Checking offline advisories" } else { "Checking approved advisory keys" };
                 report(ProgressStage::QueryingAdvisories, 0, Some(total), message);
                 let mut attempted = BTreeSet::new();
-                let responses = lookup.query_keys(&decision.authorized_keys);
+                let responses = if opts.cancel.is_canceled() { BTreeMap::new() }
+                    else { lookup.query_keys(&decision.authorized_keys) };
                 let mut hits: BTreeMap<(String, String, String), Vec<String>> = BTreeMap::new();
                 for (i, key) in decision.authorized_keys.iter().enumerate() {
                     if opts.cancel.is_canceled() { break; }
@@ -802,12 +807,14 @@ fn scan_source(
     };
 
     envelope.payload.derive_patch_candidates();
-    if let Some(store) = opts.storage {
+    if opts.storage.is_some() && !opts.cancel.is_canceled() {
         report(ProgressStage::Persisting, 0, None, "Saving the local snapshot");
-        if opts.cancel.is_canceled() {
-            report(ProgressStage::Canceled, 0, None, "Scan canceled");
-            return Ok(canceled_envelope(request_id, scan_id, project_key, preview.root_display_name, opts.mode, envelope.payload.scan.started_at, Utc::now().to_rfc3339(), envelope.issues));
-        }
+    }
+    if opts.cancel.is_canceled() {
+        report(ProgressStage::Canceled, 0, None, "Scan canceled");
+        return Ok(canceled_envelope(request_id, scan_id, project_key, preview.root_display_name, opts.mode, envelope.payload.scan.started_at, Utc::now().to_rfc3339(), envelope.issues));
+    }
+    if let Some(store) = opts.storage {
         let root_str = match github {
             Some(repo)=>repo.url(),
             None=>fs::canonicalize(opts.root).map(|p| p.to_string_lossy().to_string()).unwrap_or_default(),

@@ -456,3 +456,41 @@ fn preparing_and_selecting_a_source_precedes_any_lookup_or_snapshot() {
     assert_eq!(*capture.captured.borrow(),["npm/mini-util@1.2.3"]);
     assert_eq!(storage.latest_good_scan(&key).unwrap().unwrap().scan_id,result.scan_id);
 }
+
+#[test]
+fn cancel_under_load_stops_before_the_next_stage_without_persistence() {
+    use philon_radar_core::{EnvelopeStatus, ProgressStage};
+    use philon_radar_engine::scan::scan_with_progress;
+    use std::time::Instant;
+    let repo = TempRepo::new("cancel_5000");
+    let mut packages = serde_json::json!({"":{"dependencies":{}}});
+    for n in 0..5_000 {
+        let name = format!("pkg-{n}");
+        packages[""]["dependencies"][&name] = "1.0.0".into();
+        packages[format!("node_modules/{name}")] = serde_json::json!({"version":"1.0.0"});
+    }
+    let contents = serde_json::json!({"lockfileVersion":3,"packages":packages}).to_string();
+    repo.write("package-lock.json", &contents);
+    for stage in [ProgressStage::Resolving, ProgressStage::Analyzing] {
+        let cancel = CancellationFlag::new();
+        let mut stopped = None;
+        let mut last = None;
+        let result = scan_with_progress(RepositoryScanOptions {
+            root: &repo.0, mode: ScanMode::LocalOnly, check_installed: false,
+            destination: OSV_API_DESTINATION, consent_policy: None, lookup: None,
+            storage: None, cancel: &cancel,
+        }, None, |event| {
+            if stopped.is_some() { assert_eq!(event.stage, ProgressStage::Canceled); }
+            if event.stage == stage {
+                assert!(event.completed >= 5_000);
+                stopped = Some(Instant::now());
+                cancel.cancel();
+            }
+            last = Some(event.stage);
+        }).unwrap();
+        eprintln!("5000 dependencies, cancellation after {stage:?} in {:?}", stopped.unwrap().elapsed());
+        assert_eq!(last, Some(ProgressStage::Canceled));
+        assert_eq!(result.status, EnvelopeStatus::Canceled);
+    }
+    assert_eq!(fs::read_to_string(repo.0.join("package-lock.json")).unwrap(), contents);
+}
