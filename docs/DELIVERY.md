@@ -5,7 +5,7 @@ This document defines how **Dependency Radar** desktop installers and CLI archiv
 ## Prerequisites
 
 - **All platforms**: Node.js 22.x, pnpm 10.8.1, Rust stable (tested on 1.100.1), and locked dependencies (`--frozen-lockfile` / `--locked`).
-- **Desktop installers**: Tauri CLI v2 (`cargo install tauri-cli --version "^2.0.0" --locked`).
+- **Desktop installers** use the workspace-pinned `@tauri-apps/cli` 2.13.1. Install dependencies with `pnpm install --frozen-lockfile` and verify `pnpm --filter @philon-radar/desktop exec tauri --version`.
 - **Linux (Ubuntu 24.04 x64)**: `libwebkit2gtk-4.1-dev`, `build-essential`, `curl`, `wget`, `file`, `libxdo-dev`, `libssl-dev`, `libayatana-appindicator3-dev`, `librsvg2-dev`, `pkg-config`.
 - **Windows (x64)**: Microsoft Visual Studio C++ Build Tools and WebView2 Runtime (Evergreen).
 - **macOS**: Xcode Command Line Tools (arm64 or x86_64).
@@ -26,14 +26,22 @@ node tools/notices.mjs
 node tools/package-cli.mjs
 ```
 
-Desktop installer packaging matrix lives in [`.github/workflows/release-packages.yml`](../.github/workflows/release-packages.yml) (`workflow_dispatch` only; zero automatic publishing).
+### Verify release candidates without publishing
+
+[Release packaging](../.github/workflows/release-packages.yml) checks native macOS arm64 and x64, Ubuntu x64 and Windows x64. Changes to the packaging scripts or workflow on main trigger verification with artifact retention disabled. Regular smoke jobs also build disposable CLI and VSIX archives from the debug binary. Never distribute smoke packages.
+
+A manual dispatch can omit the desktop jobs. Leave **retain_artifacts** off for a dry run. Only an explicitly authorized manual dispatch may retain unsigned candidates for seven days. No workflow creates a release, tag or marketplace listing.
+
+To build an installer from a trusted checkout, install locked dependencies, run `node tools/notices.mjs`, run `pnpm build:web` and change to `apps/desktop`. Use `pnpm exec tauri build --ci --no-sign --config src-tauri/tauri.release.conf.json --bundles dmg` on macOS. Use `deb,appimage` on Linux or `nsis,msi` on Windows. The release configuration includes LICENSE, NOTICE and the generated third-party inventory. Before distribution, run installer checks on a fresh host and complete the protected signing steps below.
+
+To cross-check Intel artifacts on Apple silicon, build both binaries with `--target x86_64-apple-darwin` and set `RADAR_TARGET=x86_64-apple-darwin` for each package script. Output goes under `dist-local/x86_64-apple-darwin`. Running an Intel CLI through Rosetta does not certify native Intel hardware.
 
 ## Security & Signing Separation
 
 - Untrusted CI build jobs produce **unsigned** artifacts only.
 - Code signing and notarization (Apple Developer ID + notarization, Windows Authenticode EV/OV) must run in a separate protected workflow with hardware-backed or isolated secrets.
 - Every packaged archive is verified by `tools/package-cli.mjs` to exclude `context/`, `.local-review/`, `prompts/`, `.env`, keys, and SQLite databases.
-- Replace action version tags in `.github/workflows/release-packages.yml` with verified 40-character commit SHAs before enabling in a hosted repository.
+- Workflow actions use full commit SHAs. Review updated pins before accepting changes.
 
 ## Install, Verify, Update & Uninstall
 

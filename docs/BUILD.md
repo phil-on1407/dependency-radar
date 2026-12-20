@@ -4,7 +4,7 @@ Dependency Radar uses a shared Rust engine, a Tauri 2 desktop shell (React, Type
 
 ## Pinned toolchains
 
-- **Rust**: `stable` (MSRV `1.82`, see `rust-toolchain.toml`, components `rustfmt`, `clippy`)
+- **Rust**: `stable` (tested with 1.100.1). Include `rustfmt`, `clippy` and `llvm-tools-preview` for release checks. The workspace metadata alone does not establish the minimum version for all platform dependencies.
 - **Node.js**: `>= 22.0.0` (verified on `v22.24.0`)
 - **pnpm**: `10.8.1` (pinned via `packageManager` in root `package.json`)
 - **Tauri**: `2.x`
@@ -30,6 +30,7 @@ Dependency Radar uses a shared Rust engine, a Tauri 2 desktop shell (React, Type
 | Command | Purpose |
 |---|---|
 | `pnpm install` | Install JS/TS workspace dependencies from `pnpm-lock.yaml` |
+| `node tools/core-coverage.mjs` | Verify core library line coverage of at least 85% |
 | `cargo test --workspace` | Run all Rust unit and integration tests |
 | `cargo run -p philon-radar-cli -- version` | Print human-readable CLI version and brand identity |
 | `cargo run -p philon-radar-cli -- version --json` | Print JSON version metadata to stdout |

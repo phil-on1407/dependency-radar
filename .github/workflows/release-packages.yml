@@ -1,6 +1,14 @@
 name: Verify unsigned release candidates
 
 on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/release-packages.yml"
+      - "apps/desktop/src-tauri/tauri*.conf.json"
+      - "tools/package-*.mjs"
+      - "tools/packaging.mjs"
+      - "tools/stage-installers.mjs"
   workflow_dispatch:
     inputs:
       package_desktop:
@@ -67,19 +75,19 @@ jobs:
           node tools/package-cli.mjs
           node tools/package-vsix.mjs
       - name: Prepare unsigned desktop installers
-        if: inputs.package_desktop
+        if: github.event_name == 'push' || inputs.package_desktop
         run: |
           pnpm build:web
-          cargo install tauri-cli --version "=2.13.1" --locked
+          pnpm --filter @philon-radar/desktop exec tauri --version
       - name: Build with bundled license resources
-        if: inputs.package_desktop
+        if: github.event_name == 'push' || inputs.package_desktop
         working-directory: apps/desktop
-        run: cargo tauri build --config src-tauri/tauri.release.conf.json --target ${{ matrix.target }} --bundles ${{ matrix.bundles }}
+        run: pnpm exec tauri build --ci --no-sign --config src-tauri/tauri.release.conf.json --target ${{ matrix.target }} --bundles ${{ matrix.bundles }}
       - name: Verify each requested installer format
-        if: inputs.package_desktop
+        if: github.event_name == 'push' || inputs.package_desktop
         run: node tools/stage-installers.mjs target/${{ matrix.target }}/release/bundle dist-local/installers ${{ matrix.bundles }}
       - name: Retain only reviewed package types and their checksums
-        if: inputs.retain_artifacts
+        if: github.event_name == 'workflow_dispatch' && inputs.retain_artifacts
         uses: actions/upload-artifact@6f51ac03b9356f520e9adb1b1b7802705f340c2b
         with:
           name: unsigned-${{ matrix.target }}
