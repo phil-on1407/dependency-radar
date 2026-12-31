@@ -16,6 +16,7 @@ import {
   FindingsIcon,
   FindingsTable,
   InfoIcon,
+  NetworkIcon,
   OverviewIcon,
   PackageIcon,
   ReportsIcon,
@@ -55,10 +56,13 @@ import { buildTreeNodesFromScanEnvelope } from "./tree-adapter.js";
 import { buildWhyInstalledFromEnvelope } from "./graph-adapter.js";
 import { ScanSetup } from "./views/ScanSetup.js";
 import { ScanProgress } from "./views/ScanProgress.js";
+import { useNetworkSession } from "./network.js";
+import { NetworkView } from "./views/NetworkView.js";
 import "./styles/demo.css";
 import "./styles/v2.css";
 
 type NavViewId =
+  | "network"
   | "portfolio"
   | "overview"
   | "dependencies"
@@ -133,6 +137,7 @@ export function App({ bridge = tauriBridge }: AppProps) {
       view === "upgrade" ||
       view === "compare" ||
       view === "reports" ||
+      view === "network" ||
       view === "settings" ||
       view === "credits"
     ) {
@@ -145,6 +150,8 @@ export function App({ bridge = tauriBridge }: AppProps) {
   );
 
   const [scanEnvelope, setScanEnvelope] = useState<ProtocolEnvelope<ScanReport> | null>(null);
+  const networkVisible=activeNav==="network";
+  const network=useNetworkSession(networkVisible);
   const [announcement, setAnnouncement] = useState<string>("");
 
   const [searchQuery, setSearchQuery] = useState<string>("");
@@ -348,6 +355,7 @@ export function App({ bridge = tauriBridge }: AppProps) {
       },
       { id: "compare", label: "Compare", icon: <CompareIcon size={16} /> },
       { id: "portfolio", label: "Project", icon: <PackageIcon size={16} /> },
+      { id: "network", label: "Network", icon: <NetworkIcon size={16} /> },
       { id: "reports", label: "Reports", icon: <ReportsIcon size={16} /> },
       { id: "settings", label: "Settings", icon: <SettingsIcon size={16} />, footer: true },
       { id: "credits", label: "About & Credits", icon: <InfoIcon size={16} />, footer: true },
@@ -674,6 +682,7 @@ export function App({ bridge = tauriBridge }: AppProps) {
   const projectPrompt=scanEnvelope && !scanning && !loadingProject &&
     <ProjectPatchPrompt key={scanEnvelope.scanId} scan={scanEnvelope}/>;
   const renderMainContent = () => {
+    if(networkVisible)return <NetworkView monitor={network}/>;
     if (scanning && (activeNav === "overview" || activeNav === "portfolio")) return null;
 
     if(loadingProject)return <p role="status">Loading saved scan…</p>;
@@ -940,22 +949,22 @@ export function App({ bridge = tauriBridge }: AppProps) {
   return (
     <AppShell
       brandName={info ? info.brand.displayName : "Dependency Radar"}
-      projectName={prepared?.name ?? activeProjectName ?? undefined}
+      projectName={networkVisible?"This device":prepared?.name ?? activeProjectName ?? undefined}
       navItems={navItems}
       activeNavId={activeNav==="upgrade" ? "findings" : activeNav}
       compactRail={graphMode && hasOpenProject}
-      projectPicker={projectPicker}
-      onFind={hasOpenProject ? value=>openGraph(value) : undefined}
+      projectPicker={!networkVisible && projectPicker}
+      onFind={hasOpenProject && !networkVisible ? value=>openGraph(value) : undefined}
       onSelectNav={id=>{
         if(id==="dependencies" || id==="findings")void refreshProjects();
         if(id==="dependencies")openGraph();
         else {setActiveNav(id as NavViewId);if(id==="findings")setInspectorOpen(window.innerWidth>=960);}
       }}
-      toolbarTitle={loadingProject ? "Loading…" : prepared?.name ?? (activeProjectName
+      toolbarTitle={networkVisible?"This device":loadingProject ? "Loading…" : prepared?.name ?? (activeProjectName
         ? [activeProjectName, lockfiles.length > 1 ? `${lockfiles.length} files` : lockfiles[0]].filter(Boolean).join(" / ")
         : "Choose a project")}
       toolbarMeta={
-        prepared ? <StatusBadge tone="unknown">Ready to scan</StatusBadge> : activeProjectKey ? (
+        networkVisible ? <StatusBadge tone="unknown">Local only</StatusBadge> : prepared ? <StatusBadge tone="unknown">Ready to scan</StatusBadge> : activeProjectKey ? (
           <StatusBadge tone={activeRootExists ? "unknown" : "warning"}>
             {activeRootExists
               ? github ? "GitHub" : scanMode === "offline_index" ? "Offline index" : "OSV online"
@@ -965,12 +974,19 @@ export function App({ bridge = tauriBridge }: AppProps) {
           <StatusBadge tone="unknown">{scanMode==="offline_index"?"Offline index":"OSV"}</StatusBadge>
         )
       }
-      primaryAction={toolbarPrimary}
+      primaryAction={networkVisible && !scanning ? undefined : toolbarPrimary}
       inspectorTitle="Risk inspector"
       inspectorContent={showInspector?inspectorContent:undefined}
       inspectorOpen={inspectorOpen && showInspector}
       onInspectorOpenChange={setInspectorOpen}
-      statusLeft={preparing ? "Preparing project" : scanning ? "Scan in progress" : prepared ? "Select a scan mode" : statusLeft}
+      statusLeft={<>
+        {network.session && !networkVisible && <div className="traffic-indicator">
+          <button onClick={()=>setActiveNav("network")}>Network · {network.paused?"Paused":"Monitoring"}</button>
+          <button onClick={network.stop}>Stop and clear</button>
+        </div>}
+        {networkVisible ? "Network preview · On this device only" :
+          preparing ? "Preparing project" : scanning ? "Scan in progress" : prepared ? "Select a scan mode" : statusLeft}
+      </>}
       statusRight={
         <span>
           {info ? <span data-testid="app-version">v{info.version}</span> : "Dependency Radar"}

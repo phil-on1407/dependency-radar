@@ -94,3 +94,6 @@ Execute in numeric order. The active receipt or first missing receipt determines
 - [57 · Scan mixed ecosystems with local OSV feeds](57-offline-ecosystems.md)
 - [58 · Manage individual feeds, scan offline in the editor and recover incomplete coverage](58-offline-workflows.md)
 - [59 · Verify and release Dependency Radar v1.1](59-release.md)
+- [60 · Plan opt-in application network monitoring](60-network-plan.md)
+- [61 · Implement the macOS Network preview for 1.2](61-network.md)
+- [62 · Verify and release Dependency Radar v1.2](62-release.md)

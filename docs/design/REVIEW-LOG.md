@@ -63,3 +63,11 @@ Local captures in `.local-review/step-57/` include setup and settings at 1280 ×
 ## Step 58 · Feed removal and coverage recovery · 2026-12-31
 
 An isolated Chrome session on macOS arm64 used the production web build and a synthetic bridge with a Rust CLI scan. Keyboard navigation opened the stale RubyGems entry, reached Settings, canceled removal and then confirmed both RubyGems generations. The npm entry remained. No external page requests or horizontal overflow were observed. Captures in `.local-review/step-58/` cover 1280 × 800 and 640 × 480 light, 800 × 600 and 1440 × 900 dark. The Rust restart test used a disposable database.
+
+## Step 61 · Network preview · 2026-12-31
+
+On macOS 15.7.7 the packaged 1.2.0 WebView opened Network without a repository. It showed Off, Start monitoring and the data scope. Start monitoring focused Cancel. Cancel returned focus to Start monitoring and left the session off. The test did not approve device-wide observation.
+
+Production web assets with a synthetic bridge passed keyboard entry, cancel, simulated consent, list, detail, Escape focus restoration, long process names, sorting, keyboard search, window selection, pause, resume, switching tabs, stop and stale message rejection. The first build retained the scroll position after confirmation on small screens. The corrected list starts at the top. No horizontal page overflow, external requests or browser errors appeared in the checks.
+
+Local captures in `.local-review/step-61/` include 1280 × 800 light, 800 × 600 dark, 1440 × 900 dark, 640 × 480 light, 640 × 480 dark at double pixel density with enlarged text and 1024 × 768 light at 1.25× density. These browser tests do not establish native display scaling or screen-reader behavior.

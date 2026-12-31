@@ -10,6 +10,7 @@ A developer opens a local folder, follows a vulnerable transitive dependency to 
 4. Group candidate fixes by direct parent. Inspect constraints and upgrade risks, save a baseline and let the developer update their own project. Compare a fresh snapshot. Show remaining paths and unverified data even if another path is fixed.
 5. Export redacted evidence or draft a local issue. Subscribe to local changes and optional advisory refreshes while the app is running.
 6. Optionally configure AI assistance, install the standalone editor extension or use the CLI in CI. A provider outage must leave the normal workflow operational.
+7. On macOS, optionally open Network without a project and allow a local, temporary session. Inspect observed process transfers and numeric peers. Network activity cannot establish that a dependency was used or that a device was compromised. Keep this session independent of scans, reports, monitoring preferences and provider permissions.
 
 ## Product boundaries
 

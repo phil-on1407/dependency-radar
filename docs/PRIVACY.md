@@ -13,6 +13,7 @@ Treat all scanned data as untrusted. No scanner execution of project scripts, pa
 | Export | Reviewed redacted report at a chosen destination | No auto-send or auto-upload |
 | External links | User-chosen approved HTTPS link opened in system browser | No embedded trackers |
 | Local monitoring | Approved lockfiles and previously permitted destinations | Opt-in while running |
+| Network preview on macOS | Local socket counters and numeric peers for verified processes owned by the console user | Off at launch, explicit permission for each session |
 
 Show exact destinations and fields. Apply authorization in the trusted backend for manual and scheduled actions. Reject raw filenames, local paths, private names, git URLs, tokens, integrity strings and source text at outbound boundaries. An unscoped public-looking name is insufficient proof. Separate profiles by project and provider. Revoke pending permissions promptly. A model or scanned project cannot change an endpoint or grant permission.
 
@@ -39,6 +40,16 @@ The desktop coverage preview requests local feed status without sending project 
 In Settings, removing an ecosystem compares its reviewed list of digests with all retained generations in a single write transaction. Any change requires a new review. Saved scans and other ecosystems remain intact. Index scans open SQLite read-only. The editor accepts an existing local index from a native picker for one trusted scan. It rejects workspace-owned locations, ignores command arguments and passes the selected path directly to the bundled CLI without a shell. No approval, provider credential or online fallback is involved.
 
 Local JS/TS review runs only through the Usage command or explicit inspector action. It visits at most 10,000 entries, 1,000 files, 256 KiB per file, about 16 MiB total and 2,000 references with a ten-second syntax budget. Symlinks, ignored directories and sensitive filenames are skipped. Results contain relative filenames, line numbers and evidence kinds. Dynamic imports are unattributed. Static evidence and manual precondition confirmation disappear when cleared or when selection changes. No source text enters reports, history or advisory requests.
+
+## Network preview in 1.2
+
+The Network tab checks whether macOS provides the system sampler. Nothing is sampled until the user selects **Start monitoring** and **Allow this session**. Only the main window can start or control the worker. Repository scans, AI settings and file monitoring cannot grant this permission. The preview is unavailable on other platforms.
+
+The worker runs the system `/usr/bin/nettop` with fixed numeric, single-snapshot options and no shell. Raw rows from the operating system may include other users. Rust discards unverified owners and other users before aggregation. It checks the real and effective UID and identifies each process by PID and start time. Process display names come from the operating system. Local socket addresses remain in the worker for matching successive observations. Only aggregate byte counts, numeric peer addresses and ports, transport, process identity, timing, gaps and review hints enter the Network view.
+
+The observer performs no name lookups, remote enrichment, payload inspection or blocking. Process names and IPs can still reveal private activity. Network evidence is excluded from logs, SQLite, exports, dependency findings, AI prompts and persistent settings. A separate, previously authorized project refresh may run independently.
+
+**Pause** suspends sampling and lets retained data age out. **Resume** takes a new baseline. The newest observation bins cover up to 15 minutes in memory. The session also tracks skipped counts and dismissed hint identifiers until it ends. **Stop and clear** ends the worker and discards the session. Window closure, reload, a console user switch, sampling failure, a long clock interruption or a lost interface also ends it. No helper is installed at login. Do not share screenshots of real sessions without reviewing names and addresses.
 
 ## Project notifications
 

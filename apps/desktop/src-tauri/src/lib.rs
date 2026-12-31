@@ -1,4 +1,5 @@
 mod reports;
+mod network;
 mod notifications;
 mod patch_prompt;
 mod advisory_link;
@@ -997,7 +998,19 @@ pub use commands::{
 /// Builds and runs the Tauri 2 desktop application.
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    use tauri::Manager;
     tauri::Builder::default()
+        .manage(network::Network::default())
+        .on_window_event(|window,event| {
+            if window.label()=="main" && matches!(event,tauri::WindowEvent::CloseRequested{..}|tauri::WindowEvent::Destroyed){
+                window.state::<network::Network>().clear();
+            }
+        })
+        .on_page_load(|webview,load| {
+            if webview.label()=="main" && matches!(load.event(),tauri::webview::PageLoadEvent::Started){
+                webview.state::<network::Network>().clear();
+            }
+        })
         .setup(|_| {
             #[cfg(target_os = "macos")]
             {
@@ -1015,6 +1028,7 @@ pub fn run() {
         })
         .manage(DesktopState::default())
         .invoke_handler(tauri::generate_handler![
+            network::network_available,network::network_start,network::network_control,
             setup::prepare_project,setup::scan_prepared,
             commands::import_github,commands::usage,
             commands::review_snapshot_keys,

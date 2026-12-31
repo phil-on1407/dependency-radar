@@ -1,12 +1,18 @@
 # Release notes
 
+## [v1.2](https://github.com/phil-on1407/dependency-radar/releases/tag/v1.2)
+
+- Inspect network activity for your macOS processes without opening a project. Select a time window, compare observed upload and download totals, inspect peer IPs and review transfer patterns.
+- Start explicitly, pause without counting intervening traffic and stop from any tab. Activity stays in memory for up to 15 minutes. No packet contents, URL inspection or online enrichment.
+- Follow the illustrated [offline scan](README.md#check-offline-coverage) and [Network](README.md#network-preview-on-macos) guides. See the [v1.2 downloads](README.md#download-dependency-radar-v12).
+
 ## [v1.1](https://github.com/phil-on1407/dependency-radar/releases/tag/v1.1)
 
 - Check mixed projects against one local OSV feed per ecosystem in desktop and CLI. Preview missing or stale feeds before a desktop scan and keep verified results from other ecosystems.
 - Count stale lookups once in Overview. An unrelated feed update no longer invalidates a package's offline target check.
 - In Settings, review and remove all generations for one ecosystem while keeping other feeds and saved scans. Changing the selected generations invalidates the confirmation.
 - Select a read-only OSV SQLite index for one trusted VS Code scan. See each ecosystem's freshness alongside findings.
-- Use Overview to inspect missing versions, manage feeds, locate the approval controls and retry transient errors. See the [v1.1 downloads](README.md#download-dependency-radar-v11).
+- Use Overview to inspect missing versions, manage feeds, locate the approval controls and retry transient errors. See the [v1.1 downloads](docs/releases/v1.1.md#downloads).
 
 ## [v1.0](https://github.com/phil-on1407/dependency-radar/releases/tag/v1.0)
 

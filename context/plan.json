@@ -843,5 +843,29 @@
     "phase": "11 · Post-release improvements",
     "skills": ["radar-release", "radar-verify"],
     "checks": ["Run the full suite and verify the release assets and checksums."]
+  },
+  {
+    "id": "60",
+    "title": "Plan opt-in application network monitoring",
+    "file": "prompts/60-network-plan.md",
+    "phase": "11 · Post-release improvements",
+    "skills": ["radar-desktop", "radar-interface", "radar-privacy"],
+    "checks": ["Document evidence limits, platform feasibility, consent, UI behavior and a testable delivery plan. Do not collect live traffic."]
+  },
+  {
+    "id": "61",
+    "title": "Implement the macOS Network preview for 1.2",
+    "file": "prompts/61-network.md",
+    "phase": "11 · Post-release improvements",
+    "skills": ["radar-desktop","radar-privacy","radar-interface","radar-verify"],
+    "checks": ["Verify scoped counters and consent, session lifecycle, app and peer evidence, review hints and desktop regression tests."]
+  },
+  {
+    "id": "62",
+    "title": "Verify and release Dependency Radar v1.2",
+    "file": "prompts/62-release.md",
+    "phase": "11 · Post-release improvements",
+    "skills": ["radar-release", "radar-verify"],
+    "checks": ["Run the four remaining opt-in tests and verify the version, package manifest and download links."]
   }
 ]

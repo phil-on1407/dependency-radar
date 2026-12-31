@@ -78,6 +78,14 @@ export function CompareIcon(props: IconProps) {
   );
 }
 
+export function NetworkIcon(props: IconProps) {
+  return (
+    <Svg {...props}>
+      <path d="M2 12h5l3-8 4 16 3-8h5" />
+    </Svg>
+  );
+}
+
 export function ReportsIcon(props: IconProps) {
   return (
     <Svg {...props}>

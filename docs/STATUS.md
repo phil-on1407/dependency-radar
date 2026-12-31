@@ -1,5 +1,9 @@
 # Dependency Radar status
 
+## 1.2.0 · 2026-12-31
+
+The macOS desktop has an opt-in **Network** tab independent of project selection. The [illustrated guide](../README.md#network-preview-on-macos) describes observed counters and coverage gaps. See the [v1.2 downloads](releases/v1.2.md#downloads) and [release checks](../context/progress/62.json). Windows and Linux monitoring, domain enrichment, payload inspection and blocking are outside this preview.
+
 ## Source review · 2026-12-31
 
 The [v1.1 release notes](releases/v1.1.md) cover the [offline index follow-up](../context/progress/57.json) and P1 changes. Desktop and CLI now select the last import per ecosystem. Scan setup previews which public versions have current data. The packaged v1.0 downloads are unchanged.

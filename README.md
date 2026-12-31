@@ -6,24 +6,26 @@
 
 Dependency Radar is free, open source and local-first. The desktop app, CLI and editor extension share one Rust scanner. You can inspect a project without an account, subscription or AI key.
 
-[Project status](docs/STATUS.md) · [Install](#install) · [Build from source](#build-from-source) · [First scan](#first-scan) · [Scan a project](#scan-a-project) · [CLI guide](#cli-guide) · [Supported formats](#supported-formats) · [Troubleshooting](#troubleshooting)
+[Project status](docs/STATUS.md) · [Install](#install) · [Build from source](#build-from-source) · [First scan](#first-scan) · [Scan a project](#scan-a-project) · [Network on macOS](#network-preview-on-macos) · [CLI guide](#cli-guide) · [Supported formats](#supported-formats) · [Troubleshooting](#troubleshooting)
 
 **Already installed?** Open a local repository in the desktop app or run `philon-radar scan --path /path/to/your/project --mode local-only --format human`. An API key is unnecessary for either option.
 
 ## Install
 
-### Download Dependency Radar v1.1
+The [Network preview](#network-preview-on-macos) is available in the macOS desktop app. Dependency scanning continues to work on macOS, Windows and Linux.
+
+### Download Dependency Radar v1.2
 
 Pick the row for your computer. The **desktop app**, **CLI** and **VSIX** each work independently. The VSIX includes its own CLI.
 
 | Operating system | Desktop installer | Command line | VS Code / Cursor |
 |---|---|---|---|
-| macOS · Apple silicon | [DMG](https://github.com/phil-on1407/dependency-radar/releases/download/v1.1/philon-radar-desktop-1.1.0-macos-arm64.dmg) · [ZIP](https://github.com/phil-on1407/dependency-radar/releases/download/v1.1/philon-radar-desktop-1.1.0-macos-arm64.zip) | [TAR.GZ](https://github.com/phil-on1407/dependency-radar/releases/download/v1.1/philon-radar-1.1.0-macos-arm64.tar.gz) | [VSIX](https://github.com/phil-on1407/dependency-radar/releases/download/v1.1/philon-radar-1.1.0-darwin-arm64.vsix) |
-| macOS · Intel | [DMG](https://github.com/phil-on1407/dependency-radar/releases/download/v1.1/philon-radar-desktop-1.1.0-macos-x64.dmg) · [ZIP](https://github.com/phil-on1407/dependency-radar/releases/download/v1.1/philon-radar-desktop-1.1.0-macos-x64.zip) | [TAR.GZ](https://github.com/phil-on1407/dependency-radar/releases/download/v1.1/philon-radar-1.1.0-macos-x64.tar.gz) | [VSIX](https://github.com/phil-on1407/dependency-radar/releases/download/v1.1/philon-radar-1.1.0-darwin-x64.vsix) |
-| Windows · x64 | [Setup EXE](https://github.com/phil-on1407/dependency-radar/releases/download/v1.1/philon-radar-desktop-1.1.0-windows-x64.exe) · [MSI](https://github.com/phil-on1407/dependency-radar/releases/download/v1.1/philon-radar-desktop-1.1.0-windows-x64.msi) | [ZIP](https://github.com/phil-on1407/dependency-radar/releases/download/v1.1/philon-radar-1.1.0-windows-x64.zip) | [VSIX](https://github.com/phil-on1407/dependency-radar/releases/download/v1.1/philon-radar-1.1.0-win32-x64.vsix) |
-| Linux · x64 | [DEB](https://github.com/phil-on1407/dependency-radar/releases/download/v1.1/philon-radar-desktop-1.1.0-linux-x64.deb) · [AppImage](https://github.com/phil-on1407/dependency-radar/releases/download/v1.1/philon-radar-desktop-1.1.0-linux-x64.AppImage) | [TAR.GZ](https://github.com/phil-on1407/dependency-radar/releases/download/v1.1/philon-radar-1.1.0-linux-x64.tar.gz) | [VSIX](https://github.com/phil-on1407/dependency-radar/releases/download/v1.1/philon-radar-1.1.0-linux-x64.vsix) |
+| macOS · Apple silicon | [DMG](https://github.com/phil-on1407/dependency-radar/releases/download/v1.2/philon-radar-desktop-1.2.0-macos-arm64.dmg) · [ZIP](https://github.com/phil-on1407/dependency-radar/releases/download/v1.2/philon-radar-desktop-1.2.0-macos-arm64.zip) | [TAR.GZ](https://github.com/phil-on1407/dependency-radar/releases/download/v1.2/philon-radar-1.2.0-macos-arm64.tar.gz) | [VSIX](https://github.com/phil-on1407/dependency-radar/releases/download/v1.2/philon-radar-1.2.0-darwin-arm64.vsix) |
+| macOS · Intel | [DMG](https://github.com/phil-on1407/dependency-radar/releases/download/v1.2/philon-radar-desktop-1.2.0-macos-x64.dmg) · [ZIP](https://github.com/phil-on1407/dependency-radar/releases/download/v1.2/philon-radar-desktop-1.2.0-macos-x64.zip) | [TAR.GZ](https://github.com/phil-on1407/dependency-radar/releases/download/v1.2/philon-radar-1.2.0-macos-x64.tar.gz) | [VSIX](https://github.com/phil-on1407/dependency-radar/releases/download/v1.2/philon-radar-1.2.0-darwin-x64.vsix) |
+| Windows · x64 | [Setup EXE](https://github.com/phil-on1407/dependency-radar/releases/download/v1.2/philon-radar-desktop-1.2.0-windows-x64.exe) · [MSI](https://github.com/phil-on1407/dependency-radar/releases/download/v1.2/philon-radar-desktop-1.2.0-windows-x64.msi) | [ZIP](https://github.com/phil-on1407/dependency-radar/releases/download/v1.2/philon-radar-1.2.0-windows-x64.zip) | [VSIX](https://github.com/phil-on1407/dependency-radar/releases/download/v1.2/philon-radar-1.2.0-win32-x64.vsix) |
+| Linux · x64 | [DEB](https://github.com/phil-on1407/dependency-radar/releases/download/v1.2/philon-radar-desktop-1.2.0-linux-x64.deb) · [AppImage](https://github.com/phil-on1407/dependency-radar/releases/download/v1.2/philon-radar-desktop-1.2.0-linux-x64.AppImage) | [TAR.GZ](https://github.com/phil-on1407/dependency-radar/releases/download/v1.2/philon-radar-1.2.0-linux-x64.tar.gz) | [VSIX](https://github.com/phil-on1407/dependency-radar/releases/download/v1.2/philon-radar-1.2.0-linux-x64.vsix) |
 
-[Release notes and all downloads](https://github.com/phil-on1407/dependency-radar/releases/tag/v1.1) · [SHA256SUMS](https://github.com/phil-on1407/dependency-radar/releases/download/v1.1/SHA256SUMS)
+[Release notes and all downloads](https://github.com/phil-on1407/dependency-radar/releases/tag/v1.2) · [SHA256SUMS](https://github.com/phil-on1407/dependency-radar/releases/download/v1.2/SHA256SUMS)
 
 **Signing status** — The macOS app is ad hoc signed and has no Apple notarization. Windows packages have no Authenticode signature. Linux packages and editor extensions are unsigned. If your operating system blocks a download, keep its protections enabled and [build from source](#build-from-source).
 
@@ -33,14 +35,14 @@ Download `SHA256SUMS` from the same release. Compare the SHA-256 value for your 
 
 ```sh
 # macOS
-shasum -a 256 philon-radar-desktop-1.1.0-macos-arm64.dmg
+shasum -a 256 philon-radar-desktop-1.2.0-macos-arm64.dmg
 # Linux
-sha256sum philon-radar-desktop-1.1.0-linux-x64.deb
+sha256sum philon-radar-desktop-1.2.0-linux-x64.deb
 ```
 
 ```powershell
 # Windows PowerShell
-Get-FileHash .\philon-radar-desktop-1.1.0-windows-x64.exe -Algorithm SHA256
+Get-FileHash .\philon-radar-desktop-1.2.0-windows-x64.exe -Algorithm SHA256
 ```
 
 ### Desktop for macOS
@@ -56,14 +58,14 @@ Choose **Setup EXE** for interactive installation or **MSI** for Windows Install
 On Ubuntu 24.04 x64, install the DEB from the download directory.
 
 ```sh
-sudo apt install ./philon-radar-desktop-1.1.0-linux-x64.deb
+sudo apt install ./philon-radar-desktop-1.2.0-linux-x64.deb
 ```
 
 For a portable installation on a compatible x64 distribution, make the AppImage executable and run it.
 
 ```sh
-chmod +x philon-radar-desktop-1.1.0-linux-x64.AppImage
-./philon-radar-desktop-1.1.0-linux-x64.AppImage
+chmod +x philon-radar-desktop-1.2.0-linux-x64.AppImage
+./philon-radar-desktop-1.2.0-linux-x64.AppImage
 ```
 
 ### Install the CLI
@@ -71,7 +73,7 @@ chmod +x philon-radar-desktop-1.1.0-linux-x64.AppImage
 On macOS or Linux, use the matching archive name. This example uses Apple silicon.
 
 ```sh
-bundle=philon-radar-1.1.0-macos-arm64
+bundle=philon-radar-1.2.0-macos-arm64
 tar -xzf "$bundle.tar.gz"
 mkdir -p "$HOME/.local/bin"
 install -m 755 "$bundle/philon-radar" "$HOME/.local/bin/philon-radar"
@@ -79,12 +81,12 @@ export PATH="$HOME/.local/bin:$PATH"
 philon-radar version --json
 ```
 
-On Windows, extract the CLI ZIP, open PowerShell in the folder containing `philon-radar.exe` and run `.\philon-radar.exe version --json`. The version should be `1.1.0` and the protocol major should be `1`.
+On Windows, extract the CLI ZIP, open PowerShell in the folder containing `philon-radar.exe` and run `.\philon-radar.exe version --json`. The version should be `1.2.0` and the protocol major should be `1`.
 
 ### VS Code and Cursor
 
 1. Download the VSIX for the editor host's operating system and CPU.
-2. In the Command Palette, run **Extensions: Install from VSIX...** and select the file. For example, on a Windows x64 host you can also run `code --install-extension philon-radar-1.1.0-win32-x64.vsix`.
+2. In the Command Palette, run **Extensions: Install from VSIX...** and select the file. For example, on a Windows x64 host you can also run `code --install-extension philon-radar-1.2.0-win32-x64.vsix`.
 3. Open a trusted local folder. Run **Dependency Radar: Scan Workspace** and select a folder if the workspace contains several.
 4. Open **Findings & Coverage** in the Dependency Radar sidebar. Check diagnostics for file locations and incomplete evidence.
 
@@ -147,6 +149,16 @@ Install the resulting file from `dist-local/` using the [VSIX instructions](#vs-
 5. After changing a dependency, click **Rescan** to read the files again. Choose **Compare** and select a saved baseline.
 
 **View saved** opens the previous snapshot without reading the repository. **Rescan** starts a new scan. Use **Project → Manage projects** to choose another folder. The desktop app never falls back to sample data. The separate CLI `demo` command is an explicit offline diagnostic for contributors.
+
+### Check offline coverage
+
+**Before scanning**, choose **Offline OSV index**. In this example project, the npm feed is current and the RubyGems feed is stale. You can scan now for a partial result or select **Manage feeds** to [import a current feed](#enable-advisory-checks) first.
+
+![Offline scan setup for the sample Storefront project. One of two public versions has a current feed.](docs/assets/guide/scan-setup.png)
+
+**After scanning**, select **Inspect gaps** in Overview. Here, `RubyGems/mini-util@1.2.3` is still unchecked. Select **Manage feeds**, import the updated RubyGems feed, then return to Overview and choose **Rescan**. Check that the count changes from **1 of 2** to **2 of 2** before drawing conclusions.
+
+![Expanded coverage panel identifying the unchecked RubyGems version and the Manage feeds button.](docs/assets/guide/scan-coverage.png)
 
 ### Add multiple projects
 
@@ -212,6 +224,38 @@ The prompt uses confirmed public dependency evidence, CVE or advisory links, rep
 3. Review the exact target list. Select **Check targets with OSV** for a one-time check of this package, or **Check offline index** for an offline scan. No request runs when the screen opens. A complete response with no matching advisory and compatible constraints is required for **Recommended target**. Any match, including the original ID, blocks that recommendation. A timeout or partial response remains unverified.
 4. The most recent package check stays in memory for up to 15 minutes. To request optional guidance, select **Explain upgrade with AI**, choose a provider, review **Preview payload**, then select **Send request**. Only a recommended version can appear as an upgrade candidate in that request. A blocked upgrade can be explained without suggesting an alternative version.
 5. Confirm the target exists in your registry, check release notes, update the relevant parent or dependency with your own package manager, run tests and rescan. Use **Compare** to verify all affected paths. A target check alone never resolves a finding.
+
+### Network preview on macOS
+
+The screenshots below use simulated processes and addresses. You can follow these steps without opening a project.
+
+#### 1. Start a private session
+
+Open **Network** and choose **Start monitoring**. Review what the app can see. Select **Allow this session** to begin, or **Cancel** to leave monitoring off.
+
+![The session permission screen lists the visible data, the 15-minute memory limit and the Allow this session and Cancel buttons.](docs/assets/guide/network-consent.png)
+
+#### 2. Find the process sending data
+
+Choose **Last 5 minutes** and sort by **Most sent**. Search by name, PID or IP address. Blue bars above the line show uploads. Green bars below show downloads. Compare the **Sent** and **Received** numbers across processes because each chart has its own scale.
+
+![Network shows seven example processes sorted by bytes sent. Cloud Archive has the largest upload and Sync Studio shows regular activity.](docs/assets/guide/network-activity.png)
+
+#### 3. Inspect the destination
+
+Select **Sync Studio** in this example. The five blue bars show upload bursts roughly one minute apart. Under **Observed peers**, check the address, protocol and port. Here the peer is `192.0.2.10` over TCP port 443. A scheduled sync could explain the pattern. Expand **Activity table** for ten-second totals or press **Escape** to return to the list.
+
+![Sync Studio sent 1.34 MiB and received 125 KiB. The detail view shows five bursts, a regular activity hint and the observed peer.](docs/assets/guide/network-details.png)
+
+#### 4. Pause or end monitoring
+
+**Pause** suspends sampling. **Resume** establishes a new baseline and excludes traffic during the pause. A dash means there were no comparable counters. Zero means the measured counters did not increase.
+
+Choose **Stop and clear** to discard the session, including dismissed hints. While another tab is open, use the status bar to return to Network or stop monitoring. No network history is saved.
+
+**Limits.** The preview samples socket counters about once per second for processes owned by the active macOS user. Helpers appear separately. Short connections can disappear between samples. Unconnected UDP, ambiguous addresses and counter resets can leave gaps. Process totals and observed peer totals may differ. The selected window uses ten-second buckets and shows the available span. IP addresses can belong to a proxy, VPN or shared service. The monitor cannot show message content, file names, request paths or HTTP response codes.
+
+**Review hints.** Regular activity requires five separate upload bursts with similar timing. High upload volume requires at least 10 MiB in five minutes and at least ten times the received volume. A new destination was first seen after the baseline. Earlier evidence must still be available to make that claim. Backups and routine synchronization can trigger these hints. They do not diagnose malware. See [privacy and session boundaries](docs/PRIVACY.md#network-preview-in-12).
 
 ### Enable advisory checks
 

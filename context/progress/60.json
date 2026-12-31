@@ -1,0 +1,24 @@
+{
+  "id": "60",
+  "status": "done",
+  "summary": "Prepared docs/NETWORK-PLAN.md as an opt-in macOS-first Network proposal, separate from the v1.1 release. Defines two screens, platform limits, privacy boundaries, trial criteria, staging and estimates. No product monitoring activated.",
+  "changed": [
+    "context/DECISIONS.md",
+    "context/plan.json",
+    "context/progress/60.json",
+    "docs/NETWORK-PLAN.md",
+    "prompts/60-network-plan.md",
+    "prompts/INDEX.md"
+  ],
+  "checks": [
+    "Completed the step 59 handoff. Tag v1.1 points to 64d51460f3f53eccf73eefe5c89ff16c84a6cd03. GitHub CI Smoke 52984277105 and release job 52984351454 passed. The public latest release had 16 packages and SHA256SUMS. Downloaded all 16 and verified sizes and digests against the public manifest and GitHub metadata. An isolated VS Code 1.151.1 extension host also registered 11 commands and blocked offline scanning in Restricted Mode.",
+    "Inspected the installed nettop manual on macOS 15.7.7 without observing connections. Reviewed Apple Network Extension, TLS, Windows and Linux references linked in the proposal.",
+    "Checked four simulated drill-downs, search and focus restoration in a DOM test. No live traffic, credential access or product change.",
+    "Validated local links, five phase estimates totaling 8 to 13 days, node tools/test-flow.mjs, node tools/flow.mjs check and git diff --check."
+  ],
+  "gaps": [
+    "Planning only. No live platform attribution, byte accuracy, visibility or performance claims. Further implementation and a separate release decision are pending."
+  ],
+  "next": "If implementation is requested, start with the macOS capability trial in docs/NETWORK-PLAN.md on isolated synthetic traffic. Keep user opt-in separate from repository scans.",
+  "blocker": ""
+}

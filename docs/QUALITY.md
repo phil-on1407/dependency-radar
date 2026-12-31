@@ -2,6 +2,18 @@
 
 This document records actual measured benchmarks, hardening checks, and honest coverage gaps for **Dependency Radar**. No unmeasured numbers or synthetic pilot results are included.
 
+## 1.2 Network preview · 2026-12-31
+
+The native macOS 15.7.7 trial restricted the numeric sampler to a loopback fixture PID. TCP and connected UDP over IPv4 and IPv6 each matched a known 131,072-byte send increment. In an exploratory sample, 20 short connections opened and closed between snapshots and none appeared as individual peers at the next reading. A continuous CSV pipe did not deliver small batches every second. The preview therefore requests one bounded snapshot per tick. Process totals and peer deltas stay separate.
+
+The collector caps input at 4 MiB, 160 processes, 4,096 socket rows and 1,200 retained peers. A frame above 1 MiB ends the session. Only one frame awaits acknowledgement. Missing acknowledgements trigger shutdown. Tests cover counter resets, PID reuse, duplicate rows, withheld owners, IPv6 zones, saturation, pause boundaries, review hints and interrupted channels.
+
+The timed soak ran on the initial optimized model for 1,800.01 seconds with 1,801 synthetic snapshots of 100 processes and 1,000 flows. It passed its retention, frame size and count assertions. The largest serialized view was 330,847 bytes. The process used 5.46 user seconds and 0.19 system seconds. The timing wrapper could not read the system clock rate for its detailed resource summary. Independent RSS observations were 25,360 KiB at 20:48 elapsed and 22,176 KiB at 28:51. This run preceded the final hint, address classification and owner-grouping corrections. The final model was checked separately.
+
+On Apple silicon, the optimized synthetic replay covered 1,801 samples, 100 processes and 1,000 flows. The accelerated test took 0.27 seconds and reached 16,629,760 bytes maximum RSS versus 4,128,768 for the no-collection test executable. A separate three-second loopback channel check, including a pause, used 0.06 user seconds and 0.02 system seconds. These observations exclude ordinary user application traffic and native WebView rendering. They cannot certify a whole-app CPU or memory budget.
+
+The 5,000-node release regression passed with a combined p95 of 20.69 ms wide, 449.60 ms deep and 564.59 ms cyclic. See the [test receipt](../context/progress/61.json).
+
 ## Build 9 release verification · 2026-12-20
 
 The Apple silicon release run used the same three generated inputs and ten repetitions per shape. Parse, tree and graph p95 combined were 19.00 ms wide, 429.88 ms deep and 520.77 ms cyclic. The complete standalone test executable measured 63,897,600 bytes maximum resident set size via `/usr/bin/time -l`. This excludes the compiler, WebView and network.

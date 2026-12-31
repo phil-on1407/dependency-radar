@@ -1,0 +1,43 @@
+{
+  "id": "62",
+  "status": "done",
+  "summary": "Prepared v1.2 of Dependency Radar with the macOS Network preview, five English guide screenshots and tag-specific GitHub publication. Included guide images in the CLI archives. Steps 60 and 61 record the implementation and original acceptance checks.",
+  "changed": [
+    ".github/workflows/release-packages.yml",
+    "CHANGELOG.md",
+    "README.md",
+    "SECURITY.md",
+    "apps/vscode/README.md",
+    "context/DECISIONS.md",
+    "context/plan.json",
+    "context/progress/62.json",
+    "docs/CI.md",
+    "docs/DELIVERY.md",
+    "docs/RELEASE-MATRIX.md",
+    "docs/STATUS.md",
+    "docs/assets/guide/network-activity.png",
+    "docs/assets/guide/network-consent.png",
+    "docs/assets/guide/network-details.png",
+    "docs/assets/guide/scan-coverage.png",
+    "docs/assets/guide/scan-setup.png",
+    "docs/releases/v1.2.md",
+    "examples/ci/github.yml",
+    "examples/ci/gitlab.yml",
+    "prompts/62-release.md",
+    "prompts/INDEX.md",
+    "tools/package-cli.mjs",
+    "tools/release-assets.mjs"
+  ],
+  "checks": [
+    "Compared the 38 pending files against steps 60 and 61 and verified the eight local package checksums.",
+    "cargo test --locked --offline --workspace --no-fail-fast -- --ignored --test-threads=1 --nocapture private_pasteboard_round_trip public_target_round_trip public_catalogs imports_public_dependencies_without_a_checkout_or_advisory_requests passed 4 of 4 on macOS arm64. Isolated pasteboard, public OSV upgrade, GitHub import, 1882 KEV records and 437060 EPSS scores. No user repository data or credentials were sent.",
+    "Reran cargo test --locked --offline --workspace with 172 regular passes. Step 61 passed the other two opt-in network cases. pnpm test:js passed 90. Strict Clippy, pnpm typecheck, lint:js, build:web and check:contracts passed. 268 distinct test cases across the 1.2.0 checks.",
+    "Captured the 1.2 production web UI with synthetic data in isolated Chrome with external requests blocked. Inspected all five screenshots. Local links and image references passed. node tools/notices.mjs, package-cli.mjs and package-vsix.mjs passed for both local macOS targets. Extracted CLI README and all six PNGs matched source bytes.",
+    "node tools/release-assets.mjs accepted all 16 synthetic packages and both download tables including SHA256SUMS. It rejected altered bytes, a missing asset and a bad digest. node tools/test-flow.mjs, node tools/flow.mjs check and git diff --check passed."
+  ],
+  "gaps": [
+    "Network is a macOS desktop preview. Other operating systems support scanning. Physical Intel tests, whole-device measurement, screen readers, Developer ID, notarization and Authenticode remain outstanding. Release commit records local checks. Hosted artifacts are verified separately."
+  ],
+  "next": "Confirm the public v1.2 release matches the tagged main revision and verify 16 downloads against the published SHA256SUMS. Keep separate platform and signing follow-ups.",
+  "blocker": ""
+}

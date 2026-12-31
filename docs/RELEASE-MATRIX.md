@@ -1,5 +1,22 @@
 # Release status · 2026-12-31
 
+## v1.2 · 1.2.0
+
+The [v1.2 release](releases/v1.2.md) aligns the desktop, CLI and VSIX at 1.2.0 and keeps protocol 1.0.0. Network is a macOS desktop preview. The [release record](../context/progress/62.json) covers the remaining four opt-in checks. The tag workflow requires matching main CI, 16 packages and verification of each remote digest before publication. Use the [public checksum manifest](https://github.com/phil-on1407/dependency-radar/releases/download/v1.2/SHA256SUMS) for downloads.
+
+### Local candidate checks
+
+The builds in `dist-local/Network-1.2.0/` include an unpacked Apple silicon app and eight archives with a separate `SHA256SUMS` manifest. The staging directory was isolated from v1.1. Both architectures passed strict ad hoc signature checks, two launches from the extracted ZIP with disposable history, CLI fixture scans, VSIX binary parity, license inventory and DMG integrity checks. Intel ran under Rosetta on Apple silicon. No physical Intel host was used.
+
+| Desktop artifact | Local SHA-256 |
+|---|---|
+| Apple silicon DMG | `06821502098e2f99857fbc5ea8f49f2b25dcddb37277b576380b63b12ef44a53` |
+| Apple silicon ZIP | `eb9388b39eb021914f6a2031a43d0550f5cbff604cc9c58ad6d6ab6fc82f4e72` |
+| Intel DMG | `896628b01a91252f9c0b1a23935f6fb54c13a818a65a45e13412ea211a14493a` |
+| Intel ZIP | `e945ab798a59b07951b6f7108fc785d897163956a4c670a3ef8d06b737502641` |
+
+See [step 61](../context/progress/61.json) for the exact scope. Developer ID signing, notarization, native Intel validation, other macOS builds and a full-device resource measurement are pending. Keep the earlier installation until validation is complete. There is no network database migration to roll back.
+
 ## v1.1 · 1.1.0
 
 The [v1.1 notes](releases/v1.1.md) cover [mixed offline feeds](../context/progress/57.json) and [three P1 workflows](../context/progress/58.json). The [release receipt](../context/progress/59.json) records 159 regular Rust tests, four separately enabled tests and 84 JS/TS tests. Core line coverage reached 86.90%. The worst combined release p95 for 5,000 dependencies on this Apple silicon host was 501.50 ms. See the [UI review](design/REVIEW-LOG.md).
