@@ -4,11 +4,13 @@
 
 The [offline index follow-up](../context/progress/57.json) fixes a mixed-project scan that returned incomplete coverage even after both feeds were imported. Desktop and CLI now select the last import per ecosystem. Scan setup previews which public versions have current data. The packaged v1.0 downloads are unchanged.
 
-### Suggested next improvements
+### Completed P1 follow-up
 
-1. **Manage one feed at a time.** Settings can clear the entire index. Add a scoped removal preview that lists the affected ecosystem and generations, then verify the remaining ecosystems after restart.
-2. **Use a reviewed offline index in the editor.** The desktop and CLI support local OSV files. Give trusted VS Code workspaces a user-selected external index and show partial coverage alongside findings. Keep the path outside workspace-controlled settings.
-3. **Explain failed checks directly from Overview.** A zero-coverage result currently links to Dependencies. Show the affected versions and the recovery action for missing data, stale feeds or pending approval in the coverage section.
+1. **Manage one feed at a time.** Settings previews removal by ecosystem and generation. A restart test verifies preservation of unrelated feeds.
+2. **Use a reviewed offline index in the editor.** Trusted local folders can use an external, user-selected SQLite index. The tree shows freshness and incomplete coverage.
+3. **Recover incomplete scans in Overview.** The coverage panel shows versions, reasons and actions for expired data, missing feeds, pending permission and retryable failures.
+
+See the [P1 verification record](../context/progress/58.json).
 
 ## Historical build 9 review
 

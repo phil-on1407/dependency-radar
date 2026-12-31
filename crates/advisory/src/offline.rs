@@ -162,6 +162,13 @@ fn db_error(_: rusqlite::Error) -> String {
     "Cannot update the local index. Check free space and file permissions.".into()
 }
 impl Index {
+    pub fn open_read_only(path: impl AsRef<Path>) -> Result<Self> {
+        let db = Connection::open_with_flags(path, rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY)
+            .map_err(|_| "Select an existing, readable offline OSV index.")?;
+        db.execute_batch("PRAGMA trusted_schema=OFF;").map_err(db_error)?;
+        Ok(Self(db))
+    }
+
     pub fn open(path: impl AsRef<Path>) -> Result<Self> {
         let db = Connection::open(path).map_err(db_error)?;
         db.execute_batch("PRAGMA trusted_schema=OFF; CREATE TABLE IF NOT EXISTS generations (seq INTEGER PRIMARY KEY, meta TEXT NOT NULL, data BLOB NOT NULL);").map_err(db_error)?;
@@ -221,6 +228,21 @@ impl Index {
             .execute("DELETE FROM generations", [])
             .map_err(db_error)?;
         Ok(())
+    }
+    pub fn remove_ecosystem(&mut self, ecosystem: &str, digests: &[String], now: i64) -> Result<()> {
+        let tx = self.0.transaction().map_err(db_error)?;
+        let rows: Vec<_> = generations(&tx, now)?
+            .into_iter()
+            .filter(|(_, feed)| feed.ecosystem == ecosystem)
+            .collect();
+        if rows.is_empty() || !rows.iter().map(|(_, feed)| &feed.sha256).eq(digests) {
+            return Err("Feeds changed. Open Index history and review the removal again.".into());
+        }
+        for (seq, _) in rows {
+            tx.execute("DELETE FROM generations WHERE seq = ?1", [seq])
+                .map_err(db_error)?;
+        }
+        tx.commit().map_err(db_error)
     }
     pub fn history(&self, now: i64) -> Result<Vec<Preview>> {
         Ok(generations(&self.0, now)?

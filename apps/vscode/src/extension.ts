@@ -41,12 +41,13 @@ export function activateWithHost(
     diagnostics.clear();
   };
 
-  const scanWorkspace = async (demoCase?: "A" | "B" | "C" | "D", cwdOverride?: string,online=false) => {
+  const scanWorkspace = async (demoCase?: "A" | "B" | "C" | "D", cwdOverride?: string,mode:"local_only"|"authorized_online"|"offline_index"="local_only") => {
     const root = host.workspaceRoot;
     // Root switch clears stale diagnostics before running.
     if (host.workspaceRoot !== lastRoot) {
       clearAllDiagnostics();
       previous=current=undefined;
+      treeProvider.setEmpty("Choose a scan for this folder.");
       lastRoot = host.workspaceRoot;
     }
     if (!demoCase && !host.isWorkspaceTrusted) {
@@ -68,7 +69,13 @@ export function activateWithHost(
     try {
       const bridge = ensureBridge();
       let stdin:string|undefined;
-      if(online && root){
+      let selection=["local-only"];
+      if(mode==="offline_index"){
+        const path=await host.chooseOfflineIndex?.();
+        if(!path || controller.signal.aborted || root!==host.workspaceRoot || !host.isWorkspaceTrusted)return;
+        selection=["offline-index","--index",path];
+      }
+      if(mode==="authorized_online" && root){
         const preview=await bridge.runRaw(["consent-preview","--path",root],{
           requiresTrust:true,workspaceTrusted:host.isWorkspaceTrusted,signal:controller.signal,
         });
@@ -83,10 +90,11 @@ export function activateWithHost(
         const allowed=new Set(policy.approvedKeys);
         if(keys.some(k=>!allowed.has(k)))throw new Error("Public versions changed. Review again.");
         stdin=JSON.stringify({...policy,approvedKeys:keys,revoked:false});
+        selection=["online","--consent-file","-"];
       }
       const args = demoCase
         ? ["demo", "scan", "--case", demoCase, "--format", "json"]
-        : ["scan", "--path", root ?? ".", "--mode", ...(online?["online","--consent-file","-"]:["local-only"]), "--format", "json"];
+        : ["scan", "--path", root ?? ".", "--mode", ...selection, "--format", "json"];
       const envelope = await bridge.runEnvelope<ScanPayloadLike>(args, {
         ...(stdin!==undefined?{stdin,timeoutMs:180000}:{}),
         ...(cwdOverride !== undefined ? { cwd: cwdOverride } : {}),
@@ -95,11 +103,11 @@ export function activateWithHost(
         workspaceTrusted: host.isWorkspaceTrusted,
       });
 
-      if (controller.signal.aborted || root !== host.workspaceRoot) return;
+      if (controller.signal.aborted || root !== host.workspaceRoot || (!demoCase && !host.isWorkspaceTrusted)) return;
       if (!envelope.scanId) throw new Error("Scan response is missing its identifier.");
       clearAllDiagnostics();
       if (!demoCase) {
-        if (envelope.payload.scan?.isSample || envelope.payload.scan?.mode!==(online?"authorized_online":"local_only")) {
+        if (envelope.payload.scan?.isSample || envelope.payload.scan?.mode!==mode) {
           throw new Error("Scan mode did not match the request.");
         }
         previous=current;
@@ -120,7 +128,8 @@ export function activateWithHost(
       );
     } catch (err: unknown) {
       if (controller.signal.aborted || root !== host.workspaceRoot) return;
-      const msg = err instanceof Error ? err.message : "Dependency Radar scan failed.";
+      const msg = mode==="offline_index" ? "Offline scan failed. Choose a reviewed OSV SQLite index outside the workspace and check file access."
+        : err instanceof Error ? err.message : "Dependency Radar scan failed.";
       clearAllDiagnostics();
       previous=current=undefined;
       host.showErrorMessage(msg);
@@ -162,7 +171,8 @@ export function activateWithHost(
       }catch{if(valid())host.showErrorMessage("Unable to verify an explanation. Check the editor key, model and finding.");}
       finally{if(activeAbort===controller)activeAbort=null;}
     }),
-    host.registerCommand("philonRadar.scanOnline",()=>scanWorkspace(undefined,undefined,true)),
+    host.registerCommand("philonRadar.scanOnline",()=>scanWorkspace(undefined,undefined,"authorized_online")),
+    host.registerCommand("philonRadar.scanOffline",()=>scanWorkspace(undefined,undefined,"offline_index")),
     host.registerCommand("philonRadar.scanWorkspace", (demoCase?: unknown, cwdOverride?: unknown) =>
       scanWorkspace(
         demoCase === "A" || demoCase === "B" || demoCase === "C" || demoCase === "D" ? demoCase : undefined,

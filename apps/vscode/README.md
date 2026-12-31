@@ -27,6 +27,7 @@ cursor --install-extension philon-radar-1.0.0-<platform>-<arch>.vsix
 ## Commands
 
 - **Dependency Radar: Scan Workspace** reads the inventory locally.
+- **Dependency Radar: Scan with Offline OSV Index** opens a local file picker after the workspace trust check. Select the SQLite database previously created by the CLI with `index import --db INDEX`, outside all workspace folders. Choose the database again for each scan. The extension never saves this path in workspace settings. Check **Findings & Coverage** for the checked count and each ecosystem's freshness. A missing or expired feed leaves partial coverage without an online fallback.
 - **Dependency Radar: Review and Scan with OSV** shows exact public versions from the bundled CLI. Select the entries and confirm **Check once**. Only the selected public versions and returned advisory IDs go to OSV. A missing or declined approval makes no request.
 - **Dependency Radar: Manage Editor AI Key** lets you save, replace or delete an editor-only key in SecretStorage. Desktop settings and keys remain separate.
 - **Dependency Radar: Explain Finding with AI** requires a confirmed public finding from the current online scan. Choose a finding, version, provider and model. Check the destination, model, cost notice and exact redacted evidence before **Send once**. The editor uses fixed OpenAI, Anthropic, DeepSeek, OpenRouter, Gemini, Ollama or LM Studio profiles. Local profiles take no cloud key. Cancel stops the local process. It cannot recall a transmitted request.

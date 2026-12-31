@@ -45,6 +45,7 @@ export interface EditorHostApi {
   input?(title:string,masked:boolean):Promise<string|undefined>;
   confirm?(title:string,detail:string,action:string):Promise<boolean>;
   reviewKeys?(keys:string[]):Promise<string[]|undefined>;
+  chooseOfflineIndex?():Promise<string|undefined>;
   showInformationMessage(message: string): void;
   showWarningMessage(message: string): void;
   showErrorMessage(message: string): void;

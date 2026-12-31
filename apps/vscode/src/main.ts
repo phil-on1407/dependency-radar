@@ -12,14 +12,15 @@ export function activate(context: vscode.ExtensionContext) {
     get workspaceRoot() { return selected?.uri.fsPath; },
     registerCommand(name, handler) {
       return vscode.commands.registerCommand(name, async (...args: unknown[]) => {
-        if (name === "philonRadar.scanWorkspace" || name==="philonRadar.scanOnline") {
+        if (name === "philonRadar.scanWorkspace" || name==="philonRadar.scanOnline" || name==="philonRadar.scanOffline") {
           const folders = localFolders();
-          selected = folders.length > 1
+          const folder = folders.length > 1
             ? (await window.showQuickPick(folders.map((folder) => ({
                 label: folder.name, description: folder.uri.fsPath, folder,
               })), { placeHolder: "Select a local folder to scan" }))?.folder
             : folders[0];
-          if (folders.length > 1 && !selected) return;
+          if (folders.length > 1 && !folder) return;
+          selected = folder;
           // Only the native picker selects a real scan root or working directory.
           args = [];
         }
@@ -93,6 +94,18 @@ export function activate(context: vscode.ExtensionContext) {
     },
     async confirm(title,detail,action){
       return await window.showWarningMessage(title,{modal:true,detail},action)===action;
+    },
+    async chooseOfflineIndex(){
+      const [file]=await window.showOpenDialog({
+        title:"Select a reviewed OSV SQLite index outside your workspace",
+        canSelectFiles:true,canSelectFolders:false,canSelectMany:false,openLabel:"Scan offline",
+      }) ?? [];
+      if(!file)return;
+      if(file.scheme!=="file" || file.authority || workspace.getWorkspaceFolder(file)){
+        window.showWarningMessage("Choose a local OSV index outside all workspace folders.");
+        return;
+      }
+      return file.fsPath;
     },
     async reviewKeys(keys){
       const chosen=await window.showQuickPick(keys.map(key=>({label:key,key})),{

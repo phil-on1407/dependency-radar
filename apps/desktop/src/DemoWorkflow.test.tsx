@@ -403,6 +403,9 @@ it("counts a stale lookup once and shows its offline source in coverage", async(
   expect(screen.getByRole("button",{name:"Unresolved (1)"})).toHaveAttribute("aria-expanded","true");
   expect(screen.getByText(/Offline OSV · RubyGems · stale/)).toBeTruthy();
   expect(screen.getByText(/older than seven days/)).toBeTruthy();
+  expect(screen.getByText(/Refresh the RubyGems feed/)).toBeTruthy();
+  fireEvent.click(screen.getByRole("button",{name:"Manage feeds"}));
+  expect(await screen.findByText("Offline advisory index")).toBeTruthy();
 });
 
 async function openTestProject(refreshProject?: DesktopBridge["refreshProject"]){

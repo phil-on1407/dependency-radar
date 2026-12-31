@@ -1,0 +1,51 @@
+{
+  "id": "58",
+  "status": "done",
+  "summary": "Completed scoped offline feed removal, a trusted local VS Code index picker and actionable coverage in Overview. Index scans are read-only.",
+  "changed": [
+    "README.md",
+    "apps/desktop/src-tauri/src/lib.rs",
+    "apps/desktop/src-tauri/src/upgrades.rs",
+    "apps/desktop/src/App.tsx",
+    "apps/desktop/src/DemoWorkflow.test.tsx",
+    "apps/desktop/src/Portfolio.test.tsx",
+    "apps/desktop/src/ProjectsOverview.test.tsx",
+    "apps/desktop/src/views/OfflineIndex.tsx",
+    "apps/desktop/src/views/OverviewView.tsx",
+    "apps/desktop/src/views/ScanProgress.tsx",
+    "apps/vscode/README.md",
+    "apps/vscode/package.json",
+    "apps/vscode/src/cli-bridge.ts",
+    "apps/vscode/src/extension.test.ts",
+    "apps/vscode/src/extension.ts",
+    "apps/vscode/src/main.ts",
+    "apps/vscode/src/views.ts",
+    "apps/vscode/src/vscode-api.ts",
+    "context/DECISIONS.md",
+    "context/plan.json",
+    "context/progress/58.json",
+    "crates/advisory/src/offline.rs",
+    "crates/cli/tests/production_cli.rs",
+    "crates/engine/src/scan.rs",
+    "crates/engine/tests/scan_consent.rs",
+    "docs/PARITY.md",
+    "docs/PRIVACY.md",
+    "docs/STATUS.md",
+    "docs/design/REVIEW-LOG.md",
+    "prompts/58-offline-workflows.md",
+    "prompts/59-release.md",
+    "prompts/INDEX.md"
+  ],
+  "checks": [
+    "Before the fix the new tests reproduced missing deletion controls and editor commands, creation of an empty database on a mistyped path, and navigation away from the coverage details.",
+    "cargo test --locked --offline with philon-radar-engine --test scan_consent removing_reviewed, philon-radar-cli --test production_cli and philon-radar-desktop --lib scan_matches_a_dated_index passed. Verified restart, changed preview rejection, missing file handling and scoped upgrade checks.",
+    "pnpm --filter philon-radar test passed 12 tests including the real CLI with current and stale SQLite data. The native picker was simulated. Trusted cancellation and untrusted blocking made no scan calls.",
+    "Desktop tests for Portfolio, ProjectsOverview and DemoWorkflow passed including the retry and missing-feed cases. pnpm typecheck, pnpm lint:js, pnpm build:web, strict workspace Clippy and git diff --check passed.",
+    "Isolated Chrome at four viewport sizes on macOS arm64 passed keyboard navigation, feed removal confirmation and coverage recovery with real CLI results and simulated IPC. See docs/design/REVIEW-LOG.md."
+  ],
+  "gaps": [
+    "Cursor, OS scaling, screen readers and native file dialog interaction are unverified. Release tests follow separately."
+  ],
+  "next": "Run node tools/flow.mjs begin 59 and verify version 1.1.0 packages before publishing the owner-authorized v1.1 release.",
+  "blocker": ""
+}

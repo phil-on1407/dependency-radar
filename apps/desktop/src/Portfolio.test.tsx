@@ -136,6 +136,24 @@ it("shows the active feed for each ecosystem separately from previous imports",a
   expect(screen.getByRole("button",{name:"Delete index"})).toBeTruthy();
 });
 
+it("previews every generation of one feed and removes only the confirmed scope",async()=>{
+  const items=feeds.map((f,i)=>({...f,sha256:"digest"+i}));
+  const api=vi.mocked(invoke).mockReset().mockResolvedValueOnce(items).mockResolvedValueOnce([items[1]]);
+  render(<OfflineIndex/>);
+  fireEvent.click(screen.getByRole("button",{name:"Index history"}));
+  const remove=await screen.findByRole("button",{name:"Remove RubyGems"});
+  fireEvent.click(remove);
+  expect(screen.getByRole("group",{name:"Remove RubyGems feeds"})).toHaveTextContent("2 RubyGems generations");
+  fireEvent.click(screen.getByRole("button",{name:"Cancel"}));
+  expect(api).toHaveBeenCalledTimes(1);
+  fireEvent.click(remove);
+  fireEvent.click(screen.getByRole("button",{name:"Confirm removal"}));
+  expect(await screen.findByText(/Removed RubyGems/)).toBeTruthy();
+  expect(api).toHaveBeenLastCalledWith("remove_offline_feeds",{ecosystem:"RubyGems",digests:["digest0","digest2"]});
+  expect(screen.queryByText(/RubyGems · Active/)).toBeNull();
+  expect(screen.getByText(/npm · Active/)).toBeTruthy();
+});
+
 it("keeps empty or inaccessible offline data separate from an online approval",async()=>{
   const scan=vi.fn(),onMode=vi.fn();
   const project={id:"empty",key:"local",name:"web",files:[],github:false,

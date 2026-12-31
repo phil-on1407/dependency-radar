@@ -533,7 +533,7 @@ fn scan_source(
 
         let local_index = if let Some(path) = index_path {
             report(ProgressStage::QueryingAdvisories, 0, None, "Opening the offline advisory index");
-            Some(crate::offline::Index::open(path)
+            Some(crate::offline::Index::open_read_only(path)
                 .and_then(|mut db| db.load_for(Utc::now().timestamp(), &decision.authorized_keys, opts.cancel))
                 .map_err(EngineError::Lookup)?)
         } else { None };

@@ -1,6 +1,7 @@
 import { describe, it } from "node:test";
 import * as assert from "node:assert/strict";
-import { existsSync } from "node:fs";
+import { existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { CliBridge, cliFilename } from "./cli-bridge.js";
 import { activateWithHost } from "./extension.js";
@@ -246,6 +247,62 @@ it("shows npm copies, their direct parents and a real two-scan inventory compari
     await commands.get("philonRadar.compareScans")?.();
     assert.equal(panels.length,2);
   }finally{ext.dispose();bridge.dispose();}
+});
+
+it("only opens an offline picker after trust and never accepts command arguments as an index",async()=>{
+  const bridge=new CliBridge(findLocalCliBinary());
+  let picks=0,requests=0;
+  bridge.runRaw=async()=>{requests++;throw new Error("Unexpected scan");};
+  for(const trusted of [false,true]){
+    const {host,commands,context}=makeMockHost(trusted,process.cwd());
+    host.chooseOfflineIndex=async()=>{picks++;return undefined;};
+    const ext=activateWithHost(context,host,bridge);
+    try{
+      const scan=commands.get("philonRadar.scanOffline");
+      assert.ok(scan);
+      await scan("workspace-controlled.sqlite3");
+      assert.equal(picks,trusted?1:0);
+      assert.equal(requests,0);
+    }finally{ext.dispose();}
+  }
+  bridge.dispose();
+});
+
+it("scans with the selected external SQLite index and shows partial coverage without network fallback",async()=>{
+  const dir=mkdtempSync(join(tmpdir(),"radar offline "));
+  const root=resolve(process.cwd(),"../../fixtures/npm/v2-no-double-count");
+  const bridge=new CliBridge(findLocalCliBinary());
+  const {host,context,commands}=makeMockHost(true,root);
+  const db=join(dir,"local index.sqlite3"),file=join(dir,"feed.json");
+  host.chooseOfflineIndex=async()=>db;
+  const ext=activateWithHost(context,host,bridge);
+  const run=bridge.runRaw.bind(bridge);
+  let scans=0;
+  bridge.runRaw=async(args,opts)=>{
+    scans++;
+    assert.deepEqual(args,["scan","--path",root,"--mode","offline-index","--index",db,"--format","json"]);
+    assert.equal(opts?.stdin,undefined);
+    return run(args,opts);
+  };
+  try{
+    const scan=commands.get("philonRadar.scanOffline");
+    assert.ok(scan);
+    for(const days of [0,8]){
+      const generated=new Date(Date.now()-days*86400000).toISOString();
+      writeFileSync(file,JSON.stringify({source:"OSV",ecosystem:"npm",generated,complete:true,license:"Synthetic",
+        records:[{id:"GHSA-0000-0000-0001",modified:generated,affected:[{package:{ecosystem:"npm",name:"mini-util"},versions:["1.2.3"]}]}]}));
+      const args=["--db",db,"--input",file];
+      const preview=await run(["index","preview",...args]);
+      const digest=JSON.parse(preview.stdout)[0].sha256;
+      assert.equal((await run(["index","import",...args,"--sha256",digest])).exitCode,0);
+      await scan("ignored");
+      const nodes=ext.treeProvider.getChildren();
+      assert.match(nodes[0]?.label??"",days?/Offline.*Partial coverage.*0\/1/:/Offline.*Coverage complete.*1\/1/);
+      assert.ok(nodes.some(n=>n.label.includes("Offline OSV · npm") && n.description===(days?"stale":"fresh")));
+      assert.equal(nodes.some(n=>n.contextValue==="finding"),!days);
+    }
+    assert.equal(scans,2);
+  }finally{ext.dispose();bridge.dispose();rmSync(dir,{recursive:true,force:true});}
 });
 
 it("gets exact one-time OSV consent in a trusted folder and never authorizes by default",async()=>{

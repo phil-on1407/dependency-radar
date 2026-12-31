@@ -15,6 +15,7 @@ export interface OverviewViewProps {
   envelope: ProtocolEnvelope<ScanReport>;
   savedView: boolean;
   onRescan: () => void;
+  onManageFeeds: () => void;
   onPick: (finding: Finding)=>void;
   onSeeAll: ()=>void;
   onInspectPackage: (name:string)=>void;
@@ -31,6 +32,7 @@ export function OverviewView({
   envelope,
   savedView,
   onRescan,
+  onManageFeeds,
   onPick,
   onSeeAll,
   onInspectPackage,
@@ -46,14 +48,25 @@ export function OverviewView({
   const affected = payload.findings.some(f=>f.evidenceState==="affected");
   const affectedRouteCount = payload.counts.affectedRoutes;
   const gaps = useRef<HTMLElement>(null);
+  const approval = useRef<HTMLDivElement>(null);
   const {pending, total, unresolved} = lookupCounts(coverage);
   const gapItems = gapFilter === "all" ? [] : coverage.entries.filter(e =>
-    gapFilter === "excluded" ? e.status === "excluded" : ["unresolved","failed","stale","unsupported"].includes(e.status));
+    gapFilter === "excluded" ? e.status === "excluded" : ["unresolved","failed","stale","unsupported","not_requested"].includes(e.status));
   const gapIssues = gapFilter === "unresolved" ? envelope.issues.filter(i=>i.level==="error") : [];
-  const unresolvedTotal = coverage.unresolvedCount + coverage.failedCount + coverage.unsupportedCount;
+  const inventory = payload.scan.mode==="local_only";
+  const offline = payload.scan.mode==="offline_index";
+  const unresolvedTotal = coverage.unresolvedCount + coverage.failedCount + coverage.unsupportedCount
+    + coverage.entries.filter(e=>e.status==="not_requested").length;
+  const feedActions = new Map<string,string>();
+  if(offline)for(const entry of gapItems){
+    const freshness=coverage.sources.find(s=>s.sourceId==="offline-osv/"+entry.ecosystem || s.sourceId==="offline-osv")?.freshness;
+    if(entry.status==="stale" || freshness==="stale")feedActions.set(entry.ecosystem,"Refresh");
+    else if(freshness==="unavailable")feedActions.set(entry.ecosystem,"Import");
+  }
   const openGaps = () => {
-    setGapFilter(unresolvedTotal > 0 ? "unresolved" : "excluded");
-    gaps.current?.scrollIntoView?.({block:"nearest"});
+    setGapFilter(unresolvedTotal ? "unresolved" : coverage.excludedCount ? "excluded" : "all");
+    gaps.current?.focus();
+    gaps.current?.scrollIntoView?.({block:"start"});
   };
   const zeroChecked = coverage.checkedCount === 0;
   const isIncomplete = !coverage.complete || zeroChecked;
@@ -69,7 +82,7 @@ export function OverviewView({
         <small>Last scan · {new Date(payload.scan.endedAt).toLocaleString()}</small>
       </div>
 
-      <ScanEvidence key={`evidence-${envelope.scanId}`} envelope={envelope} saved={savedView} onRescan={onRescan} disabled={scanning||!rootExists} />
+      <ScanEvidence key={`evidence-${envelope.scanId}`} envelope={envelope} saved={savedView} onRescan={onRescan} disabled={scanning||!rootExists} approvalRef={approval}/>
 
       {!rootExists && (
         <Callout
@@ -110,7 +123,7 @@ export function OverviewView({
               : "No eligible public versions found. Review the lockfile, unresolved versions and excluded package origins."
             : `0 of ${total} lookup key(s) were checked. Unchecked packages may still be affected.`}
           action={
-            <Button variant="secondary" onClick={onViewDependencies}>
+            <Button variant="secondary" onClick={openGaps}>
               View coverage
             </Button>
           }
@@ -151,7 +164,7 @@ export function OverviewView({
           title="No matches in the checked packages"
           description="This result covers only the versions checked against the selected advisory source."
           action={
-            <Button variant="secondary" onClick={onViewDependencies}>
+            <Button variant="secondary" onClick={openGaps}>
               View coverage
             </Button>
           }
@@ -160,6 +173,7 @@ export function OverviewView({
 
       <section
         ref={gaps}
+        tabIndex={-1}
         aria-label="Coverage and freshness"
         style={{
           padding: "14px 16px",
@@ -185,7 +199,7 @@ export function OverviewView({
         </div>
         <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
           <Button variant="secondary" aria-expanded={gapFilter==="unresolved"} onClick={()=>setGapFilter(gapFilter==="unresolved"?"all":"unresolved")}>
-            Unresolved ({unresolvedTotal})
+            {inventory && coverage.entries.length?"Not checked":"Unresolved"} ({unresolvedTotal})
           </Button>
           <Button variant="secondary" aria-expanded={gapFilter==="excluded"} onClick={()=>setGapFilter(gapFilter==="excluded"?"all":"excluded")}>
             Excluded ({coverage.excludedCount})
@@ -193,7 +207,24 @@ export function OverviewView({
           <Button variant="ghost" onClick={onReviewFindings}>
             Open findings
           </Button>
+          <Button variant="ghost" onClick={onViewDependencies}>Inspect dependencies</Button>
         </div>
+        {gapFilter==="unresolved" && <>
+          {feedActions.size>0 && <div className="v2-between">
+            <span>{[...feedActions].map(([eco,action])=>`${action} the ${eco} feed.`).join(" ")} Return to Overview and rescan.</span>
+            <Button onClick={onManageFeeds}>Manage feeds</Button>
+          </div>}
+          {pending>0 && payload.scan.mode==="authorized_online" && <div className="v2-between">
+            <span>Review the pending versions before approving an OSV request.</span>
+            <Button onClick={()=>approval.current?.focus()}>Go to OSV approval</Button>
+          </div>}
+          {gapItems.some(e=>e.retryable) && <div className="v2-between">
+            <span>Retry the scan to check versions with a temporary lookup failure.</span>
+            <Button disabled={scanning||!rootExists} onClick={onRescan}>Retry scan</Button>
+          </div>}
+          {inventory && <Button disabled={scanning||!rootExists} onClick={onRescan}>Choose an advisory source</Button>}
+          {(unresolved>0 || coverage.unsupportedCount>0) && <small>Inspect the dependency files and unresolved versions, then rescan after correcting the inputs.</small>}
+        </>}
         {gapFilter !== "all" && <div className="coverage-gaps">
           {gapIssues.map((issue,i)=><p key={i}>{issue.location?.file} · {issue.message}</p>)}
           {gapItems.map((entry,i)=><p key={i}><code>{entry.queryKey}</code> · {entry.reason || entry.status}{entry.lastKnownEvidence && " · Previous evidence only: "+entry.lastKnownEvidence}</p>)}

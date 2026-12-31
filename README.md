@@ -88,7 +88,7 @@ On Windows, extract the CLI ZIP, open PowerShell in the folder containing `philo
 3. Open a trusted local folder. Run **Dependency Radar: Scan Workspace** and select a folder if the workspace contains several.
 4. Open **Findings & Coverage** in the Dependency Radar sidebar. Check diagnostics for file locations and incomplete evidence.
 
-**Scan Workspace** stays local. **Review and Scan with OSV** lets you choose exact public versions and confirm a single online scan. **Manage Editor AI Key** and **Explain Finding with AI** use separate editor credentials and a reviewed payload. Cursor and remote workspaces have not been independently verified. See the [editor guide](apps/vscode/README.md) for commands and removal.
+**Scan Workspace** stays local. **Scan with Offline OSV Index** checks public versions against a reviewed SQLite index you select outside your workspace. **Review and Scan with OSV** lets you choose exact public versions and confirm a single online scan. **Manage Editor AI Key** and **Explain Finding with AI** use separate editor credentials and a reviewed payload. Cursor and remote workspaces have not been independently verified. See the [editor guide](apps/vscode/README.md) for commands and removal.
 
 ### Build from source
 
@@ -170,6 +170,7 @@ The scanner skips top-level `examples`, `fixtures` and `dist-local` directories 
 **Local inventory alone cannot tell you that a project is safe.** Check coverage, source age, excluded packages and unresolved references before interpreting a result.
 
 - **Overview** shows open findings, unchecked dependencies and recent history. Select a severity or workspace cell to filter **Fix first**.
+- **View coverage** or **Inspect gaps** lists unchecked versions and reasons on Overview. Use **Manage feeds** for missing or stale data, **Go to OSV approval** to review pending versions, or **Retry scan** after a temporary failure. Opening the approval section does not authorize a request.
 - **Dependencies** offers a searchable tree and graph. Use **⌘ K** or **Ctrl K** to search from the toolbar. Select a node to see its version and parent paths in **Risk inspector**.
 - **Findings** groups advisory evidence. Use **Review fixes** to examine candidate versions and constraints. Make changes with your own package manager, then select **Rescan** and **Compare**.
 - **Project** groups saved folders and GitHub repositories. Expand a project to see its dependency files by directory. Search by name, filename, package or advisory. **Copy totals** excludes project names and paths.
@@ -216,7 +217,7 @@ The prompt uses confirmed public dependency evidence, CVE or advisory links, rep
 
 **Offline** — in **Settings → Offline advisory index**, enter the path to a trusted JSON or gzip feed. Select **Review file**, check its source, date, license, size and SHA-256 digest, then select **Import reviewed file**. Open the project in **Offline OSV index** mode. Feeds older than seven days are stale. The [feed format and limits](docs/SUPPORT.md#optional-local-evidence) describe the required envelope.
 
-**Mixed projects in the current source build** — repeat the import for each ecosystem. For example, import npm and RubyGems separately for a Rails app with a JavaScript frontend. The latest import for each ecosystem is active. **Index history** shows earlier imports. The v1.0 downloads use only the last import overall.
+**Mixed projects** — repeat the import for each ecosystem. For example, import npm and RubyGems separately for a Rails app with a JavaScript frontend. The latest import for each ecosystem is active. In **Index history**, select **Remove npm** to review every saved npm generation. **Confirm removal** keeps other ecosystems and saved scans. **Delete index** clears every ecosystem.
 
 In scan setup, review the public version counts and feed dates. **Manage feeds** opens Settings. Return to **Overview** to refresh the preview without losing the selected mode or installed-package option. Scan becomes available when at least one required feed is current. Missing or stale feeds leave partial coverage. The scanner never switches to online lookup automatically.
 

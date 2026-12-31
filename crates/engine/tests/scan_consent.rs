@@ -109,6 +109,39 @@ impl AdvisoryLookup for CapturingLookup {
 }
 
 #[test]
+fn removing_reviewed_generations_survives_restart_and_preserves_other_feeds() {
+    use philon_radar_engine::offline::{Index, preview, BUDGET};
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("feeds.sqlite3");
+    let mut db = Index::open(&path).unwrap();
+    let now = chrono::DateTime::parse_from_rfc3339("2026-12-19T00:00:00Z").unwrap().timestamp();
+    let mut add = |eco: &str, id: &str| {
+        let data = serde_json::to_vec(&serde_json::json!({
+            "source":"OSV","ecosystem":eco,"generated":"2026-12-18T00:00:00Z",
+            "license":"Synthetic","complete":true,"records":[{
+                "id":id,"modified":"2026-12-18T00:00:00Z",
+                "affected":[{"package":{"name":"mini-util","ecosystem":eco},"versions":["1.2.3"]}]
+            }]
+        })).unwrap();
+        let digest = preview(&data,now).unwrap().sha256;
+        db.import(&data,&digest,now,BUDGET,&CancellationFlag::new()).unwrap();
+        digest
+    };
+    let old = add("npm","GHSA-0000-0000-0001");
+    let ruby = add("RubyGems","GHSA-0000-0000-0002");
+    let new = add("npm","GHSA-0000-0000-0003");
+    assert!(db.remove_ecosystem("npm",std::slice::from_ref(&old),now).is_err());
+    assert!(db.remove_ecosystem("",&[],now).is_err());
+    assert_eq!(db.history(now).unwrap().len(),3);
+    db.remove_ecosystem("npm",&[new,old],now).unwrap();
+    drop(db);
+    let history = Index::open(&path).unwrap().history(now).unwrap();
+    assert_eq!(history.len(),1);
+    assert_eq!(history[0].sha256,ruby);
+    assert!(history[0].active);
+}
+
+#[test]
 fn offline_index_rejects_a_second_client_before_any_query() {
     let repo = TempRepo::new("CANARY_SECRET_PATH_index");
     let capture = CapturingLookup::default();

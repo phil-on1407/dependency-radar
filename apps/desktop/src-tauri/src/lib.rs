@@ -507,6 +507,20 @@ mod commands {
     }
 
     #[tauri::command]
+    pub async fn remove_offline_feeds(
+        state: tauri::State<'_, DesktopState>, ecosystem: String, digests: Vec<String>,
+    ) -> Result<Vec<philon_radar_engine::offline::Preview>, String> {
+        use philon_radar_core::{Clock, SystemClock};
+        let path = state.db_path.with_extension("osv.sqlite3");
+        tauri::async_runtime::spawn_blocking(move || {
+            let mut index = philon_radar_engine::offline::Index::open(path)?;
+            let now = SystemClock.now_epoch_secs();
+            index.remove_ecosystem(&ecosystem, &digests, now)?;
+            index.history(now)
+        }).await.map_err(|_| "Index job interrupted.")?
+    }
+
+    #[tauri::command]
     pub async fn usage(state:tauri::State<'_,DesktopState>,project_key:String,package:String)->Result<philon_radar_local::usage::Review,String>{
         if project_key.starts_with("github_"){return Err("Usage review requires a local project.".into());}
         let root=state.open_storage()?.get_local_root(&project_key).map_err(|_|"Cannot load project.")?.ok_or("Select a saved project.")?;
@@ -1007,6 +1021,7 @@ pub fn run() {
             commands::download_catalog,commands::epss_catalog,commands::kev_catalog,commands::portfolio,commands::portfolio_consent,commands::refresh_project,
             commands::sbom,
             commands::offline_index,
+            commands::remove_offline_feeds,
             commands::get_app_info,
             commands::discover_project,
             commands::scan_project,

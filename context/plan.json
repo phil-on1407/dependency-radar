@@ -827,5 +827,21 @@
       "Verify mixed offline scans, isolated refreshes, stale or absent feeds, rollback and target checks.",
       "Check desktop coverage, CLI exit codes and offline behavior with synthetic data."
     ]
+  },
+  {
+    "id": "58",
+    "title": "Manage individual feeds, scan offline in the editor and recover incomplete coverage",
+    "file": "prompts/58-offline-workflows.md",
+    "phase": "11 · Post-release improvements",
+    "skills": ["radar-advisory", "radar-privacy", "radar-desktop", "radar-interface", "radar-editor", "radar-verify"],
+    "checks": ["Test scoped deletion, trusted offline scans and coverage recovery."]
+  },
+  {
+    "id": "59",
+    "title": "Verify and release Dependency Radar v1.1",
+    "file": "prompts/59-release.md",
+    "phase": "11 · Post-release improvements",
+    "skills": ["radar-release", "radar-verify"],
+    "checks": ["Run the full suite and verify the release assets and checksums."]
   }
 ]

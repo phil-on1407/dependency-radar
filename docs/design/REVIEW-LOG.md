@@ -59,3 +59,7 @@ Local review captures under `.local-review/build9/` are excluded from distributi
 Tested the production web build in isolated Chrome on macOS arm64 with a synthetic project bridge and local CLI index status. Current npm, stale RubyGems and missing PyPI showed two of four public versions covered. Enter opened Manage feeds, Index history and the active npm details. Returning to Overview preserved offline mode. No external page requests or horizontal overflow were observed. Reducing vertical gaps kept Scan visible at 800 × 600. At 640 × 480, focusing Scan scrolled it into view.
 
 Local captures in `.local-review/step-57/` include setup and settings at 1280 × 800 light, 800 × 600 dark, 1440 × 900 dark and 640 × 480 light. Native WebViews, OS scaling and screen readers remain unverified for this change.
+
+## Step 58 · Feed removal and coverage recovery · 2026-12-31
+
+An isolated Chrome session on macOS arm64 used the production web build and a synthetic bridge with a Rust CLI scan. Keyboard navigation opened the stale RubyGems entry, reached Settings, canceled removal and then confirmed both RubyGems generations. The npm entry remained. No external page requests or horizontal overflow were observed. Captures in `.local-review/step-58/` cover 1280 × 800 and 640 × 480 light, 800 × 600 and 1440 × 900 dark. The Rust restart test used a disposable database.

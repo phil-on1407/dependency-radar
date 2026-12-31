@@ -2,7 +2,7 @@ import type { PreparationProgress } from "../bridge.js";
 import type { ProgressEvent, ProtocolEnvelope, ScanReport } from "@philon-radar/contracts";
 import { Button } from "@philon-radar/ui";
 import { invoke } from "@tauri-apps/api/core";
-import { useState } from "react";
+import { useState, type Ref } from "react";
 
 export function ScanProgress({event}:{event:ProgressEvent|PreparationProgress|null}) {
   const total=event?.total;
@@ -16,8 +16,9 @@ export function ScanProgress({event}:{event:ProgressEvent|PreparationProgress|nu
   </section>;
 }
 
-export function ScanEvidence({envelope, saved, onRescan, disabled}:{
+export function ScanEvidence({envelope, saved, onRescan, disabled, approvalRef}:{
   envelope:ProtocolEnvelope<ScanReport>; saved:boolean; onRescan:()=>void; disabled:boolean;
+  approvalRef:Ref<HTMLDivElement>;
 }) {
   const {payload,coverage}=envelope;
   const observed=payload.occurrences.filter(o=>o.observation);
@@ -68,7 +69,7 @@ export function ScanEvidence({envelope, saved, onRescan, disabled}:{
         <code>{o.observation?.status?.replaceAll("_"," ")} {o.observation?.observedName} {o.observation?.installedVersion}</code>
       </li>)}</ul>
     </details>}
-    {needsConsent && <div className="scan-consent">
+    {needsConsent && <div className="scan-consent" role="group" aria-label="OSV approval" ref={approvalRef} tabIndex={-1}>
       <strong>OSV approval required</strong>
       <p>{pending} public package versions are awaiting review. {coverage.checkedCount} checked. Your AI key is separate from advisory lookup.</p>
       {!keys ? <Button disabled={disabled||busy} onClick={()=>void review()}>Review public lookups</Button> : <>

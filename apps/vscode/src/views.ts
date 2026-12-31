@@ -91,6 +91,7 @@ export class FindingsTreeProvider implements TreeDataProviderLike<TreeItemLike> 
   setEnvelope(envelope: ProtocolEnvelopeLike<ScanPayloadLike>): void {
     const cov = envelope.coverage;
     const isComplete = cov.complete;
+    const offline = envelope.payload.scan?.mode==="offline_index";
     const covLabel = envelope.payload.scan?.mode==="local_only"
       ? isComplete ? "Local inventory · advisory checks off" : "Partial inventory · advisory checks off"
       : isComplete
@@ -100,12 +101,19 @@ export class FindingsTreeProvider implements TreeDataProviderLike<TreeItemLike> 
     const rootNodes: TreeItemLike[] = [
       {
         id: "coverage:summary",
-        label: envelope.payload.scan?.isSample ? `Sample · ${covLabel}` : covLabel,
+        label: envelope.payload.scan?.isSample ? `Sample · ${covLabel}` : offline ? `Offline · ${covLabel}` : covLabel,
         collapsibleState: "none",
         contextValue: isComplete ? "coverageComplete" : "coverageIncomplete",
       },
     ];
 
+    if(offline)for(const source of cov.sources??[]){
+      rootNodes.push({
+        id:"source:"+source.sourceId,label:source.displayName,description:source.freshness,
+        tooltip:source.freshness==="fresh" ? source.updatedAt??"Current feed" : "Import a current feed for this ecosystem and scan again.",
+        collapsibleState:"none",contextValue:"status",
+      });
+    }
     for (const [index, issue] of (envelope.issues ?? []).slice(0, 50).entries()) {
       rootNodes.push({
         id: `issue:${index}`, label: issue.message,

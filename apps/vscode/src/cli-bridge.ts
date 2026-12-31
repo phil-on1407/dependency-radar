@@ -29,6 +29,7 @@ export interface ProtocolEnvelopeLike<T = Record<string, unknown>> {
     complete: boolean;
     denominator: number;
     checkedCount: number;
+    sources?: Array<{sourceId:string;displayName:string;freshness:string;updatedAt?:string}>;
     failedCount?: number;
     notRequestedCount?: number;
     [k: string]: unknown;

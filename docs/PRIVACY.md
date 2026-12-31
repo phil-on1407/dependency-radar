@@ -36,6 +36,8 @@ The local OSV index accepts one user-selected JSON envelope or gzip stream per i
 
 The desktop coverage preview requests local feed status without sending project keys. The engine opens the required generations in one read transaction, verifies their digests and retains records for eligible packages. Missing and stale data cannot trigger a network request or a switch to an older import. The offline scan uses an in-process lookup and rejects a second lookup client. The cached target review is tied to the active digest for the package's own ecosystem.
 
+In Settings, removing an ecosystem compares its reviewed list of digests with all retained generations in a single write transaction. Any change requires a new review. Saved scans and other ecosystems remain intact. Index scans open SQLite read-only. The editor accepts an existing local index from a native picker for one trusted scan. It rejects workspace-owned locations, ignores command arguments and passes the selected path directly to the bundled CLI without a shell. No approval, provider credential or online fallback is involved.
+
 Local JS/TS review runs only through the Usage command or explicit inspector action. It visits at most 10,000 entries, 1,000 files, 256 KiB per file, about 16 MiB total and 2,000 references with a ten-second syntax budget. Symlinks, ignored directories and sensitive filenames are skipped. Results contain relative filenames, line numbers and evidence kinds. Dynamic imports are unattributed. Static evidence and manual precondition confirmation disappear when cleared or when selection changes. No source text enters reports, history or advisory requests.
 
 ## Project notifications

@@ -177,7 +177,7 @@ pub(super) fn evaluate(
             live.recheck_targets(&result.plan, &approved)?
         }
         ScanMode::OfflineIndex => {
-            let index = philon_radar_engine::offline::Index::open(
+            let index = philon_radar_engine::offline::Index::open_read_only(
                 state.db_path.with_extension("osv.sqlite3"),
             )?
             .load_for(SystemClock.now_epoch_secs(), &keys, cancel)?;

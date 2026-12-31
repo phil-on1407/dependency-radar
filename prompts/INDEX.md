@@ -92,3 +92,5 @@ Execute in numeric order. The active receipt or first missing receipt determines
 ## 11 · Post-release improvements
 
 - [57 · Scan mixed ecosystems with local OSV feeds](57-offline-ecosystems.md)
+- [58 · Manage individual feeds, scan offline in the editor and recover incomplete coverage](58-offline-workflows.md)
+- [59 · Verify and release Dependency Radar v1.1](59-release.md)

@@ -39,6 +39,20 @@ impl Drop for TempDir {
 }
 
 #[test]
+fn scanning_with_a_missing_external_index_does_not_create_a_database() {
+    let repo = TempDir::new("readonly");
+    repo.write("package-lock.json", include_str!("../../../fixtures/npm/v2-no-double-count/package-lock.json"));
+    let ext = TempDir::new("missing_index");
+    let db = ext.0.join("missing.sqlite3");
+    for path in [&db, &repo.0.join("internal.sqlite3")] {
+        let result = Command::new(bin_path()).args(["scan","--path"]).arg(&repo.0)
+            .args(["--mode","offline-index","--index"]).arg(path).output().unwrap();
+        assert_eq!(result.status.code(),Some(1));
+        assert!(!path.exists());
+    }
+}
+
+#[test]
 fn mixed_offline_feeds_keep_independent_matches_and_freshness() {
     let repo = TempDir::new("mixed");
     repo.write("package-lock.json", include_str!("../../../fixtures/npm/v2-no-double-count/package-lock.json"));

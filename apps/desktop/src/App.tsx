@@ -773,6 +773,7 @@ export function App({ bridge = tauriBridge }: AppProps) {
       return (
         <OverviewView
           envelope={scanEnvelope}
+          onManageFeeds={()=>setActiveNav("settings")}
           savedView={savedView}
           onRescan={rescan}
           scanning={scanning}

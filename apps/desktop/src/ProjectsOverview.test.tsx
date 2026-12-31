@@ -177,6 +177,8 @@ describe("Projects and Overview workflow (Step 18)", () => {
     expect(screen.getByText(/web\/pnpm-lock.yaml:15.*no matching importer/)).toBeTruthy();
     expect(screen.queryByText(/GHSA-35jh-r3h4-6jhm/)).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "View coverage" }));
+    expect(screen.getByRole("region",{name:"Coverage and freshness"})).toHaveFocus();
+    fireEvent.click(screen.getByRole("button",{name:"Inspect dependencies"}));
     fireEvent.click(screen.getByRole("treeitem", { name: /^widget.*@demo\/widget/ }));
     expect(screen.getByText("web/pnpm-lock.yaml#@demo/widget@2.0.0(host@1.0.0)")).toBeTruthy();
   });
@@ -277,6 +279,11 @@ it("distinguishes an online scan awaiting OSV approval from a checked result", a
   expect(await screen.findByText("OSV approval required")).toBeTruthy();
   expect(screen.queryByText(/Scan finished/)).toBeNull();
   expect(screen.getByRole("button",{name:"Review public lookups"})).toBeEnabled();
+  fireEvent.click(screen.getByRole("button",{name:"View coverage"}));
+  expect(screen.getByText("npm/actual@1.1.1")).toBeTruthy();
+  fireEvent.click(screen.getByRole("button",{name:"Go to OSV approval"}));
+  expect(screen.getByRole("group",{name:"OSV approval"})).toHaveFocus();
+  expect(screen.queryByText(/Approve and rescan/)).toBeNull();
   expect(screen.queryByText("No matches in the checked packages")).toBeNull();
   expect(refreshProject).toHaveBeenCalledTimes(1);
   refreshProject.mockReturnValueOnce(new Promise(()=>{}));
@@ -284,6 +291,35 @@ it("distinguishes an online scan awaiting OSV approval from a checked result", a
   expect(screen.getByRole("progressbar")).toBeInTheDocument();
   expect(screen.queryByText(/Scan finished/)).toBeNull();
   expect(screen.queryByText("OSV approval required")).toBeNull();
+});
+
+it("identifies missing feeds and retries transient errors only on request",async()=>{
+  const base=makeLocalOnlyZeroCoverageScan("project","project");
+  const failure={...base,coverage:{...base.coverage,failedCount:1,unresolvedCount:0,excludedCount:0,notRequestedCount:0,
+    denominator:1,entries:[{queryKey:"npm/widget@1.2.3",ecosystem:"npm",packageName:"widget",status:"failed" as const,retryable:true,reason:"Lookup timed out."}]},
+    payload:{...base.payload,scan:{...base.payload.scan,mode:"authorized_online" as const}}};
+  const refreshProject=vi.fn().mockResolvedValue(failure);
+  const view=render(<App bridge={{getAppInfo:async()=>mockInfo,prepareProject:ready("project"),scanPrepared:async()=>failure,refreshProject}}/>);
+  async function inspect(){
+    fireEvent.click(screen.getByRole("button",{name:"Open project"}));
+    fireEvent.change(screen.getByLabelText("Local repository path"),{target:{value:"/tmp/project"}});
+    fireEvent.click(screen.getByRole("button",{name:"Add folder"}));
+    fireEvent.click(await screen.findByRole("button",{name:"Scan"}));
+    fireEvent.click(await screen.findByRole("button",{name:"View coverage"}));
+  }
+  await inspect();
+  expect(refreshProject).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole("button",{name:"Retry scan"}));
+  await screen.findByRole("heading",{name:"Security overview"});
+  expect(refreshProject).toHaveBeenCalledTimes(1);
+  view.unmount();
+  const missing={...failure,payload:{...base.payload,scan:{...base.payload.scan,mode:"offline_index" as const}},
+    coverage:{...failure.coverage,entries:failure.coverage.entries.map(e=>({...e,retryable:false,reason:"Ecosystem absent from the local index."})),
+      sources:[{sourceId:"offline-osv/npm",displayName:"Offline OSV · npm",freshness:"unavailable" as const,isSample:false}]}};
+  render(<App bridge={{getAppInfo:async()=>mockInfo,prepareProject:ready("project"),scanPrepared:async()=>missing}}/>);
+  await inspect();
+  expect(screen.getByText(/Import the npm feed/)).toBeTruthy();
+  expect(screen.queryByRole("button",{name:"Retry scan"})).toBeNull();
 });
 
 it("separates unmatched references from attempted keys and shows why a package was excluded", async()=>{

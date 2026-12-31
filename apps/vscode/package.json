@@ -27,6 +27,7 @@
   "activationEvents": [
     "onView:philonRadar.findingsView",
     "onCommand:philonRadar.scanWorkspace",
+    "onCommand:philonRadar.scanOffline",
     "onCommand:philonRadar.scanOnline",
     "onCommand:philonRadar.configureEditorKey",
     "onCommand:philonRadar.explainRisk",
@@ -63,6 +64,10 @@
       {
         "command": "philonRadar.explainRisk",
         "title": "Dependency Radar: Explain Finding with AI"
+      },
+      {
+        "command": "philonRadar.scanOffline",
+        "title": "Dependency Radar: Scan with Offline OSV Index"
       },
       {
         "command": "philonRadar.scanOnline",
