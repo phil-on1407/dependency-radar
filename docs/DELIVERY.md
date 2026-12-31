@@ -1,6 +1,6 @@
 # Delivery, Self-Build & Packaging Guide (Step 30)
 
-This document defines how **Dependency Radar** desktop installers and CLI archives are built, verified, installed, updated, uninstalled, and rolled back. The v1.0 tag has an explicit publication path. Ordinary branch pushes and manual packaging runs cannot publish a release.
+This document defines how **Dependency Radar** desktop installers and CLI archives are built, verified, installed, updated, uninstalled, and rolled back. The v1.1 tag has an explicit publication path. Ordinary branch pushes and manual packaging runs cannot publish a release.
 
 ## Prerequisites
 
@@ -30,7 +30,7 @@ node tools/package-cli.mjs
 
 [Release packaging](../.github/workflows/release-packages.yml) checks native macOS arm64 and x64, Ubuntu x64 and Windows x64. Changes to the packaging scripts or workflow on main trigger verification with artifact retention disabled. Regular smoke jobs also build disposable CLI and VSIX archives from the debug binary. Never distribute smoke packages.
 
-Only an owner-authorized push of tag `v1.0` in `phil-on1407/dependency-radar` publishes the matching 1.0.0 build. The workflow downloads the four target artifacts from that run, checks the 16 package digests and both download tables, requires the matching main smoke run to pass, then checks the GitHub draft against the local SHA-256 manifest. The release job alone has repository write permission. Marketplace publishing is excluded.
+Only an owner-authorized push of tag `v1.1` in `phil-on1407/dependency-radar` publishes the matching 1.1.0 build. The workflow downloads the four target artifacts from that run, checks the 16 package digests and both download tables, requires the matching main smoke run to pass, then checks the GitHub draft against the local SHA-256 manifest. The release job alone has repository write permission. Marketplace publishing is excluded.
 
 A manual dispatch can omit the desktop jobs. Leave **retain_artifacts** off for a dry run. An explicitly authorized manual dispatch can retain unsigned candidates for seven days. Manual runs create no releases, tags or marketplace listings.
 
@@ -49,7 +49,7 @@ To cross-check Intel artifacts on Apple silicon, build both binaries with `--tar
 
 ### CLI (`philon-radar`)
 
-- **Verify checksum**: `shasum -a 256 -c philon-radar-1.0.0-macos-arm64.tar.gz.sha256`
+- **Verify checksum**: `shasum -a 256 -c philon-radar-1.1.0-macos-arm64.tar.gz.sha256`
 - **Install**: Extract the archive and place `philon-radar` in a directory on your `PATH` (e.g., `/usr/local/bin` or `~/.local/bin`).
 - **Smoke test**:
   ```bash
@@ -70,7 +70,7 @@ To cross-check Intel artifacts on Apple silicon, build both binaries with `--tar
 
 1. Keep the prior verified archive/installer and its `.sha256` file.
 2. Restore the previous binary or reinstall the prior desktop bundle.
-3. Because SQLite migrations are additive (currently schema version `3`), back up the local database before downgrading across schema versions.
+3. Back up scan history and the offline index first. Version 1.0 can read the database but selects one active ecosystem and prunes history across all ecosystems on its next import.
 4. For beta issues, revert to offline/local-only mode via Settings → **Revoke project outbound consent** or `--mode local-only`.
 
 ## Local candidate build (Apple silicon)

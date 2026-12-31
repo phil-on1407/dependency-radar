@@ -1,0 +1,42 @@
+{
+  "id": "59",
+  "status": "done",
+  "summary": "Aligned desktop, CLI, VSIX and workspace packages at 1.1.0 with protocol v1 unchanged. Prepared v1.1 notes, platform links, local arm64 packages and a tag-only GitHub release gated on hosted smoke tests and draft digests.",
+  "changed": [
+    ".github/workflows/release-packages.yml",
+    "CHANGELOG.md",
+    "Cargo.lock",
+    "Cargo.toml",
+    "README.md",
+    "SECURITY.md",
+    "apps/desktop/package.json",
+    "apps/desktop/src-tauri/tauri.conf.json",
+    "apps/desktop/src/views/CreditsView.tsx",
+    "apps/vscode/README.md",
+    "apps/vscode/package.json",
+    "context/progress/59.json",
+    "docs/CI.md",
+    "docs/DELIVERY.md",
+    "docs/RELEASE-MATRIX.md",
+    "docs/STATUS.md",
+    "docs/releases/v1.1.md",
+    "examples/ci/github.yml",
+    "examples/ci/gitlab.yml",
+    "package.json",
+    "packages/contracts/package.json",
+    "packages/ui/package.json",
+    "tools/release-assets.mjs"
+  ],
+  "checks": [
+    "macOS arm64, Rust 1.100.1, Node 22.24.0, pnpm 10.8.1 and Tauri CLI 2.13.1. cargo test --locked --offline --workspace passed 159 regular tests. cargo test --locked --offline --workspace --no-fail-fast -- --ignored --nocapture passed all four opt-in tests with public OSV, KEV, EPSS, GitHub and isolated pasteboard inputs.",
+    "pnpm test:js passed 84 tests (68 desktop, 12 editor and 4 contracts). pnpm typecheck, pnpm lint:js, pnpm check:contracts, pnpm build:web, cargo build --locked --offline --workspace, strict workspace Clippy, node tools/test-flow.mjs and git diff --check passed.",
+    "node tools/core-coverage.mjs reported 2049/2358 lines (86.90%). Release perf_hardening for aarch64-apple-darwin passed 10 trials per 5000-node shape. Combined p95 wide 22.96 ms, deep 456.56 ms and cyclic 501.50 ms.",
+    "Built CLI and desktop with --release --locked --offline --features tauri/custom-protocol for aarch64-apple-darwin. node tools/notices.mjs identified 306 dependencies. Package scripts for CLI, VSIX, macOS ZIP and DMG passed. Verified all four local checksums and the extracted signature. Two isolated desktop launches preserved the CLI snapshot. VS Code installed, listed and uninstalled the VSIX 1.1.0 with 11 commands in a temporary profile.",
+    "node tools/release-assets.mjs accepted simulated four-platform artifacts with 16 matching link pairs and SHA256SUMS and rejected altered bytes, an incorrect remote digest and missing assets."
+  ],
+  "gaps": [
+    "Release commit records local acceptance. Verify hosted packages separately against the public SHA256SUMS. No Apple notarization, Developer ID, Authenticode, Cursor, screen reader or live provider verification."
+  ],
+  "next": "Check the GitHub Actions runs for the tagged revision and verify the 16 published packages against SHA256SUMS. Keep native platform and signing follow-ups separate.",
+  "blocker": ""
+}

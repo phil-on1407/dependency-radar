@@ -40,10 +40,10 @@ for(const [triple,host,editor,formats] of targets){
     }
   }
 }
-const docs=["README.md","docs/releases/v1.0.md"].map(p=>readFileSync(p,"utf8"));
+const docs=["README.md","docs/releases/v1.1.md"].map(p=>readFileSync(p,"utf8"));
 const names=[...entries.keys()].sort();
 for(const name of [...names,"SHA256SUMS"]){
-  if(!docs.every(doc=>doc.includes("https://github.com/phil-on1407/dependency-radar/releases/download/v1.0/"+name+")")))throw Error("Missing download link for "+name);
+  if(!docs.every(doc=>doc.includes("https://github.com/phil-on1407/dependency-radar/releases/download/v1.1/"+name+")")))throw Error("Missing download link for "+name);
 }
 if(verify){
   const uploaded=JSON.parse(readFileSync(verify,"utf8"));

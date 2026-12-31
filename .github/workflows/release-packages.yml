@@ -3,7 +3,7 @@ name: Package and verify Dependency Radar
 on:
   push:
     branches: [main]
-    tags: [v1.0]
+    tags: [v1.1]
     paths:
       - ".github/workflows/release-packages.yml"
       - "apps/desktop/src-tauri/tauri*.conf.json"
@@ -98,7 +98,7 @@ jobs:
         if: runner.os != 'macOS' && (github.event_name == 'push' || inputs.package_desktop)
         run: node tools/stage-installers.mjs target/${{ matrix.target }}/release/bundle dist-local/installers ${{ matrix.bundles }}
       - name: Retain only reviewed package types and their checksums
-        if: github.ref == 'refs/tags/v1.0' || (github.event_name == 'workflow_dispatch' && inputs.retain_artifacts)
+        if: github.ref == 'refs/tags/v1.1' || (github.event_name == 'workflow_dispatch' && inputs.retain_artifacts)
         uses: actions/upload-artifact@6f51ac03b9356f520e9adb1b1b7802705f340c2b
         with:
           name: unsigned-${{ matrix.target }}
@@ -113,7 +113,7 @@ jobs:
           retention-days: 7
 
   publish:
-    if: github.event_name == 'push' && github.ref == 'refs/tags/v1.0' && github.repository == 'phil-on1407/dependency-radar'
+    if: github.event_name == 'push' && github.ref == 'refs/tags/v1.1' && github.repository == 'phil-on1407/dependency-radar'
     needs: packages
     runs-on: ubuntu-24.04
     permissions:
@@ -132,7 +132,7 @@ jobs:
           path: artifacts
       - name: Require all 16 binaries, matching checksums and direct download links
         run: |
-          test "$(node -p 'require("./package.json").version')" = 1.0.0
+          test "$(node -p 'require("./package.json").version')" = 1.1.0
           node tools/release-assets.mjs --source artifacts --out release
           (cd release && sha256sum --check SHA256SUMS)
       - name: Require passing main CI on this commit
@@ -149,20 +149,20 @@ jobs:
             sleep 15
           done
           exit 1
-      - name: Publish v1.0 only after checking the draft on GitHub
+      - name: Publish v1.1 only after checking the draft on GitHub
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
-          test "$(gh api "repos/$GITHUB_REPOSITORY/commits/v1.0" --jq .sha)" = "$GITHUB_SHA"
-          if gh release view v1.0 --json isDraft > /dev/null 2>&1; then
-            test "$(gh release view v1.0 --json isDraft --jq .isDraft)" = true
-            gh release upload v1.0 release/* --clobber
+          test "$(gh api "repos/$GITHUB_REPOSITORY/commits/v1.1" --jq .sha)" = "$GITHUB_SHA"
+          if gh release view v1.1 --json isDraft > /dev/null 2>&1; then
+            test "$(gh release view v1.1 --json isDraft --jq .isDraft)" = true
+            gh release upload v1.1 release/* --clobber
           else
-            gh release create v1.0 --verify-tag --draft --title "Dependency Radar v1.0" --notes-file docs/releases/v1.0.md release/*
+            gh release create v1.1 --verify-tag --draft --title "Dependency Radar v1.1" --notes-file docs/releases/v1.1.md release/*
           fi
-          id=$(gh release view v1.0 --json databaseId --jq .databaseId)
+          id=$(gh release view v1.1 --json databaseId --jq .databaseId)
           gh api "repos/$GITHUB_REPOSITORY/releases/$id/assets?per_page=100" > uploaded.json
           node tools/release-assets.mjs --source artifacts --out release --verify uploaded.json
-          gh release edit v1.0 --draft=false --latest
+          gh release edit v1.1 --draft=false --latest

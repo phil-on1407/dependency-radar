@@ -1,13 +1,16 @@
 # Release notes
 
-## Unreleased
+## [v1.1](https://github.com/phil-on1407/dependency-radar/releases/tag/v1.1)
 
 - Check mixed projects against one local OSV feed per ecosystem in desktop and CLI. Preview missing or stale feeds before a desktop scan and keep verified results from other ecosystems.
 - Count stale lookups once in Overview. An unrelated feed update no longer invalidates a package's offline target check.
+- In Settings, review and remove all generations for one ecosystem while keeping other feeds and saved scans. Changing the selected generations invalidates the confirmation.
+- Select a read-only OSV SQLite index for one trusted VS Code scan. See each ecosystem's freshness alongside findings.
+- Use Overview to inspect missing versions, manage feeds, locate the approval controls and retry transient errors. See the [v1.1 downloads](README.md#download-dependency-radar-v11).
 
 ## [v1.0](https://github.com/phil-on1407/dependency-radar/releases/tag/v1.0)
 
-Dependency Radar 1.0.0 is the first public release. Choose your desktop installer, standalone CLI or editor extension from the [download table](README.md#download-dependency-radar-v10).
+Dependency Radar 1.0.0 is the first public release. See the [original download table](docs/releases/v1.0.md#downloads).
 
 - Scan local repositories and public GitHub projects. Review exactly which public versions go to OSV or use an imported offline index.
 - Follow direct and transitive paths, inspect CVE scores, review compatible fixes and compare a fresh scan with a baseline.

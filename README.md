@@ -12,18 +12,18 @@ Dependency Radar is free, open source and local-first. The desktop app, CLI and 
 
 ## Install
 
-### Download Dependency Radar v1.0
+### Download Dependency Radar v1.1
 
 Pick the row for your computer. The **desktop app**, **CLI** and **VSIX** each work independently. The VSIX includes its own CLI.
 
 | Operating system | Desktop installer | Command line | VS Code / Cursor |
 |---|---|---|---|
-| macOS · Apple silicon | [DMG](https://github.com/phil-on1407/dependency-radar/releases/download/v1.0/philon-radar-desktop-1.0.0-macos-arm64.dmg) · [ZIP](https://github.com/phil-on1407/dependency-radar/releases/download/v1.0/philon-radar-desktop-1.0.0-macos-arm64.zip) | [TAR.GZ](https://github.com/phil-on1407/dependency-radar/releases/download/v1.0/philon-radar-1.0.0-macos-arm64.tar.gz) | [VSIX](https://github.com/phil-on1407/dependency-radar/releases/download/v1.0/philon-radar-1.0.0-darwin-arm64.vsix) |
-| macOS · Intel | [DMG](https://github.com/phil-on1407/dependency-radar/releases/download/v1.0/philon-radar-desktop-1.0.0-macos-x64.dmg) · [ZIP](https://github.com/phil-on1407/dependency-radar/releases/download/v1.0/philon-radar-desktop-1.0.0-macos-x64.zip) | [TAR.GZ](https://github.com/phil-on1407/dependency-radar/releases/download/v1.0/philon-radar-1.0.0-macos-x64.tar.gz) | [VSIX](https://github.com/phil-on1407/dependency-radar/releases/download/v1.0/philon-radar-1.0.0-darwin-x64.vsix) |
-| Windows · x64 | [Setup EXE](https://github.com/phil-on1407/dependency-radar/releases/download/v1.0/philon-radar-desktop-1.0.0-windows-x64.exe) · [MSI](https://github.com/phil-on1407/dependency-radar/releases/download/v1.0/philon-radar-desktop-1.0.0-windows-x64.msi) | [ZIP](https://github.com/phil-on1407/dependency-radar/releases/download/v1.0/philon-radar-1.0.0-windows-x64.zip) | [VSIX](https://github.com/phil-on1407/dependency-radar/releases/download/v1.0/philon-radar-1.0.0-win32-x64.vsix) |
-| Linux · x64 | [DEB](https://github.com/phil-on1407/dependency-radar/releases/download/v1.0/philon-radar-desktop-1.0.0-linux-x64.deb) · [AppImage](https://github.com/phil-on1407/dependency-radar/releases/download/v1.0/philon-radar-desktop-1.0.0-linux-x64.AppImage) | [TAR.GZ](https://github.com/phil-on1407/dependency-radar/releases/download/v1.0/philon-radar-1.0.0-linux-x64.tar.gz) | [VSIX](https://github.com/phil-on1407/dependency-radar/releases/download/v1.0/philon-radar-1.0.0-linux-x64.vsix) |
+| macOS · Apple silicon | [DMG](https://github.com/phil-on1407/dependency-radar/releases/download/v1.1/philon-radar-desktop-1.1.0-macos-arm64.dmg) · [ZIP](https://github.com/phil-on1407/dependency-radar/releases/download/v1.1/philon-radar-desktop-1.1.0-macos-arm64.zip) | [TAR.GZ](https://github.com/phil-on1407/dependency-radar/releases/download/v1.1/philon-radar-1.1.0-macos-arm64.tar.gz) | [VSIX](https://github.com/phil-on1407/dependency-radar/releases/download/v1.1/philon-radar-1.1.0-darwin-arm64.vsix) |
+| macOS · Intel | [DMG](https://github.com/phil-on1407/dependency-radar/releases/download/v1.1/philon-radar-desktop-1.1.0-macos-x64.dmg) · [ZIP](https://github.com/phil-on1407/dependency-radar/releases/download/v1.1/philon-radar-desktop-1.1.0-macos-x64.zip) | [TAR.GZ](https://github.com/phil-on1407/dependency-radar/releases/download/v1.1/philon-radar-1.1.0-macos-x64.tar.gz) | [VSIX](https://github.com/phil-on1407/dependency-radar/releases/download/v1.1/philon-radar-1.1.0-darwin-x64.vsix) |
+| Windows · x64 | [Setup EXE](https://github.com/phil-on1407/dependency-radar/releases/download/v1.1/philon-radar-desktop-1.1.0-windows-x64.exe) · [MSI](https://github.com/phil-on1407/dependency-radar/releases/download/v1.1/philon-radar-desktop-1.1.0-windows-x64.msi) | [ZIP](https://github.com/phil-on1407/dependency-radar/releases/download/v1.1/philon-radar-1.1.0-windows-x64.zip) | [VSIX](https://github.com/phil-on1407/dependency-radar/releases/download/v1.1/philon-radar-1.1.0-win32-x64.vsix) |
+| Linux · x64 | [DEB](https://github.com/phil-on1407/dependency-radar/releases/download/v1.1/philon-radar-desktop-1.1.0-linux-x64.deb) · [AppImage](https://github.com/phil-on1407/dependency-radar/releases/download/v1.1/philon-radar-desktop-1.1.0-linux-x64.AppImage) | [TAR.GZ](https://github.com/phil-on1407/dependency-radar/releases/download/v1.1/philon-radar-1.1.0-linux-x64.tar.gz) | [VSIX](https://github.com/phil-on1407/dependency-radar/releases/download/v1.1/philon-radar-1.1.0-linux-x64.vsix) |
 
-[Release notes and all downloads](https://github.com/phil-on1407/dependency-radar/releases/tag/v1.0) · [SHA256SUMS](https://github.com/phil-on1407/dependency-radar/releases/download/v1.0/SHA256SUMS)
+[Release notes and all downloads](https://github.com/phil-on1407/dependency-radar/releases/tag/v1.1) · [SHA256SUMS](https://github.com/phil-on1407/dependency-radar/releases/download/v1.1/SHA256SUMS)
 
 **Signing status** — The macOS app is ad hoc signed and has no Apple notarization. Windows packages have no Authenticode signature. Linux packages and editor extensions are unsigned. If your operating system blocks a download, keep its protections enabled and [build from source](#build-from-source).
 
@@ -33,14 +33,14 @@ Download `SHA256SUMS` from the same release. Compare the SHA-256 value for your 
 
 ```sh
 # macOS
-shasum -a 256 philon-radar-desktop-1.0.0-macos-arm64.dmg
+shasum -a 256 philon-radar-desktop-1.1.0-macos-arm64.dmg
 # Linux
-sha256sum philon-radar-desktop-1.0.0-linux-x64.deb
+sha256sum philon-radar-desktop-1.1.0-linux-x64.deb
 ```
 
 ```powershell
 # Windows PowerShell
-Get-FileHash .\philon-radar-desktop-1.0.0-windows-x64.exe -Algorithm SHA256
+Get-FileHash .\philon-radar-desktop-1.1.0-windows-x64.exe -Algorithm SHA256
 ```
 
 ### Desktop for macOS
@@ -56,14 +56,14 @@ Choose **Setup EXE** for interactive installation or **MSI** for Windows Install
 On Ubuntu 24.04 x64, install the DEB from the download directory.
 
 ```sh
-sudo apt install ./philon-radar-desktop-1.0.0-linux-x64.deb
+sudo apt install ./philon-radar-desktop-1.1.0-linux-x64.deb
 ```
 
 For a portable installation on a compatible x64 distribution, make the AppImage executable and run it.
 
 ```sh
-chmod +x philon-radar-desktop-1.0.0-linux-x64.AppImage
-./philon-radar-desktop-1.0.0-linux-x64.AppImage
+chmod +x philon-radar-desktop-1.1.0-linux-x64.AppImage
+./philon-radar-desktop-1.1.0-linux-x64.AppImage
 ```
 
 ### Install the CLI
@@ -71,7 +71,7 @@ chmod +x philon-radar-desktop-1.0.0-linux-x64.AppImage
 On macOS or Linux, use the matching archive name. This example uses Apple silicon.
 
 ```sh
-bundle=philon-radar-1.0.0-macos-arm64
+bundle=philon-radar-1.1.0-macos-arm64
 tar -xzf "$bundle.tar.gz"
 mkdir -p "$HOME/.local/bin"
 install -m 755 "$bundle/philon-radar" "$HOME/.local/bin/philon-radar"
@@ -79,12 +79,12 @@ export PATH="$HOME/.local/bin:$PATH"
 philon-radar version --json
 ```
 
-On Windows, extract the CLI ZIP, open PowerShell in the folder containing `philon-radar.exe` and run `.\philon-radar.exe version --json`. The version should be `1.0.0` and the protocol major should be `1`.
+On Windows, extract the CLI ZIP, open PowerShell in the folder containing `philon-radar.exe` and run `.\philon-radar.exe version --json`. The version should be `1.1.0` and the protocol major should be `1`.
 
 ### VS Code and Cursor
 
 1. Download the VSIX for the editor host's operating system and CPU.
-2. In the Command Palette, run **Extensions: Install from VSIX...** and select the file. For example, on a Windows x64 host you can also run `code --install-extension philon-radar-1.0.0-win32-x64.vsix`.
+2. In the Command Palette, run **Extensions: Install from VSIX...** and select the file. For example, on a Windows x64 host you can also run `code --install-extension philon-radar-1.1.0-win32-x64.vsix`.
 3. Open a trusted local folder. Run **Dependency Radar: Scan Workspace** and select a folder if the workspace contains several.
 4. Open **Findings & Coverage** in the Dependency Radar sidebar. Check diagnostics for file locations and incomplete evidence.
 

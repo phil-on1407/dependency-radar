@@ -1,10 +1,19 @@
-# Release status · 2026-12-20
+# Release status · 2026-12-31
 
-## Unreleased source checks · 2026-12-31
+## v1.1 · 1.1.0
 
-| Change | Local evidence | Remaining checks |
-|---|---|---|
-| [Mixed offline feeds](../context/progress/57.json) | macOS arm64 workspace build, CLI subprocesses, Rust desktop command tests and [isolated web UI review](design/REVIEW-LOG.md) | Native WebView checks on macOS, Windows and Linux. No installer packaged or published for this change. |
+The [v1.1 notes](releases/v1.1.md) cover [mixed offline feeds](../context/progress/57.json) and [three P1 workflows](../context/progress/58.json). The [release receipt](../context/progress/59.json) records 159 regular Rust tests, four separately enabled tests and 84 JS/TS tests. Core line coverage reached 86.90%. The worst combined release p95 for 5,000 dependencies on this Apple silicon host was 501.50 ms. See the [UI review](design/REVIEW-LOG.md).
+
+The local arm64 candidate passed ZIP extraction, strict ad hoc signature validation, two isolated launches with a saved snapshot, DMG verification, CLI and VSIX checks and installation and removal in a disposable VS Code 1.151.1 profile. These local checksums identify only the self-builds in `dist-local/aarch64-apple-darwin/`. Use the [published checksum manifest](https://github.com/phil-on1407/dependency-radar/releases/download/v1.1/SHA256SUMS) for hosted builds.
+
+| Local artifact | SHA-256 |
+|---|---|
+| Desktop ZIP | `f4e80d776549356a73b3c619106251a94cc40a31dec16c7d1029c33a667f5f4a` |
+| Desktop DMG | `98c205d6dd7793bfb49da4ef14682ed8bee0bd2f7a01151a5d6ef4f4dfa31b43` |
+| CLI archive | `5fd4445abada48188226192b8a563b28fc306c7d3423369a0a1c46d936bb943b` |
+| VSIX | `f9cd2c316e9e17e8ba6a585758816effe0739ddc9c796fcb09bd2aaad429fbdc` |
+
+Publication requires the matching main smoke run and all 16 verified packages. The tag job checks the remote digests before publishing. Developer ID, notarization and Authenticode remain unavailable. Native interactive checks on other operating systems, Cursor, screen readers and live AI providers remain outside the verified scope.
 
 ## v1.0 · 1.0.0
 
