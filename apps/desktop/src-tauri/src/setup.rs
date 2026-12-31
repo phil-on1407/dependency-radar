@@ -372,6 +372,20 @@ mod tests {
         assert_eq!(checked.plan.releases[0].compatibility,philon_radar_core::planner::Compatibility::Blocked);
         assert!(checked.recommended.is_empty());
         assert!(view(None).unwrap().checked_at.is_some());
+        let other = doc.to_string().replace("\"npm\"", "\"RubyGems\"")
+            .replace("GHSA-0000-0000-0001", "GHSA-0000-0000-0002");
+        std::fs::write(&feed, other).unwrap();
+        let ruby = philon_radar_engine::index_action(&index, "preview", Some(&feed), None).unwrap();
+        philon_radar_engine::index_action(&index, "import", Some(&feed), Some(&ruby[0].sha256)).unwrap();
+        assert!(view(None).unwrap().checked_at.is_some());
+        assert_eq!(view(Some(checked.keys.clone())).unwrap().checks["1.2.4"],
+            philon_radar_core::CandidateRecheckStatus::CleanVerified);
+        std::fs::write(&feed, doc.to_string().replace("1.2.4", "1.2.5")).unwrap();
+        let newer = philon_radar_engine::index_action(&index, "preview", Some(&feed), None).unwrap();
+        philon_radar_engine::index_action(&index, "import", Some(&feed), Some(&newer[0].sha256)).unwrap();
+        assert!(view(None).unwrap().checked_at.is_none());
+        assert!(matches!(view(Some(checked.keys)).unwrap().checks["1.2.4"],
+            philon_radar_core::CandidateRecheckStatus::HasOtherAdvisories { .. }));
         philon_radar_engine::index_action(&index,"clear",None,None).unwrap();
         assert!(view(None).unwrap().checked_at.is_none());
         assert!(philon_radar_engine::portfolio::consent(

@@ -469,8 +469,8 @@ fn run(cli: Cli) -> Result<u8, String> {
                 storage: storage.as_mut(),
                 cancel: &cancel,
             };
-            let envelope=match index{
-                Some(db)=>philon_radar_engine::scan::scan_with_index(options,&db),
+            let envelope=match index.as_deref(){
+                Some(db)=>philon_radar_engine::scan::scan_with_index(options,db),
                 None=>run_repository_scan(options),
             }.map_err(|e|e.to_string())?;
 
@@ -494,6 +494,12 @@ fn run(cli: Cli) -> Result<u8, String> {
                         envelope.coverage.failed_count
                     )
                     .map_err(|e| e.to_string())?;
+                    if index.is_some() {
+                        for source in &envelope.coverage.sources {
+                            writeln!(out, "{} · {:?}", source.display_name, source.freshness)
+                                .map_err(|e| e.to_string())?;
+                        }
+                    }
                     for issue in &envelope.issues {
                         writeln!(out, "{}: {}", issue.code, issue.message).map_err(|e| e.to_string())?;
                     }

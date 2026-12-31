@@ -382,6 +382,29 @@ function testScan(id:DemoCaseId):ProtocolEnvelope<ScanReport>{
   }}};
 }
 
+it("counts a stale lookup once and shows its offline source in coverage", async()=>{
+  vi.mocked(invoke).mockResolvedValue([]);
+  const env=testScan("B");
+  const scan={...env,status:"incomplete" as const,coverage:{...env.coverage,
+    complete:false,checkedCount:1,failedCount:1,staleCount:1,excludedCount:0,
+    entries:[...env.coverage.entries.slice(0,1),{queryKey:"RubyGems/mini-util@1.2.3",ecosystem:"RubyGems",packageName:"mini-util",
+      status:"stale" as const,reason:"Offline index is older than seven days.",retryable:false}],
+    sources:[{sourceId:"offline-osv/RubyGems",displayName:"Offline OSV · RubyGems",freshness:"stale" as const,isSample:false}],
+  }};
+  render(<App bridge={{
+    getAppInfo:async()=>({brand:DEFAULT_BRAND,version:"1.0.0",protocolMajor:1,protocolSchemaVersion:"1.0.0",localOnlyDefault:true}),
+    prepareProject:ready("test-project"),scanPrepared:async()=>scan,
+  }}/>);
+  fireEvent.click(screen.getByRole("button",{name:"Open project"}));
+  fireEvent.change(screen.getByLabelText("Local repository path"),{target:{value:"/test/mixed"}});
+  fireEvent.click(screen.getByRole("button",{name:"Add folder"}));
+  fireEvent.click(await screen.findByRole("button",{name:"Scan"}));
+  fireEvent.click(await screen.findByRole("button",{name:"Unchecked 1"}));
+  expect(screen.getByRole("button",{name:"Unresolved (1)"})).toHaveAttribute("aria-expanded","true");
+  expect(screen.getByText(/Offline OSV · RubyGems · stale/)).toBeTruthy();
+  expect(screen.getByText(/older than seven days/)).toBeTruthy();
+});
+
 async function openTestProject(refreshProject?: DesktopBridge["refreshProject"]){
   const bridge:DesktopBridge={
     getAppInfo:async()=>({brand:DEFAULT_BRAND,version:"0.1.0",protocolMajor:1,protocolSchemaVersion:"1.0.0",localOnlyDefault:true}),

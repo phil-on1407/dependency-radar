@@ -109,6 +109,26 @@ impl AdvisoryLookup for CapturingLookup {
 }
 
 #[test]
+fn offline_index_rejects_a_second_client_before_any_query() {
+    let repo = TempRepo::new("CANARY_SECRET_PATH_index");
+    let capture = CapturingLookup::default();
+    let index = tempfile::tempdir().unwrap();
+    let result = philon_radar_engine::scan::scan_with_index(RepositoryScanOptions {
+        root: &repo.0,
+        mode: ScanMode::OfflineIndex,
+        check_installed: false,
+        destination: OSV_API_DESTINATION,
+        consent_policy: None,
+        lookup: Some(&capture),
+        storage: None,
+        cancel: &CancellationFlag::new(),
+    }, &index.path().join("osv.sqlite3"));
+    assert!(result.unwrap_err().to_string().contains("without a second source"));
+    assert!(capture.captured.borrow().is_empty());
+    assert!(capture.details.borrow().is_empty());
+}
+
+#[test]
 fn local_only_scan_reports_not_checked_and_zero_egress() {
     let repo = TempRepo::new("CANARY_SECRET_PATH_local");
     repo.write("package.json", r#"{"name":"temp-app","version":"1.0.0"}"#);

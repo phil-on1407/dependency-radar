@@ -336,6 +336,10 @@
 .scan-setup pre { white-space:pre-wrap; padding:12px; border:1px solid var(--radar-border); border-radius:6px; background:var(--radar-surface); }
 .scan-setup small { color:var(--radar-subtle); }
 .scan-setup [role=alert] { color:var(--radar-warning); }
+@media (max-height:700px) {
+  .scan-setup { margin:0 auto; gap:6px; padding:10px 14px; }
+  .scan-setup .v2-table :is(th,td) { padding-block:4px; }
+}
 
 .upgrade-review { display:grid; gap:14px; max-width:980px; overflow-wrap:anywhere; }
 .upgrade-review .v2-panel { padding:16px; }

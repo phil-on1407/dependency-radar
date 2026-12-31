@@ -1,12 +1,24 @@
 # Dependency Radar status
 
+## Source review · 2026-12-31
+
+The [offline index follow-up](../context/progress/57.json) fixes a mixed-project scan that returned incomplete coverage even after both feeds were imported. Desktop and CLI now select the last import per ecosystem. Scan setup previews which public versions have current data. The packaged v1.0 downloads are unchanged.
+
+### Suggested next improvements
+
+1. **Manage one feed at a time.** Settings can clear the entire index. Add a scoped removal preview that lists the affected ecosystem and generations, then verify the remaining ecosystems after restart.
+2. **Use a reviewed offline index in the editor.** The desktop and CLI support local OSV files. Give trusted VS Code workspaces a user-selected external index and show partial coverage alongside findings. Keep the path outside workspace-controlled settings.
+3. **Explain failed checks directly from Overview.** A zero-coverage result currently links to Dependencies. Show the affected versions and the recovery action for missing data, stale feeds or pending approval in the coverage section.
+
+## Historical build 9 review
+
 Reviewed 2026-12-20. The local desktop candidate is version 0.1.0 build 9, built from [8b18d01](https://github.com/phil-on1407/dependency-radar/commit/8b18d01167726a36ba99a9353c8387389a8ea6c0).
 
 **Version 1.0.0** has a [dedicated GitHub release](https://github.com/phil-on1407/dependency-radar/releases/tag/v1.0). The following local evaluation describes its build 9 predecessor. The P0, P1 and P2 changes are implemented. The [release matrix](RELEASE-MATRIX.md) records completed checks and external sign-off still needed.
 
 ## What the numbers mean
 
-- **56 of 56** [planned steps](../context/plan.json) have closed work records. No numbered step is active. Each record can include limitations.
+- **56 of 56** original [planned steps](../context/plan.json) have closed work records. Each record can include limitations.
 - **12 of 12** original [audit defects](../PROJECT_AUDIT.md) have recorded fixes. All five follow-up groups have implementation evidence. This count covers that audit only.
 - **230 tests passed locally** for build 9, comprising 153 Rust and 77 JS/TS tests. Four opt-in tests are excluded from the offline run. The live target and isolated pasteboard checks passed separately. Strict Clippy, schema, type, lint and web build checks passed.
 - **All three hosted smoke jobs** passed on the [previous build 8 commit](https://github.com/phil-on1407/dependency-radar/actions/runs/50564189276), including the Windows CLI handshake. See the [current smoke runs](https://github.com/phil-on1407/dependency-radar/actions/workflows/ci-smoke.yml) and [unsigned installer checks](https://github.com/phil-on1407/dependency-radar/actions/workflows/release-packages.yml) for subsequent commits.
@@ -54,7 +66,7 @@ The [feature matrix](PARITY.md) classifies each step within the documented scope
 
 ## Boundaries to preserve
 
-The desktop uses real projects with explicit OSV or offline index selection. Sample scenarios belong to isolated tests and CLI diagnostics. The scanner does not run scanned projects or modify their dependencies. The [supported format profiles](SUPPORT.md) explain why Go may need a build list, JVM projects may need a saved graph and an unverified registry or missing path must stay unknown. The offline index has one active ecosystem. Treat these as evidence limits when interpreting results.
+The desktop uses real projects with explicit OSV or offline index selection. Sample scenarios belong to isolated tests and CLI diagnostics. The scanner does not run scanned projects or modify their dependencies. The [supported format profiles](SUPPORT.md) explain why Go may need a build list, JVM projects may need a saved graph and an unverified registry or missing path must stay unknown. Build 9 and the v1.0 downloads use one active ecosystem. Treat these as evidence limits when interpreting results.
 
 ## Review evidence
 

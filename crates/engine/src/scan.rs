@@ -426,6 +426,7 @@ fn scan_source(
     let mut findings: Vec<Finding> = Vec::new();
     let mut checked_count = 0u64;
     let mut failed_count = 0u64;
+    let mut stale_count = 0u64;
     let mut excluded_count = 0u64;
     let mut not_requested_count = 0u64;
     let inventory_gaps = issues.iter().filter(|i| {
@@ -445,11 +446,6 @@ fn scan_source(
         path_lower_bound = true;
     }
 
-    let local_index = if let Some(path) = index_path {
-        report(ProgressStage::QueryingAdvisories, 0, None, "Opening the offline advisory index");
-        Some(crate::offline::Index::open(path).and_then(|db| db.load(Utc::now().timestamp())).map_err(EngineError::Lookup)?)
-    } else { None };
-    let index = local_index.as_ref();
     let dest = if opts.destination.is_empty() {
         OSV_API_DESTINATION
     } else {
@@ -489,7 +485,7 @@ fn scan_source(
         });
     } else {
         // Enforce backend consent allowlist strictly before ANY outbound lookup call.
-        let local_policy = if index.is_some() {
+        let local_policy = if index_path.is_some() {
             let preview=philon_radar_core::build_outbound_preview(dest,&inventory.occurrences,None).map_err(|e|EngineError::Lookup(e.to_string()))?;
             Some(ProjectConsentPolicy{project_key:project_key.clone(),destination:dest.into(),duration:philon_radar_core::ConsentDuration::OneTime,approved_keys:preview.candidate_public_keys.into_iter().collect(),revoked:false})
         }else{None};
@@ -535,6 +531,13 @@ fn scan_source(
             });
         }
 
+        let local_index = if let Some(path) = index_path {
+            report(ProgressStage::QueryingAdvisories, 0, None, "Opening the offline advisory index");
+            Some(crate::offline::Index::open(path)
+                .and_then(|mut db| db.load_for(Utc::now().timestamp(), &decision.authorized_keys, opts.cancel))
+                .map_err(EngineError::Lookup)?)
+        } else { None };
+        let index = local_index.as_ref();
         if let Some(lookup) = index.map(|i|i as &dyn AdvisoryLookup).or(opts.lookup) {
             if !decision.authorized_keys.is_empty() {
                 let total = decision.authorized_keys.len();
@@ -604,6 +607,11 @@ fn scan_source(
                         active.push(id);
                     }
                     let failed = entry.status == LookupCoverageStatus::Failed;
+                    if failed && index.and_then(|i| i.sources.get(&key.ecosystem))
+                        .is_some_and(|s| s.freshness == SourceFreshness::Stale) {
+                        entry.status = LookupCoverageStatus::Stale;
+                        stale_count += 1;
+                    }
                     if failed { failed_count += 1; } else { checked_count += 1; }
                     coverage_entries.push(entry);
                     if active.is_empty() && !failed { continue; }
@@ -692,7 +700,13 @@ fn scan_source(
                     });
                 }
             }
-            sources.push(lookup.source_status());
+            if let Some(index) = local_index {
+                sources.extend(index.sources.into_values());
+            } else {
+                let status = lookup.source_status();
+                if status.freshness == SourceFreshness::Stale { stale_count = failed_count; }
+                sources.push(status);
+            }
         } else {
             // Live OSV client is wired in step 13; never fall back to demo fixtures.
             sources.push(SourceStatus {
@@ -769,7 +783,7 @@ fn scan_source(
             unresolved_count,
             unsupported_count: preview.unsupported_files.len() as u64 + unsupported_versions,
             excluded_count,
-            stale_count: if sources.iter().any(|s|s.freshness==SourceFreshness::Stale){failed_count}else{0},
+            stale_count,
             not_requested_count,
             complete,
             entries: coverage_entries,

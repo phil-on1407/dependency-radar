@@ -4,6 +4,8 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { expect, it, vi } from "vitest";
 import { invoke } from "@tauri-apps/api/core";
 import { Portfolio, useProjectTree } from "./views/Portfolio.js";
+import { OfflineIndex } from "./views/OfflineIndex.js";
+import { ScanSetup } from "./views/ScanSetup.js";
 
 function ProjectList({onOpen=vi.fn()}:{onOpen?:(key:string)=>void}){
   const branch=useProjectTree();
@@ -118,11 +120,48 @@ it("distinguishes unchecked, incomplete and fully checked projects in rows and t
   expect(screen.getByText(/0 distinct advisories/)).toBeTruthy();
 });
 
+const feeds=[
+  {ecosystem:"RubyGems",active:true,stale:true,source:"OSV",generated:"2026-12-01T00:00:00Z",records:5},
+  {ecosystem:"npm",active:true,stale:false,source:"OSV",generated:"2026-12-28T00:00:00Z",records:7},
+  {ecosystem:"RubyGems",active:false,stale:false,source:"OSV",generated:"2026-12-26T00:00:00Z",records:6},
+];
+
+it("shows the active feed for each ecosystem separately from previous imports",async()=>{
+  vi.mocked(invoke).mockReset().mockResolvedValue(feeds);
+  render(<OfflineIndex/>);
+  fireEvent.click(screen.getByRole("button",{name:"Index history"}));
+  expect(await screen.findByText(/RubyGems · Active · Stale/)).toBeTruthy();
+  expect(screen.getByText(/npm · Active · Current/)).toBeTruthy();
+  expect(screen.getByText(/RubyGems · Previous/)).toBeTruthy();
+  expect(screen.getByRole("button",{name:"Delete index"})).toBeTruthy();
+});
+
+it("keeps empty or inaccessible offline data separate from an online approval",async()=>{
+  const scan=vi.fn(),onMode=vi.fn();
+  const project={id:"empty",key:"local",name:"web",files:[],github:false,
+    keys:["npm/@scope/example@1.0.0"],excluded:0,dependencies:1,issues:[]};
+  const api=vi.mocked(invoke).mockReset().mockResolvedValueOnce([]).mockRejectedValueOnce("Unavailable");
+  const setup=<ScanSetup project={project} mode="offline_index" onMode={onMode} onScan={scan}
+    installed={false} onInstalled={vi.fn()} onSettings={vi.fn()} onBack={vi.fn()}/>;
+  const view=render(setup);
+  expect(screen.getByText("Checking local feeds…")).toBeTruthy();
+  expect(await screen.findByRole("row",{name:/npm 1 Missing/})).toBeTruthy();
+  expect(screen.getByRole("button",{name:"Scan"})).toBeDisabled();
+  view.unmount();
+  render(setup);
+  expect(await screen.findByText(/Index unavailable/)).toBeTruthy();
+  expect(screen.getByRole("button",{name:"Scan"})).toBeDisabled();
+  expect(onMode).not.toHaveBeenCalled();
+  expect(scan).not.toHaveBeenCalled();
+  expect(api.mock.calls).toEqual([["offline_index",{operation:"status"}],["offline_index",{operation:"status"}]]);
+});
+
 it("adds before mode selection, then sends only the scan selection to the prepared project",async()=>{
-  const preview={id:"id",key:"repo",name:"web",files:["package-lock.json"],github:false,keys:["npm/mini-util@1.2.3"],excluded:0,dependencies:1,issues:[]};
+  const preview={id:"id",key:"repo",name:"web",files:["package-lock.json"],github:false,
+    keys:["npm/mini-util@1.2.3","RubyGems/mini-util@1.2.3","PyPI/demo@1.0.0"],excluded:0,dependencies:3,issues:[]};
   const prepareProject=vi.fn().mockResolvedValue(preview);
   const scanPrepared=vi.fn().mockRejectedValue(new Error("Stopped before sending"));
-  vi.mocked(invoke).mockReset().mockResolvedValue([]);
+  vi.mocked(invoke).mockReset().mockImplementation(async(cmd)=>cmd==="offline_index"?feeds:[]);
   render(<App bridge={{getAppInfo:async()=>({brand:DEFAULT_BRAND,version:"0.1.0",protocolMajor:1,
     protocolSchemaVersion:"1.0.0",localOnlyDefault:true}),prepareProject,scanPrepared}}/>);
   expect(screen.queryByLabelText("Scan mode")).toBeNull();
@@ -135,12 +174,24 @@ it("adds before mode selection, then sends only the scan selection to the prepar
   expect(scanPrepared).not.toHaveBeenCalled();
   expect(screen.queryByRole("option",{name:/local only/i})).toBeNull();
   expect(mode).toHaveValue("authorized_online");
-  expect(screen.getByText("npm/mini-util@1.2.3")).toBeTruthy();
+  expect(screen.getByText(/npm\/mini-util@1.2.3/)).toBeTruthy();
   fireEvent.change(mode,{target:{value:"offline_index"}});
-  expect(screen.queryByText("npm/mini-util@1.2.3")).toBeNull();
+  expect(screen.queryByText(/npm\/mini-util@1.2.3/)).toBeNull();
+  expect(await screen.findByText(/Current feeds cover 1 of 3 public versions/)).toBeTruthy();
+  expect(screen.getByRole("row",{name:/npm 1 Current/})).toBeTruthy();
+  expect(screen.getByRole("row",{name:/RubyGems 1 Stale/})).toBeTruthy();
+  expect(screen.getByRole("row",{name:/PyPI 1 Missing/})).toBeTruthy();
+  expect(invoke).toHaveBeenCalledWith("offline_index",{operation:"status"});
+  fireEvent.click(screen.getByRole("checkbox",{name:/Check installed npm/}));
+  fireEvent.click(screen.getByRole("button",{name:"Manage feeds"}));
+  expect(await screen.findByText("Offline advisory index")).toBeTruthy();
+  fireEvent.click(screen.getByRole("button",{name:"Overview"}));
+  expect(await screen.findByLabelText("Scan mode")).toHaveValue("offline_index");
+  await screen.findByText(/Current feeds cover 1 of 3 public versions/);
   fireEvent.click(screen.getByRole("button",{name:"Scan"}));
   expect(await screen.findByText("Stopped before sending")).toBeTruthy();
   expect(scanPrepared.mock.calls[0]?.[1]).toBe("offline_index");
+  expect(scanPrepared.mock.calls[0]?.[2]).toBe(true);
 });
 
 it("requires a separate click per public catalog and keeps previous data after failure",async()=>{

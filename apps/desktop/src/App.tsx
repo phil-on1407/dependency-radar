@@ -382,6 +382,7 @@ export function App({ bridge = tauriBridge }: AppProps) {
       setScanEnvelope(null);
       setCheckInstalled(false);
       setPrepared(preview);
+      if(preview.key!==activeProjectKey)setScanMode("authorized_online");
       setActiveNav("overview");
       setAnnouncement("Project ready. Choose a scan mode.");
       void refreshProjects();
@@ -392,7 +393,7 @@ export function App({ bridge = tauriBridge }: AppProps) {
     }
   }
 
-  async function runScan(target:{key:string;name:string;setup?:{preview:PreparedProject;mode:ScanModeKey;installed:boolean}}, scheduledScan?:string) {
+  async function runScan(target:{key:string;name:string;setup?:PreparedProject}, scheduledScan?:string) {
     if (scanning) return;
     const gen = ++requestGenRef.current;
     const jobId = crypto.randomUUID();
@@ -412,14 +413,13 @@ export function App({ bridge = tauriBridge }: AppProps) {
     setAnnouncement("Starting repository scan.");
     try {
       const env = target.setup
-        ? await bridge.scanPrepared?.(target.setup.preview,target.setup.mode,target.setup.installed,jobId,onProgress)
+        ? await bridge.scanPrepared?.(target.setup,scanMode,checkInstalled,jobId,onProgress)
         : await bridge.refreshProject?.(target.key,jobId,onProgress,checkInstalled,scheduledScan);
       if (gen !== requestGenRef.current) return;
       if (!env) throw new Error("Open the native desktop app to scan a local folder.");
       if (env.status === "canceled") return;
       if (env.status === "failed" || (scanId && env.scanId !== scanId)) throw new Error("Scan failed. Reopen the selected folder.");
       assertRealScan(env,target.key);
-      if(target.setup)setCheckInstalled(target.setup.installed);
       setPrepared(undefined);
       const scan = env.payload.scan;
       setActiveProjectName(target.name || scan.projectName);
@@ -689,8 +689,10 @@ export function App({ bridge = tauriBridge }: AppProps) {
       </div>;
     }
     if(prepared && !["portfolio","settings","credits"].includes(activeNav)) {
-      return <ScanSetup key={prepared.id} project={prepared}
-        onScan={(mode,installed)=>void runScan({key:prepared.key,name:prepared.name,setup:{preview:prepared,mode,installed}})}
+      return <ScanSetup key={prepared.id} project={prepared} mode={scanMode} onMode={setScanMode}
+        installed={checkInstalled} onInstalled={setCheckInstalled}
+        onSettings={()=>setActiveNav("settings")}
+        onScan={()=>void runScan({key:prepared.key,name:prepared.name,setup:prepared})}
         onBack={()=>{setPrepared(undefined);setProjectError(null);setActiveNav("portfolio");}}/>;
     }
 

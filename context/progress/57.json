@@ -1,0 +1,52 @@
+{
+  "id": "57",
+  "status": "done",
+  "summary": "Desktop and CLI now check mixed projects against the last local OSV import per ecosystem. Feed history, expiry, coverage and offline target checks are scoped to the ecosystem. Desktop setup previews current, stale and missing feeds and retains the selected options across Settings. Fixed double counting of stale lookups. The v1.0 downloads are unchanged.",
+  "changed": [
+    "CHANGELOG.md",
+    "README.md",
+    "apps/desktop/src-tauri/src/setup.rs",
+    "apps/desktop/src-tauri/src/upgrades.rs",
+    "apps/desktop/src/App.tsx",
+    "apps/desktop/src/DemoWorkflow.test.tsx",
+    "apps/desktop/src/Portfolio.test.tsx",
+    "apps/desktop/src/styles/v2.css",
+    "apps/desktop/src/views/OfflineIndex.tsx",
+    "apps/desktop/src/views/OverviewView.tsx",
+    "apps/desktop/src/views/ScanSetup.tsx",
+    "apps/desktop/src/views/SecurityOverview.tsx",
+    "context/DECISIONS.md",
+    "context/plan.json",
+    "context/progress/57.json",
+    "crates/advisory/src/offline.rs",
+    "crates/advisory/tests/index.rs",
+    "crates/cli/src/main.rs",
+    "crates/cli/tests/production_cli.rs",
+    "crates/engine/src/scan.rs",
+    "crates/engine/tests/scan_consent.rs",
+    "docs/CONTRACTS.md",
+    "docs/PARITY.md",
+    "docs/PRIVACY.md",
+    "docs/RELEASE-MATRIX.md",
+    "docs/STATUS.md",
+    "docs/SUPPORT.md",
+    "docs/design/REVIEW-LOG.md",
+    "prompts/57-offline-ecosystems.md",
+    "prompts/INDEX.md"
+  ],
+  "checks": [
+    "macOS arm64. Before the fix, mixed_offline_feeds returned 3 instead of 0 after both imports, a fourth RubyGems import evicted npm, and an unrelated import invalidated the desktop upgrade check. Desktop regression tests failed for missing coverage and history labels.",
+    "Focused cargo test --locked --offline runs passed for philon-radar-advisory --test index, philon-radar-cli --test production_cli mixed_offline_feeds, philon-radar-desktop --lib scan_matches_a_dated_index and philon-radar-engine --test scan_consent offline_index_rejects. Checked same-name packages, stale and absent feeds, partial results, error isolation, budget rollback and rejection of a second client.",
+    "cargo test --locked --offline --workspace passed 157 tests. Four opt-in tests skipped. Strict cargo clippy --locked --offline --workspace --all-targets -- -D warnings passed after adding the installed stable toolchain bin directory to the command PATH. cargo build --locked --offline --workspace and pnpm check:contracts passed.",
+    "pnpm --filter @philon-radar/desktop test src/Portfolio.test.tsx src/DemoWorkflow.test.tsx passed 24 tests. pnpm typecheck, pnpm lint:js, pnpm build:web and pnpm test:js passed. 66 desktop, 10 editor and 4 contracts tests.",
+    "Local CLI smoke in a temporary Unicode directory with two synthetic feeds and v1.0-shaped SQLite metadata without the active flag. Both findings and digests matched. Scanning left stored metadata unchanged. Damaged bytes were rejected and logical clear removed both ecosystems.",
+    "Production web build with local CLI status and synthetic bridge in isolated Chrome. Keyboard setup, history, selection preservation and overflow checks passed at 1280x800 light, 800x600 dark, 1440x900 dark and 640x480 light. No external page requests. Captures in .local-review/step-57. See docs/design/REVIEW-LOG.md.",
+    "node tools/test-flow.mjs, node tools/flow.mjs check and git diff --check passed."
+  ],
+  "gaps": [
+    "The editor has no offline index selection. Protocol v1 cannot disambiguate conflicting advisory IDs across relevant feeds. Such a scan stops with an explicit error.",
+    "No live GitHub, OSV, catalog or macOS pasteboard tests. The new UI was checked with a simulated bridge. Native WebViews, screen readers, Windows and Linux remain unverified for this change. No package, tag or release produced."
+  ],
+  "next": "For a follow-up, scope removal to one ecosystem in crates/advisory/src/offline.rs and Settings. First test that clearing one feed preserves another digest after restart. See docs/STATUS.md. Keep the v1.0 release verification and platform gates separate.",
+  "blocker": ""
+}

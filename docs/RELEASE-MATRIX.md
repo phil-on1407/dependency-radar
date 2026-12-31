@@ -1,5 +1,11 @@
 # Release status · 2026-12-20
 
+## Unreleased source checks · 2026-12-31
+
+| Change | Local evidence | Remaining checks |
+|---|---|---|
+| [Mixed offline feeds](../context/progress/57.json) | macOS arm64 workspace build, CLI subprocesses, Rust desktop command tests and [isolated web UI review](design/REVIEW-LOG.md) | Native WebView checks on macOS, Windows and Linux. No installer packaged or published for this change. |
+
 ## v1.0 · 1.0.0
 
 The [public release](https://github.com/phil-on1407/dependency-radar/releases/tag/v1.0) provides desktop installers, standalone CLI archives and platform-specific VSIX files for both Mac architectures, Windows x64 and Linux x64. Use the [release checksum list](https://github.com/phil-on1407/dependency-radar/releases/download/v1.0/SHA256SUMS) for those downloads. Earlier checksums below apply only to historical builds.

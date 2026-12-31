@@ -50,7 +50,7 @@ export function OverviewView({
   const gapItems = gapFilter === "all" ? [] : coverage.entries.filter(e =>
     gapFilter === "excluded" ? e.status === "excluded" : ["unresolved","failed","stale","unsupported"].includes(e.status));
   const gapIssues = gapFilter === "unresolved" ? envelope.issues.filter(i=>i.level==="error") : [];
-  const unresolvedTotal = coverage.unresolvedCount + coverage.failedCount + coverage.staleCount + coverage.unsupportedCount;
+  const unresolvedTotal = coverage.unresolvedCount + coverage.failedCount + coverage.unsupportedCount;
   const openGaps = () => {
     setGapFilter(unresolvedTotal > 0 ? "unresolved" : "excluded");
     gaps.current?.scrollIntoView?.({block:"nearest"});
@@ -58,7 +58,7 @@ export function OverviewView({
   const zeroChecked = coverage.checkedCount === 0;
   const isIncomplete = !coverage.complete || zeroChecked;
   const freshnessLabels = coverage.sources
-    .map((s) => `${s.sourceId}: ${s.freshness}`)
+    .map((s) => s.sourceId.startsWith("offline-osv/") ? `${s.displayName} · ${s.freshness}` : `${s.sourceId}: ${s.freshness}`)
     .join(" · ");
 
   return (

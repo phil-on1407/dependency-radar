@@ -39,6 +39,68 @@ impl Drop for TempDir {
 }
 
 #[test]
+fn mixed_offline_feeds_keep_independent_matches_and_freshness() {
+    let repo = TempDir::new("mixed");
+    repo.write("package-lock.json", include_str!("../../../fixtures/npm/v2-no-double-count/package-lock.json"));
+    repo.write("Gemfile.lock", "GEM\n  remote: https://rubygems.org/\n  specs:\n    mini-util (1.2.3)\n\nPLATFORMS\n  ruby\n\nDEPENDENCIES\n  mini-util\n");
+    let ext = TempDir::new("feeds");
+    let db = ext.0.join("index.sqlite3");
+    let import = |ecosystem: &str, id: &str, age: i64| {
+        let generated = (chrono::Utc::now() - chrono::Duration::days(age)).to_rfc3339();
+        let feed = serde_json::json!({
+            "source":"OSV", "ecosystem":ecosystem, "generated":generated,
+            "license":"Synthetic", "complete":true, "records":[{
+                "id":id, "modified":generated,
+                "affected":[{"package":{"ecosystem":ecosystem,"name":"mini-util"},"versions":["1.2.3"]}]
+            }]
+        });
+        let path = ext.write("feed.json", &feed.to_string());
+        let digest = philon_radar_engine::index_action(&db, "preview", Some(&path), None).unwrap().remove(0).sha256;
+        let output = Command::new(bin_path()).args(["index", "import", "--db"]).arg(&db)
+            .arg("--input").arg(path).args(["--sha256", &digest]).output().unwrap();
+        assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+        digest
+    };
+    let scan = |code: i32| {
+        let output = Command::new(bin_path()).args(["scan", "--path"]).arg(&repo.0)
+            .args(["--mode", "offline-index", "--index"]).arg(&db).args(["--format", "json"]).output().unwrap();
+        assert_eq!(output.status.code(), Some(code), "{}", String::from_utf8_lossy(&output.stderr));
+        serde_json::from_slice::<Value>(&output.stdout).unwrap()
+    };
+    let npm = import("npm", "GHSA-0000-0000-0001", 0);
+    let missing = scan(3);
+    assert_eq!(missing["coverage"]["checkedCount"], 1);
+    assert_eq!(missing["coverage"]["failedCount"], 1);
+    assert_eq!(missing["coverage"]["staleCount"], 0);
+    assert!(missing["coverage"]["sources"].as_array().unwrap().iter()
+        .any(|s| s["sourceId"]=="offline-osv/RubyGems" && s["freshness"]=="unavailable"));
+    let ruby = import("RubyGems", "GHSA-0000-0000-0002", 0);
+    let both = scan(0);
+    assert_eq!(both["coverage"]["checkedCount"], 2);
+    assert_eq!(both["payload"]["counts"]["advisoryGroups"], 2);
+    let sources = both["coverage"]["sources"].as_array().unwrap();
+    assert_eq!(sources.len(), 2);
+    for (eco, digest, id) in [("npm", npm, "GHSA-0000-0000-0001"), ("RubyGems", ruby, "GHSA-0000-0000-0002")] {
+        assert!(sources.iter().any(|s| s["sourceId"] == format!("offline-osv/{eco}") && s["revision"] == digest));
+        assert!(both["payload"]["findings"].as_array().unwrap().iter()
+            .any(|f| f["ecosystem"] == eco && f["advisoryId"] == id));
+    }
+    import("npm", "GHSA-0000-0000-0003", 8);
+    let partial = scan(3);
+    assert_eq!(partial["coverage"]["denominator"], 2);
+    assert_eq!(partial["coverage"]["checkedCount"], 1);
+    assert_eq!(partial["coverage"]["failedCount"], 1);
+    assert_eq!(partial["coverage"]["staleCount"], 1);
+    assert_eq!(partial["coverage"]["entries"].as_array().unwrap().iter().filter(|e| e["status"]=="stale").count(), 1);
+    assert_eq!(partial["payload"]["findings"][0]["ecosystem"], "RubyGems");
+    assert!(partial["payload"]["counts"]["advisoryGroups"].is_null());
+    let human = Command::new(bin_path()).args(["scan", "--path"]).arg(&repo.0)
+        .args(["--mode", "offline-index", "--index"]).arg(&db).args(["--format", "human"]).output().unwrap();
+    let text = String::from_utf8(human.stdout).unwrap();
+    assert!(text.contains("Offline OSV · RubyGems · Fresh") && text.contains("Offline OSV · npm · Stale"));
+}
+
+#[test]
 fn scans_non_ascii_repo_with_external_consent_offline_dataset_projects_explain_and_sources() {
     let repo = TempDir::new("projet-éàü-日本語");
     repo.write("package.json", r#"{"name":"intl-app","version":"1.0.0"}"#);

@@ -125,7 +125,8 @@ pub(super) fn checked_review(
             )
             .is_ok_and(|feeds| {
                 feeds
-                    .first()
+                    .iter()
+                    .find(|f| f.active && f.ecosystem == plan.ecosystem)
                     .is_some_and(|f| !f.stale && Some(&f.sha256) == result.revision.as_ref())
             }),
             _ => false,
@@ -179,8 +180,8 @@ pub(super) fn evaluate(
             let index = philon_radar_engine::offline::Index::open(
                 state.db_path.with_extension("osv.sqlite3"),
             )?
-            .load(SystemClock.now_epoch_secs())?;
-            result.revision = index.source_status().revision;
+            .load_for(SystemClock.now_epoch_secs(), &keys, cancel)?;
+            result.revision = index.sources.get(&result.plan.ecosystem).and_then(|s| s.revision.clone());
             index.query_keys(&keys)
         }
         _ => return Err("Scan with OSV or an offline index first.".into()),

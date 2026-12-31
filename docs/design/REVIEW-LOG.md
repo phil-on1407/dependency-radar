@@ -53,3 +53,9 @@ Used the supplied overview, network and inspector boards as visual references. A
 The production web bundle ran in Chrome on macOS with an isolated synthetic bridge, no outbound requests and no real credential access. Keyboard Enter opened the saved test project and Settings. Space enabled file watching and requested notification authorization. Simulated denial kept file monitoring enabled, the system box unchecked and the fallback visible. No horizontal overflow occurred in the monitoring section or document. The scale tests used reduced CSS viewports and matching device scale factors. OS scaling, native banners and screen-reader narration remain unverified.
 
 Local review captures under `.local-review/build9/` are excluded from distribution. The tested sizes were 1440 × 900 dark at 100%, 1280 × 800 light at 125%, 1024 × 768 dark at 150%, 800 × 600 light at 100% and 1280 × 960 dark at 200%.
+
+## Step 57 · Offline coverage · 2026-12-31
+
+Tested the production web build in isolated Chrome on macOS arm64 with a synthetic project bridge and local CLI index status. Current npm, stale RubyGems and missing PyPI showed two of four public versions covered. Enter opened Manage feeds, Index history and the active npm details. Returning to Overview preserved offline mode. No external page requests or horizontal overflow were observed. Reducing vertical gaps kept Scan visible at 800 × 600. At 640 × 480, focusing Scan scrolled it into view.
+
+Local captures in `.local-review/step-57/` include setup and settings at 1280 × 800 light, 800 × 600 dark, 1440 × 900 dark and 640 × 480 light. Native WebViews, OS scaling and screen readers remain unverified for this change.

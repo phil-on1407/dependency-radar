@@ -1,5 +1,10 @@
 # Release notes
 
+## Unreleased
+
+- Check mixed projects against one local OSV feed per ecosystem in desktop and CLI. Preview missing or stale feeds before a desktop scan and keep verified results from other ecosystems.
+- Count stale lookups once in Overview. An unrelated feed update no longer invalidates a package's offline target check.
+
 ## [v1.0](https://github.com/phil-on1407/dependency-radar/releases/tag/v1.0)
 
 Dependency Radar 1.0.0 is the first public release. Choose your desktop installer, standalone CLI or editor extension from the [download table](README.md#download-dependency-radar-v10).

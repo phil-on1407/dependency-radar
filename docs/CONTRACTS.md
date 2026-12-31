@@ -35,6 +35,8 @@ The primary severity follows source order. Preserve every supplied vector. When 
 
 For each query key record one of checked, excluded, unsupported, unresolved, stale or failed, plus the exact reason. Retain last-known evidence separately. The lookup denominator includes checked, failed and pending public keys. Track inventory gaps and excluded origins separately. Incomplete pagination preserves known matches with a failed key and partial coverage. Distinguish missing enrichment from a missing primary match. Advisory absence needs successful complete matching. A failed details call keeps the hit pending. Unsupported or missing data is never a verified negative.
 
+Offline scans emit a source per requested ecosystem, such as `offline-osv/npm`. The revision is the reviewed feed digest. Missing sources report unavailable with no revision. Expired feeds mark their keys stale. In protocol v1, `staleCount` is a subset of `failedCount`. Count each failed lookup once in the denominator and in unchecked totals. Historical scans can carry the single `offline-osv` source and failed entries for expired data.
+
 Compare like-for-like identities across scans before comparing locations. Version moves or alias changes must not close an ongoing issue. If the source changed, re-evaluate A and B against a common revision when possible. Separate newly disclosed, withdrawn and changed-scope results. Declare resolved in lockfile only when every relevant path is accounted for and current checks support that conclusion. Preserve installation drift separately.
 
 ## Protocol v1 design

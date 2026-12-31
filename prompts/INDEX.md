@@ -88,3 +88,7 @@ Execute in numeric order. The active receipt or first missing receipt determines
 
 - [55 · Check feature parity and handoff recovery](55-parity.md)
 - [56 · Prepare the release candidate](56-release-candidate.md)
+
+## 11 · Post-release improvements
+
+- [57 · Scan mixed ecosystems with local OSV feeds](57-offline-ecosystems.md)

@@ -82,7 +82,7 @@ export function SecurityOverview({envelope,onPick,onSeeAll,onDependencies,onGaps
     cursor+=count/Math.max(1,open.length)*100;
     return `var(--severity-${levels.indexOf(band)}) ${start}% ${cursor}%`;
   });
-  const unchecked=coverage.unresolvedCount+coverage.failedCount+coverage.notRequestedCount+coverage.excludedCount+coverage.unsupportedCount+coverage.staleCount;
+  const unchecked=coverage.unresolvedCount+coverage.failedCount+coverage.notRequestedCount+coverage.excludedCount+coverage.unsupportedCount;
   const number=(n:number)=>checked?n:n? n+"+" : "—";
   return <>
     <div className="v2-panel metrics">

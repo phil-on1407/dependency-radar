@@ -55,7 +55,7 @@ Each row links the assignment and its evidence record including implementation f
 | [47](../prompts/47-jvm.md) | Support JVM Maven and Gradle | P | P | P | U | Maven declarations and Gradle inventory. Saved graph needed · [evidence](../context/progress/47.json) |
 | [48](../prompts/48-nuget.md) | Support .NET NuGet | W | W | P | U | NuGet locks. Explicit restore assets command only in CLI · [evidence](../context/progress/48.json) |
 | [49](../prompts/49-pub.md) | Support Flutter and Dart | W | W | P | U | Dart inventory. Optional saved graph · [evidence](../context/progress/49.json) |
-| [50](../prompts/50-offline-index.md) | Build an offline advisory index | W | W | – | U | Single active local OSV generation. No hosted download · [evidence](../context/progress/50.json) |
+| [50](../prompts/50-offline-index.md) | Build an offline advisory index | W | W | – | U | One active generation in [v1.0](../context/progress/50.json). The [source follow-up](../context/progress/57.json) supports one per ecosystem. No hosted download. |
 | [51](../prompts/51-sbom.md) | Add SBOM import and export | W | W | – | U | CycloneDX JSON 1.6 restricted profile · [evidence](../context/progress/51.json) |
 | [52](../prompts/52-usage-evidence.md) | Add optional local usage evidence | W | W | – | U | Explicit syntactic JS/TS review. No reachability claim · [evidence](../context/progress/52.json) |
 | [53](../prompts/53-ci.md) | Export SARIF and enforce a CI policy | – | W | – | U | Local SARIF and owner policy · [evidence](../context/progress/53.json) |

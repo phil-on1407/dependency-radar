@@ -1,4 +1,4 @@
-//! Single-ecosystem OSV JSON or one gzip stream. No archive paths are extracted.
+//! One ecosystem per OSV JSON or gzip import. No archive paths are extracted.
 use crate::{
     parse_osv_vuln_json, validate_advisory_id, DetailFetchOutcome, DetailedAdvisoryRecord,
 };
@@ -10,9 +10,25 @@ use philon_radar_local::CancellationFlag;
 use rusqlite::{params, Connection};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
-use std::{collections::BTreeMap, io::Read, path::Path};
+use std::{
+    collections::{BTreeMap, BTreeSet},
+    io::Read,
+    path::Path,
+};
 
 pub const BUDGET: usize = 128 * 1024 * 1024;
+const ECOSYSTEMS: &[&str] = &[
+    "npm",
+    "PyPI",
+    "crates.io",
+    "Packagist",
+    "Go",
+    "Maven",
+    "NuGet",
+    "Pub",
+    "RubyGems",
+];
+const GENERATIONS_PER_ECOSYSTEM: usize = 3;
 type Result<T> = std::result::Result<T, String>;
 #[derive(Deserialize)]
 struct Feed {
@@ -23,7 +39,7 @@ struct Feed {
     complete: bool,
     records: Vec<serde_json::Value>,
 }
-#[derive(Debug, Serialize, Deserialize, Clone)]
+#[derive(Debug, Serialize, Deserialize, Clone, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub struct Preview {
     pub source: String,
@@ -36,6 +52,8 @@ pub struct Preview {
     pub budget: usize,
     pub sha256: String,
     pub stale: bool,
+    #[serde(default)]
+    pub active: bool,
 }
 
 pub fn bytes(path: &Path) -> Result<Vec<u8>> {
@@ -87,18 +105,7 @@ fn decode(data: &[u8], now: i64) -> Result<(Preview, BTreeMap<String, DetailedAd
         || f.records.is_empty()
         || f.records.len() > 20000
         || ts > now + 300
-        || !matches!(
-            f.ecosystem.as_str(),
-            "npm"
-                | "PyPI"
-                | "crates.io"
-                | "Packagist"
-                | "Go"
-                | "Maven"
-                | "NuGet"
-                | "Pub"
-                | "RubyGems"
-        )
+        || !ECOSYSTEMS.contains(&f.ecosystem.as_str())
     {
         return Err("Incomplete, future-dated or unsupported feed.".into());
     }
@@ -142,6 +149,7 @@ fn decode(data: &[u8], now: i64) -> Result<(Preview, BTreeMap<String, DetailedAd
             budget: BUDGET,
             sha256: hex::encode(Sha256::digest(data)),
             stale: now - ts > 7 * 86400,
+            active: false,
         },
         records,
     ))
@@ -180,7 +188,25 @@ impl Index {
             ],
         )
         .map_err(db_error)?;
-        tx.execute("DELETE FROM generations WHERE seq NOT IN (SELECT seq FROM generations ORDER BY seq DESC LIMIT 3)",[]).map_err(db_error)?;
+        // Protect the latest import of each ecosystem before retaining older copies.
+        let rows = generations(&tx, now)?;
+        let mut available = budget.min(BUDGET);
+        for (_, feed) in rows.iter().filter(|(_, f)| f.active) {
+            available = available
+                .checked_sub(feed.bytes)
+                .ok_or("Active feeds exceed the local index budget.")?;
+        }
+        let mut retained = BTreeMap::new();
+        for (seq, feed) in rows.iter().filter(|(_, f)| !f.active) {
+            let count = retained.entry(&feed.ecosystem).or_insert(0);
+            if *count < GENERATIONS_PER_ECOSYSTEM - 1 && feed.bytes <= available {
+                available -= feed.bytes;
+                *count += 1;
+            } else {
+                tx.execute("DELETE FROM generations WHERE seq = ?1", [seq])
+                    .map_err(db_error)?;
+            }
+        }
         let ok: String = tx
             .query_row("PRAGMA quick_check", [], |row| row.get(0))
             .map_err(db_error)?;
@@ -188,7 +214,7 @@ impl Index {
             return Err("Index promotion canceled or failed integrity check.".into());
         }
         tx.commit().map_err(db_error)?;
-        Ok(p)
+        Ok(Preview { active: true, ..p })
     }
     pub fn clear(&self) -> Result<()> {
         self.0
@@ -197,66 +223,161 @@ impl Index {
         Ok(())
     }
     pub fn history(&self, now: i64) -> Result<Vec<Preview>> {
-        let mut stmt = self
-            .0
-            .prepare("SELECT meta FROM generations ORDER BY seq DESC LIMIT 3")
-            .map_err(db_error)?;
-        let mut result = vec![];
-        for s in stmt
-            .query_map([], |row| row.get::<_, String>(0))
-            .map_err(db_error)?
-        {
-            let mut p: Preview = serde_json::from_str(&s.map_err(db_error)?)
-                .map_err(|_| "Corrupt index metadata.")?;
-            p.stale = now - date(&p.generated)? > 7 * 86400;
-            result.push(p)
-        }
-        Ok(result)
+        Ok(generations(&self.0, now)?
+            .into_iter()
+            .map(|(_, feed)| feed)
+            .collect())
     }
-    pub fn load(&self, now: i64) -> Result<LocalIndex> {
-        let data:Vec<u8>=self.0.query_row("SELECT data FROM generations WHERE length(data)<=16777216 ORDER BY seq DESC LIMIT 1",[],|row|row.get(0)).map_err(|_|"Import an offline index first.")?;
-        let (p, records) = decode(&data, now)?;
-        if self.history(now)?.first().map(|m| &m.sha256) != Some(&p.sha256) {
-            return Err("Index checksum mismatch.".into());
+
+    pub fn load_for(
+        &mut self,
+        now: i64,
+        keys: &[LookupKey],
+        cancel: &CancellationFlag,
+    ) -> Result<LocalIndex> {
+        let tx = self.0.transaction().map_err(db_error)?;
+        let rows = generations(&tx, now)?;
+        if rows.is_empty() {
+            return Err("Import an offline index first.".into());
         }
-        let mut packages: BTreeMap<String, Vec<String>> = BTreeMap::new();
-        for (id, r) in &records {
-            if r.advisory.withdrawn.is_some() {
+        let mut index = LocalIndex::default();
+        for key in keys {
+            index
+                .packages
+                .entry((key.ecosystem.clone(), key.canonical_name.clone()))
+                .or_default();
+            index
+                .sources
+                .entry(key.ecosystem.clone())
+                .or_insert_with(|| SourceStatus {
+                    source_id: format!("offline-osv/{}", key.ecosystem),
+                    display_name: format!("Offline OSV · {}", key.ecosystem),
+                    revision: None,
+                    freshness: SourceFreshness::Unavailable,
+                    updated_at: None,
+                    is_sample: false,
+                    note: None,
+                });
+        }
+        for (seq, mut meta) in rows.into_iter().filter(|(_, f)| f.active) {
+            if cancel.is_canceled() {
+                break;
+            }
+            let Some(source) = index.sources.get_mut(&meta.ecosystem) else {
                 continue;
+            };
+            let data: Vec<u8> = tx
+                .query_row(
+                    "SELECT data FROM generations WHERE seq = ?1",
+                    [seq],
+                    |row| row.get(0),
+                )
+                .map_err(db_error)?;
+            let (p, records) = decode(&data, now)?;
+            meta.active = false;
+            if p != meta {
+                return Err("Index metadata or checksum mismatch.".into());
             }
-            for a in &r.advisory.affected {
-                packages
-                    .entry(a.package_name.clone())
-                    .or_default()
-                    .push(id.clone());
-            }
-        }
-        Ok(LocalIndex {
-            p,
-            records,
-            packages,
-        })
-    }
-}
-pub struct LocalIndex {
-    p: Preview,
-    records: BTreeMap<String, DetailedAdvisoryRecord>,
-    packages: BTreeMap<String, Vec<String>>,
-}
-impl AdvisoryLookup for LocalIndex {
-    fn source_status(&self) -> SourceStatus {
-        SourceStatus {
-            source_id: "offline-osv".into(),
-            display_name: format!("Offline OSV · {}", self.p.ecosystem),
-            revision: Some(self.p.sha256.clone()),
-            freshness: if self.p.stale {
+            source.revision = Some(p.sha256);
+            source.updated_at = Some(p.generated);
+            source.note = Some(p.license);
+            source.freshness = if p.stale {
                 SourceFreshness::Stale
             } else {
                 SourceFreshness::Fresh
+            };
+            if p.stale {
+                continue;
+            }
+            for (id, mut r) in records {
+                if r.advisory.withdrawn.is_some() {
+                    continue;
+                }
+                let mut relevant = false;
+                for a in &r.advisory.affected {
+                    if let Some(ids) = index
+                        .packages
+                        .get_mut(&(a.ecosystem.clone(), a.package_name.clone()))
+                    {
+                        ids.push(id.clone());
+                        relevant = true;
+                    }
+                }
+                if relevant {
+                    r.advisory
+                        .provenance
+                        .source_id
+                        .clone_from(&source.source_id);
+                    r.advisory.provenance.revision.clone_from(&meta.sha256);
+                    // Protocol v1 retrieves details by ID alone. Do not mix two feeds' details.
+                    if index.records.insert(id, r).is_some() {
+                        return Err("Conflicting advisory ID across offline feeds.".into());
+                    }
+                }
+            }
+        }
+        Ok(index)
+    }
+}
+
+fn generations(db: &Connection, now: i64) -> Result<Vec<(i64, Preview)>> {
+    // Allow one staged import before pruning history in the write transaction.
+    const MAX_ROWS: usize = ECOSYSTEMS.len() * GENERATIONS_PER_ECOSYSTEM + 1;
+    let mut stmt = db
+        .prepare("SELECT seq, meta, length(data) FROM generations ORDER BY seq DESC LIMIT ?1")
+        .map_err(db_error)?;
+    let mut result = Vec::new();
+    let mut seen = BTreeSet::new();
+    for row in stmt
+        .query_map([MAX_ROWS + 1], |row| {
+            Ok((
+                row.get(0)?,
+                row.get::<_, String>(1)?,
+                row.get::<_, usize>(2)?,
+            ))
+        })
+        .map_err(db_error)?
+    {
+        let (seq, raw, bytes) = row.map_err(db_error)?;
+        let mut p: Preview = serde_json::from_str(&raw).map_err(|_| "Corrupt index metadata.")?;
+        if result.len() >= MAX_ROWS || p.bytes != bytes || bytes > 16 * 1024 * 1024 {
+            return Err("Invalid offline index size.".into());
+        }
+        p.stale = now - date(&p.generated)? > 7 * 86400;
+        p.active = seen.insert(p.ecosystem.clone());
+        result.push((seq, p));
+    }
+    Ok(result)
+}
+
+#[derive(Default)]
+pub struct LocalIndex {
+    pub sources: BTreeMap<String, SourceStatus>,
+    records: BTreeMap<String, DetailedAdvisoryRecord>,
+    packages: BTreeMap<(String, String), Vec<String>>,
+}
+impl AdvisoryLookup for LocalIndex {
+    fn source_status(&self) -> SourceStatus {
+        if self.sources.len() == 1 {
+            return self.sources.values().next().unwrap().clone();
+        }
+        SourceStatus {
+            source_id: "offline-osv".into(),
+            display_name: "Offline OSV".into(),
+            revision: None,
+            freshness: if !self.sources.is_empty()
+                && self
+                    .sources
+                    .values()
+                    .all(|s| s.freshness == SourceFreshness::Fresh)
+            {
+                SourceFreshness::Fresh
+            } else {
+                SourceFreshness::Unavailable
             },
-            updated_at: Some(self.p.generated.clone()),
+            updated_at: None,
             is_sample: false,
-            note: Some(self.p.license.clone()),
+            note: None,
         }
     }
     fn query_keys(&self, keys: &[LookupKey]) -> BTreeMap<String, LookupResult> {
@@ -269,14 +390,21 @@ impl AdvisoryLookup for LocalIndex {
             reason: s.into(),
             retryable: false,
         };
-        if self.p.stale {
-            return failed("Offline index is older than seven days.");
+        match self.sources.get(&k.ecosystem).map(|s| s.freshness) {
+            Some(SourceFreshness::Fresh) => {}
+            Some(SourceFreshness::Stale) => {
+                return failed("Offline index is older than seven days.")
+            }
+            _ => return failed("Ecosystem absent from the local index."),
         }
-        if k.ecosystem != self.p.ecosystem {
-            return failed("Ecosystem absent from the local index.");
-        }
+        let Some(candidates) = self
+            .packages
+            .get(&(k.ecosystem.clone(), k.canonical_name.clone()))
+        else {
+            return failed("Package was not loaded from the offline index.");
+        };
         let mut ids = vec![];
-        for id in self.packages.get(&k.canonical_name).into_iter().flatten() {
+        for id in candidates {
             let r = &self.records[id];
             match crate::ranges::matches_record(
                 r,

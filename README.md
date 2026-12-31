@@ -214,7 +214,11 @@ The prompt uses confirmed public dependency evidence, CVE or advisory links, rep
 
 ### Enable advisory checks
 
-**Offline** — in **Settings → Offline advisory index**, enter the path to a trusted JSON or gzip feed. Select **Review file**, check its source, date, license, size and SHA-256 digest, then select **Import reviewed file**. Open the project in **Offline OSV index** mode. Only the latest imported ecosystem is active. Feeds older than seven days are stale. The [feed format and limits](docs/SUPPORT.md#optional-local-evidence) describe the required envelope.
+**Offline** — in **Settings → Offline advisory index**, enter the path to a trusted JSON or gzip feed. Select **Review file**, check its source, date, license, size and SHA-256 digest, then select **Import reviewed file**. Open the project in **Offline OSV index** mode. Feeds older than seven days are stale. The [feed format and limits](docs/SUPPORT.md#optional-local-evidence) describe the required envelope.
+
+**Mixed projects in the current source build** — repeat the import for each ecosystem. For example, import npm and RubyGems separately for a Rails app with a JavaScript frontend. The latest import for each ecosystem is active. **Index history** shows earlier imports. The v1.0 downloads use only the last import overall.
+
+In scan setup, review the public version counts and feed dates. **Manage feeds** opens Settings. Return to **Overview** to refresh the preview without losing the selected mode or installed-package option. Scan becomes available when at least one required feed is current. Missing or stale feeds leave partial coverage. The scanner never switches to online lookup automatically.
 
 **Online** — select **OSV online** and press **Scan** after reviewing the listed versions. If **OSV approval required** appears, the local scan has finished but public queries are waiting for permission. Select **Review public lookups** in Overview. Check the exact ecosystem, name and version combinations for `https://api.osv.dev`. Choose **Approve and rescan** only if you agree to send those keys. Approval lasts 30 days and new keys need review. Revoke access in Settings or under **Project → Manage OSV approval**.
 

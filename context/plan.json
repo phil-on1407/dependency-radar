@@ -816,5 +816,16 @@
       "Check that every advertised feature has supporting tests or is explicitly marked unavailable. Record artifact integrity and tests on actual hosts.",
       "Run the handoff validator, record remaining owner actions, and leave an accurate final release decision. No action should publish, tag or send data."
     ]
+  },
+  {
+    "id": "57",
+    "title": "Scan mixed ecosystems with local OSV feeds",
+    "file": "prompts/57-offline-ecosystems.md",
+    "phase": "11 · Post-release improvements",
+    "skills": ["radar-advisory", "radar-privacy", "radar-desktop", "radar-verify"],
+    "checks": [
+      "Verify mixed offline scans, isolated refreshes, stale or absent feeds, rollback and target checks.",
+      "Check desktop coverage, CLI exit codes and offline behavior with synthetic data."
+    ]
   }
 ]
