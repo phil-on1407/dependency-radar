@@ -1,4 +1,19 @@
-# Release status · 2026-12-31
+# Release status · 2027-01-01
+
+## v1.2.1 · 1.2.1
+
+The [release notes](releases/v1.2.1.md) and [step 63](../context/progress/63.json) cover local CycloneDX 1.7 comparison. The protocol remains 1.0.0. Existing 1.6 export and the macOS-only Network preview are unchanged.
+
+Apple silicon, macOS 15.7.7. The extracted ZIP passed strict ad hoc signature verification and two launches using an isolated profile with SQLite integrity checks. The DMG passed integrity verification. The CLI and VSIX passed extraction and smoke tests. These hashes apply only to local builds.
+
+| Local package | SHA-256 |
+|---|---|
+| `philon-radar-1.2.1-darwin-arm64.vsix` | `5a27e402209c4c885bf4402002f0b66cc9ff484b7c1af2b34e745fdaf65e0e24` |
+| `philon-radar-1.2.1-macos-arm64.tar.gz` | `3f444aecdb9397117f27a609ffe1a04e98ea2891c8335adfb25dd79da2d697ee` |
+| `philon-radar-desktop-1.2.1-macos-arm64.dmg` | `f423f849963014a4a86fbe8920423dc5c2015617ac6edd9a1ebd6ff6b5d48851` |
+| `philon-radar-desktop-1.2.1-macos-arm64.zip` | `975388a26b939587db024787a601d8aa3425f7ebfd4c08fddb78fd461f78bc1e` |
+
+Require successful main smoke and all four packaging jobs on one commit before tagging. Verify all 16 public packages against the [published manifest](https://github.com/phil-on1407/dependency-radar/releases/download/v1.2.1/SHA256SUMS) after the workflow publishes. Native interactive checks on other hosts, screen readers, Apple notarization, Developer ID and Windows Authenticode remain outstanding. To roll back, use verified [v1.2 packages](releases/v1.2.md#downloads) with a compatible history backup. That reader accepts only 1.6 build documents.
 
 ## v1.2 · 1.2.0
 

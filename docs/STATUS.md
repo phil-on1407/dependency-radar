@@ -1,5 +1,9 @@
 # Dependency Radar status
 
+## 1.2.1 · 2027-01-01
+
+Compare a [CycloneDX build inventory](SUPPORT.md#build-evidence) from version 1.6 or 1.7 locally. Reports and the CLI share the comparison. See the [release notes](releases/v1.2.1.md) and [checks](../context/progress/63.json).
+
 ## 1.2.0 · 2026-12-31
 
 The macOS desktop has an opt-in **Network** tab independent of project selection. The [illustrated guide](../README.md#network-preview-on-macos) describes observed counters and coverage gaps. See the [v1.2 downloads](releases/v1.2.md#downloads) and [release checks](../context/progress/62.json). Windows and Linux monitoring, domain enrichment, payload inspection and blocking are outside this preview.

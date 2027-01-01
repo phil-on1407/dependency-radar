@@ -1,10 +1,15 @@
 # Release notes
 
+## [v1.2.1](https://github.com/phil-on1407/dependency-radar/releases/tag/v1.2.1)
+
+- Compare a CycloneDX 1.7 or 1.6 build JSON file against a lockfile scan in Reports or the CLI. Export stays at 1.6.
+- Keep version differences visible when a dependency list is missing. Mark the graph incomplete and reject malformed lists or duplicate references. See the [v1.2.1 downloads](docs/releases/v1.2.1.md#downloads).
+
 ## [v1.2](https://github.com/phil-on1407/dependency-radar/releases/tag/v1.2)
 
 - Inspect network activity for your macOS processes without opening a project. Select a time window, compare observed upload and download totals, inspect peer IPs and review transfer patterns.
 - Start explicitly, pause without counting intervening traffic and stop from any tab. Activity stays in memory for up to 15 minutes. No packet contents, URL inspection or online enrichment.
-- Follow the illustrated [offline scan](README.md#check-offline-coverage) and [Network](README.md#network-preview-on-macos) guides. See the [v1.2 downloads](README.md#download-dependency-radar-v12).
+- Follow the illustrated [offline scan](README.md#check-offline-coverage) and [Network](README.md#network-preview-on-macos) guides. See the [v1.2 downloads](docs/releases/v1.2.md#downloads).
 
 ## [v1.1](https://github.com/phil-on1407/dependency-radar/releases/tag/v1.1)
 

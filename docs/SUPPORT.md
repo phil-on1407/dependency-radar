@@ -15,7 +15,7 @@ These are planned targets. Replace Planned only after fixture and integration te
 | 47 | Maven and Gradle | Resolved graph versus declaration | Supported within the profile below |
 | 48 | NuGet | Framework and runtime target | Supported within the profile below |
 | 49 | Dart and Flutter | Inventory versus proven dependency edges | Supported within the profile below |
-| 51 | CycloneDX | Built artifact versus source repository | CycloneDX JSON 1.6 public component export and local build comparison |
+| 51 | CycloneDX | Built artifact versus source repository | CycloneDX JSON 1.6 public component export and local 1.6 or 1.7 build comparison |
 
 Each adapter needs a versioned fixture, malformed input, unknown source, unresolved range, duplicate identity, platform or optional variant if applicable, explicit OSV mapping, comparison tests, offline behavior and parity across surfaces. When a format provides only a flat inventory, do not infer parentage.
 
@@ -60,4 +60,8 @@ Format references are the [pnpm file types](https://github.com/pnpm/pnpm/blob/ma
 
 ### Build evidence
 
-Use Reports or `sbom --input SCAN.json --artifact NAME` to produce a [CycloneDX 1.6](https://github.com/CycloneDX/specification/blob/1.6/schema/bom-1.6.schema.json) document. Supply `--build BUILD.json` for a local comparison. The profile requires metadata.timestamp and a matching application name with a unique bom-ref. Dependencies refer to unique component refs. Only unqualified, versioned PURLs of known types participate in version-set differences. Unknown coordinates remain unresolved. Export contains exact public packages and edges between included components only. Missing edges never imply execution or the absence of a dependency. Build evidence is not merged into source scans.
+Use Reports or `sbom --input SCAN.json --artifact NAME` to produce a [CycloneDX 1.6](https://github.com/CycloneDX/specification/blob/1.6/schema/bom-1.6.schema.json) document. Supply `--build BUILD.json` for a local comparison of a CycloneDX 1.6 or [1.7](https://cyclonedx.org/docs/1.7/json/) JSON file up to 16 MiB. The reader compares up to 50,000 top-level components. It does not validate the entire specification or expand nested components or services.
+
+The profile requires `metadata.timestamp` and a matching application name with a unique bom-ref. Each dependency row must reference a known component or the application once. Each `dependsOn` list must contain unique, known references. A missing row or omitted list leaves `graphComplete` false. An explicit empty list declares no dependencies for that row. Other relationships such as `provides` are outside the comparison.
+
+Only unqualified, versioned PURLs of known types participate in version-set differences. Unknown coordinates remain unresolved. Export contains exact public packages and edges between included components only. Missing edges never imply execution or the absence of a dependency. Build evidence is not merged into source scans.

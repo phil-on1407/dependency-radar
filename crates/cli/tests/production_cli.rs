@@ -352,3 +352,37 @@ fn packaged_demo_needs_no_checkout_and_scans_never_write_history_into_target() {
     assert_eq!(denied.status.code(),Some(1));
     assert!(!db.exists());
 }
+
+#[test]
+fn sbom_compares_17_locally_and_keeps_export_at_16() {
+    let temp = TempDir::new("sbom");
+    let input = temp.write("scan.json", include_str!("../../../examples/protocol/full-scan.v1.json"));
+    let mut command = Command::new(bin_path());
+    command.args(["sbom", "--artifact", "demo", "--input"]).arg(input);
+    let result = command.output().unwrap();
+    assert!(result.status.success());
+    let mut doc: Value = serde_json::from_slice(&result.stdout).unwrap();
+    assert_eq!(doc["specVersion"], "1.6");
+    doc["specVersion"] = "1.7".into();
+    doc["metadata"]["timestamp"] = "2026-12-01T00:00:00Z".into();
+    doc["components"][0]["purl"] = "pkg:npm/sample-lib@1.2.3?source=SECRET_CANARY".into();
+    let build = temp.write("build.json", &doc.to_string());
+    command.arg("--build").arg(&build);
+    let result = command.output().unwrap();
+    assert!(result.status.success());
+    assert!(result.stderr.is_empty());
+    assert!(!String::from_utf8_lossy(&result.stdout).contains("SECRET_CANARY"));
+    let diff: Value = serde_json::from_slice(&result.stdout).unwrap();
+    assert_eq!(diff["schemaVersion"], "1.0.0");
+    assert_eq!(diff["unresolved"], 1);
+    assert_eq!(diff["onlyInBuild"], serde_json::json!([]));
+
+    doc["specVersion"] = "2.0".into();
+    fs::write(build, doc.to_string()).unwrap();
+    let result = command.output().unwrap();
+    assert_eq!(result.status.code(), Some(1));
+    assert!(result.stdout.is_empty());
+    let error = String::from_utf8(result.stderr).unwrap();
+    assert!(error.contains("1.6") && error.contains("1.7"));
+    assert!(!error.contains("SECRET_CANARY"));
+}

@@ -50,7 +50,7 @@ enum Commands {
     Ci { #[arg(long)] input:PathBuf, #[arg(long)] policy:Option<PathBuf>, #[arg(long)] baseline:Option<PathBuf> },
     /// Opt into local JavaScript and TypeScript syntax review.
     Usage { #[arg(long)] path:PathBuf, #[arg(long)] package:String },
-    /// Export a CycloneDX inventory, or compare a matching build document.
+    /// Export CycloneDX 1.6 JSON or compare a 1.6 or 1.7 build inventory locally.
     Sbom { #[arg(long)] input:PathBuf, #[arg(long)] artifact:String, #[arg(long)] build:Option<PathBuf> },
     /// Preview, import, inspect (status) or clear a private offline index.
     Index { operation:String, #[arg(long)] db:PathBuf, #[arg(long)] input:Option<PathBuf>, #[arg(long)] sha256:Option<String> },

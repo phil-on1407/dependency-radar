@@ -15,8 +15,8 @@ export function Sbom({ scan }: { scan: ScanReport }) {
     } catch (e) { setResult(e instanceof SyntaxError ? "Invalid build JSON." : String(e)); }
   }
   return <details>
-    <summary>CycloneDX 1.6 · lockfile and build evidence</summary>
-    <p>Export public locked components or compare a build with the same artifact name. Presence does not establish execution.</p>
+    <summary>CycloneDX · lockfile and build evidence</summary>
+    <p>Compare a CycloneDX 1.6 or 1.7 JSON file for the same artifact. Export public locked packages in 1.6. A listed package may never run.</p>
     <div style={{display:"flex",gap:10,flexWrap:"wrap"}}>
       <input className="radar-input" aria-label="Artifact name" placeholder="Artifact name" value={artifact} onChange={e=>{setArtifact(e.target.value);setResult("");}} />
       <Button variant="secondary" disabled={!artifact} onClick={()=>void run()}>Generate SBOM</Button>

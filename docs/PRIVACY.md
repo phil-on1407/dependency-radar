@@ -31,6 +31,8 @@ Test with fake markers in paths, secret stores, metadata, headings and reference
 
 ## Additional data boundaries
 
+Reports and the CLI read the selected CycloneDX JSON locally. The comparison returns the artifact label, generation time, counts, graph status and package URL differences. It does not follow references or send build data to a provider. Build-only package names may be private. Review results before sharing them.
+
 The shared readers only receive allowlisted dependency files. Go checksums and POM requests cannot establish a selected release. NuGet restore assets require a separate explicit input. No loader, package manager, build tool or project hook runs during scanning.
 
 The local OSV index accepts one user-selected JSON envelope or gzip stream per import. SHA-256 binds review to import and cannot authenticate the publisher. SQLite stages each generation in a transaction and rejects incomplete feeds, future dates, unsafe archives, changed digests and excessive expansion. The latest import for each ecosystem remains active. Up to two older imports per ecosystem share the 128 MiB feed budget with active data. Clearing the index removes all generations logically. Storage backups may persist.

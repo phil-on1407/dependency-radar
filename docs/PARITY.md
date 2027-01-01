@@ -56,7 +56,7 @@ Each row links the assignment and its evidence record including implementation f
 | [48](../prompts/48-nuget.md) | Support .NET NuGet | W | W | P | U | NuGet locks. Explicit restore assets command only in CLI · [evidence](../context/progress/48.json) |
 | [49](../prompts/49-pub.md) | Support Flutter and Dart | W | W | P | U | Dart inventory. Optional saved graph · [evidence](../context/progress/49.json) |
 | [50](../prompts/50-offline-index.md) | Build an offline advisory index | W | W | P | U | [Multiple ecosystems](../context/progress/57.json) and [individual removal](../context/progress/58.json). VS Code reads an existing index selected for one scan. No editor import. |
-| [51](../prompts/51-sbom.md) | Add SBOM import and export | W | W | – | U | CycloneDX JSON 1.6 restricted profile · [evidence](../context/progress/51.json) |
+| [51](../prompts/51-sbom.md) | Add SBOM import and export | W | W | – | U | CycloneDX JSON 1.6 export and [1.6/1.7 comparison](SUPPORT.md#build-evidence) · [evidence](../context/progress/51.json) |
 | [52](../prompts/52-usage-evidence.md) | Add optional local usage evidence | W | W | – | U | Explicit syntactic JS/TS review. No reachability claim · [evidence](../context/progress/52.json) |
 | [53](../prompts/53-ci.md) | Export SARIF and enforce a CI policy | – | W | – | U | Local SARIF and owner policy · [evidence](../context/progress/53.json) |
 | [54](../prompts/54-portfolio.md) | Build the multi-project dashboard | W | – | – | U | Project tree, GitHub URL import, local KEV and EPSS, bounded refresh · [evidence](../context/progress/54.json) |

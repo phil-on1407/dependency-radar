@@ -97,3 +97,4 @@ Execute in numeric order. The active receipt or first missing receipt determines
 - [60 · Plan opt-in application network monitoring](60-network-plan.md)
 - [61 · Implement the macOS Network preview for 1.2](61-network.md)
 - [62 · Verify and release Dependency Radar v1.2](62-release.md)
+- [63 · Compare CycloneDX 1.7 build inventories locally](63-cyclonedx-17.md)

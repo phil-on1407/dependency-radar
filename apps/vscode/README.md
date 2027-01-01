@@ -8,10 +8,10 @@ No desktop installation, account, subscription, runtime download, or AI key is r
 
 ```bash
 # VS Code
-code --install-extension philon-radar-1.2.0-<platform>-<arch>.vsix
+code --install-extension philon-radar-1.2.1-<platform>-<arch>.vsix
 
 # Cursor
-cursor --install-extension philon-radar-1.2.0-<platform>-<arch>.vsix
+cursor --install-extension philon-radar-1.2.1-<platform>-<arch>.vsix
 ```
 
 - **Upgrade**: Install the newer matching platform `.vsix` over the existing version.

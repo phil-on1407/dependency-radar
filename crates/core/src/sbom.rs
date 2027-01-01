@@ -90,11 +90,11 @@ pub fn compare(scan: &ScanReport, artifact: &str, doc: &Value) -> Result<Value> 
     let meta = &doc["metadata"];
     let app = &meta["component"];
     if doc["bomFormat"] != "CycloneDX"
-        || doc["specVersion"] != "1.6"
+        || !matches!(doc["specVersion"].as_str(), Some("1.6" | "1.7"))
         || !safe(artifact)
         || app["name"] != artifact
     {
-        return Err("Expected a CycloneDX 1.6 document for the selected artifact.".into());
+        return Err("Expected a CycloneDX 1.6 or 1.7 document for the selected artifact.".into());
     }
     let generated = field(meta, "timestamp")?;
     chrono::DateTime::parse_from_rfc3339(generated).map_err(|_| "Invalid generation time.")?;
@@ -128,24 +128,32 @@ pub fn compare(scan: &ScanReport, artifact: &str, doc: &Value) -> Result<Value> 
     }
     let mut seen = BTreeSet::new();
     let mut count = 0;
-    for row in doc["dependencies"].as_array().into_iter().flatten() {
+    let dependencies = match doc.get("dependencies") {
+        None => &[][..],
+        Some(rows) => rows.as_array().ok_or("Invalid dependencies.")?.as_slice(),
+    };
+    let mut explicit_lists = true;
+    for row in dependencies {
         let id = field(row, "ref")?;
         if !refs.contains(id) || !seen.insert(id) {
             return Err("Unknown or duplicate dependency reference.".into());
         }
-        for child in row["dependsOn"]
-            .as_array()
-            .ok_or("Missing dependency list.")?
-        {
-            if !refs.contains(child.as_str().ok_or("Invalid reference.")?) {
-                return Err("Unknown component reference.".into());
+        let Some(list) = row.get("dependsOn") else {
+            explicit_lists = false;
+            continue;
+        };
+        let mut children = BTreeSet::new();
+        for child in list.as_array().ok_or("Invalid dependency list.")? {
+            let child = child.as_str().ok_or("Invalid reference.")?;
+            if !refs.contains(child) || !children.insert(child) {
+                return Err("Unknown or duplicate component reference.".into());
             }
             count += 1;
         }
     }
     let locked: BTreeSet<_> = scan.occurrences.iter().filter_map(purl).collect();
     Ok(
-        json!({"schemaVersion":"1.0.0","artifact":artifact,"generated":generated,"scope":"Build inventory only. Runtime execution is unknown.","components":components.len(),"unresolved":unresolved,"relationships":count,"graphComplete":seen==refs,
+        json!({"schemaVersion":"1.0.0","artifact":artifact,"generated":generated,"scope":"Build inventory only. Runtime execution is unknown.","components":components.len(),"unresolved":unresolved,"relationships":count,"graphComplete":explicit_lists && seen==refs,
  "onlyInBuild":build.difference(&locked).collect::<Vec<_>>(),"onlyInLock":locked.difference(&build).collect::<Vec<_>>() }),
     )
 }

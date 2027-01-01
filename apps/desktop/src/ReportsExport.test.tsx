@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import type { ProtocolEnvelope, ScanReport } from "@philon-radar/contracts";
+import { Sbom } from "./views/Sbom.js";
 import { ReportsView } from "./views/ReportsView.js";
 
 const mockScan: ProtocolEnvelope<ScanReport> = {
@@ -77,8 +78,28 @@ import {invoke} from "@tauri-apps/api/core";
 vi.mock("@tauri-apps/api/core",()=>({invoke:vi.fn()}));
 
 describe("ReportsView",()=>{
+  it("distinguishes 1.6 export from local 1.7 comparison", async () => {
+    const api = vi.mocked(invoke);
+    const document = { bomFormat: "CycloneDX", specVersion: "1.7" };
+    api.mockResolvedValueOnce({ graphComplete: false }).mockResolvedValueOnce({ specVersion: "1.6" });
+    render(<Sbom scan={mockScan.payload} />);
+    fireEvent.click(screen.getByText(/^CycloneDX/));
+    expect(screen.getByText(/Compare a CycloneDX 1.6 or 1.7/)).toBeVisible();
+    const input = screen.getByLabelText(/Compare build JSON/);
+    expect(input).toBeDisabled();
+    fireEvent.change(screen.getByLabelText("Artifact name"), { target: { value: "demo" } });
+    const file = { size: 100, text: async () => JSON.stringify(document) };
+    fireEvent.change(input, { target: { files: [file] } });
+    const output = await screen.findByLabelText("SBOM result");
+    expect(api).toHaveBeenLastCalledWith("sbom", { scan: mockScan.payload, artifact: "demo", document });
+    expect(output).toHaveValue(JSON.stringify({ graphComplete: false }, null, 2));
+    fireEvent.click(screen.getByRole("button", { name: "Generate SBOM" }));
+    await waitFor(() => expect(output).toHaveValue(JSON.stringify({ specVersion: "1.6" }, null, 2)));
+    expect(api).toHaveBeenLastCalledWith("sbom", { scan: mockScan.payload, artifact: "demo", document: null });
+  });
+
   it("saves exactly the reviewed Rust preview, handles cancellation and denied writes",async()=>{
-    const api=vi.mocked(invoke);
+    const api=vi.mocked(invoke).mockReset();
     api.mockResolvedValueOnce([]).mockResolvedValueOnce("# Report").mockResolvedValueOnce('{"findings":[]}')
       .mockResolvedValueOnce('{"paths":["src/lib"]}').mockResolvedValueOnce(false)
       .mockRejectedValueOnce("Permission denied").mockResolvedValueOnce(true);

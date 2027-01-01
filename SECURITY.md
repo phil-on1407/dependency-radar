@@ -25,4 +25,4 @@ Dependency Radar treats every scanned repository, manifest, lockfile, advisory p
 | `1.2.x` | Current release line. Security fixes are developed on `main`. |
 | `1.1.x` | Supported. |
 | `1.0.x` | Supported. See the v1.1 release notes before changing the offline index. |
-| `0.1.0` | Superseded local builds. Upgrade to v1.2. |
+| `0.1.0` | Superseded local builds. Upgrade to v1.2.1. |
