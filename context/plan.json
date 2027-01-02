@@ -875,5 +875,13 @@
     "phase": "11 · Post-release improvements",
     "skills": ["radar-contracts", "radar-privacy", "radar-interface", "radar-verify", "radar-release"],
     "checks": ["Test 1.6 and 1.7 comparisons, incomplete evidence, desktop and CLI parity, and release gates."]
+  },
+  {
+    "id": "64",
+    "title": "Scan Python pylock inventories and dependency references",
+    "file": "prompts/64-pylock.md",
+    "phase": "11 · Post-release improvements",
+    "skills": ["radar-parse", "radar-scanner", "radar-contracts", "radar-privacy", "radar-interface", "radar-editor", "radar-verify", "radar-release"],
+    "checks": ["Test local discovery, unique and ambiguous edges, offline matching, private sources, malformed files and release gates."]
   }
 ]

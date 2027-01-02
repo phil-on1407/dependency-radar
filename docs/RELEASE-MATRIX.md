@@ -1,4 +1,19 @@
-# Release status · 2027-01-01
+# Release status · 2027-01-02
+
+## v1.2.2 · 1.2.2
+
+[Step 64](../context/progress/64.json) covers Python pylock 1.0 scanning and replacement. See the [release notes](releases/v1.2.2.md). macOS 15.7.7 arm64, Rust 1.100.1, Node 22.24.0 and pnpm 10.8.1. The local builds below are separate from hosted downloads.
+
+| Local package | SHA-256 |
+|---|---|
+| `philon-radar-1.2.2-darwin-arm64.vsix` | `26b7aedc086164908018979b5330c4ddb9248867a10d97532e0b7e454b38f56c` |
+| `philon-radar-1.2.2-macos-arm64.tar.gz` | `270347ab7c03d4ded4a989aa7a87721ca494b175269c4e34c0d94bcb6bc35ede` |
+| `philon-radar-desktop-1.2.2-macos-arm64.dmg` | `70b8ffc5b76666d24ece02dce92f875859174e9d47c6778e31e890f24d4cb753` |
+| `philon-radar-desktop-1.2.2-macos-arm64.zip` | `381cfd74c10d3b25791a307a79879d08da80ab504292d9022787d41f912857d4` |
+
+The CLI and VSIX passed extraction and smoke checks. The packaged CLI checked both fixture packages against a synthetic offline PyPI index and found the expected advisory. VS Code 1.151.1 installed and removed the VSIX in an isolated profile. The ZIP passed strict ad hoc signature verification and two isolated launches with SQLite integrity checks. The DMG passed image verification. Native editor activation, Cursor, assistive technology, interactive installation on other hosts, Developer ID, notarization and Authenticode remain unverified.
+
+Require passing main smoke and all four packaging targets on one commit before tagging. After publication verify the [manifest](https://github.com/phil-on1407/dependency-radar/releases/download/v1.2.2/SHA256SUMS) against all 16 packages. To roll back, restore a compatible backup and verified [v1.2.1 binaries](releases/v1.2.1.md#downloads). They skip pylock files.
 
 ## v1.2.1 · 1.2.1
 

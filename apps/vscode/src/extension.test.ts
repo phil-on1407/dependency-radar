@@ -128,6 +128,23 @@ describe("VS Code / Cursor views, diagnostics, HTML isolation, and commands (Ste
     }
   });
 
+  it("groups pylock packages under their source file using the local CLI", async () => {
+    const root = resolve(process.cwd(), "../../fixtures/python/pylock");
+    const bridge = new CliBridge(findLocalCliBinary());
+    const { host, context, commands } = makeMockHost(true, root);
+    const ext = activateWithHost(context, host, bridge);
+    try {
+      await commands.get("philonRadar.scanWorkspace")?.();
+      const nodes = ext.treeProvider.getChildren();
+      const lock = nodes.find((n) => n.label === "pylock.toml");
+      assert.deepEqual(lock?.children?.map((n) => n.label).sort(), ["app-lib@2.0", "mini-util@1.2.3"]);
+      assert.ok(nodes.some((n) => n.label.includes("Advisory data has not been checked")));
+    } finally {
+      ext.dispose();
+      bridge.dispose();
+    }
+  });
+
   it("reads pnpm inventory through the CLI and locates incomplete workspace links", async () => {
     const root = resolve(process.cwd(), "../../fixtures/pnpm");
     const bridge = new CliBridge(findLocalCliBinary());

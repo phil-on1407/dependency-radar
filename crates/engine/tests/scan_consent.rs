@@ -547,3 +547,63 @@ fn cancel_under_load_stops_before_the_next_stage_without_persistence() {
     }
     assert_eq!(fs::read_to_string(repo.0.join("package-lock.json")).unwrap(), contents);
 }
+
+#[test]
+fn pylock_sends_only_approved_public_artifacts() {
+    let repo = TempRepo::new("pylock");
+    let data = format!("{}{}", include_str!("../../../fixtures/python/pylock/pylock.toml"), r#"
+[[packages]]
+name="private"
+version="1.0"
+index="https://CANARY.invalid/simple/"
+sdist={url="https://files.pythonhosted.org/packages/private.tar.gz"}
+dependencies=[]
+[[packages]]
+name="mixed"
+version="1.0"
+index="https://pypi.org/simple"
+wheels=[{url="https://files.pythonhosted.org/packages/mixed.whl"}, {path="CANARY.whl"}]
+dependencies=[]
+[[packages]]
+name="direct"
+version="1.0"
+archive={url="https://CANARY.invalid/a.zip"}
+dependencies=[]
+[[packages]]
+name="source"
+vcs={type="git",url="https://CANARY.invalid/repo",commit-id="CANARY"}
+dependencies=[]
+[[packages]]
+name="lookalike"
+version="1.0"
+sdist={url="https://files.pythonhosted.org.CANARY/packages/a.tar.gz"}
+dependencies=[]
+"#);
+    repo.write("sub/pylock.build.toml", &data);
+    let capture = CapturingLookup::default();
+    let mut policy = ProjectConsentPolicy {
+        project_key: project_key_for_root(&repo.0).unwrap(),
+        destination: OSV_API_DESTINATION.into(),
+        duration: ConsentDuration::OneTime,
+        approved_keys: ["app-lib@2.0", "private@1.0", "mixed@1.0", "direct@1.0", "lookalike@1.0"]
+            .map(|k| format!("PyPI/{k}")).into(),
+        revoked: false,
+    };
+    let scan = |mode, consent_policy: Option<&ProjectConsentPolicy>| {
+        run_repository_scan(RepositoryScanOptions {
+            root: &repo.0, mode, check_installed: false,
+            destination: OSV_API_DESTINATION, consent_policy, lookup: Some(&capture),
+            storage: None, cancel: &CancellationFlag::new(),
+        }).unwrap()
+    };
+    let local = scan(ScanMode::LocalOnly, Some(&policy));
+    assert_eq!(local.payload.occurrences.len(), 7);
+    assert!(!serde_json::to_string(&local).unwrap().contains("CANARY"));
+    assert!(!scan(ScanMode::AuthorizedOnline, None).coverage.complete);
+    assert!(capture.captured.borrow().is_empty());
+    assert_eq!(scan(ScanMode::AuthorizedOnline, Some(&policy)).coverage.checked_count, 1);
+    policy.revoke();
+    assert!(!scan(ScanMode::AuthorizedOnline, Some(&policy)).coverage.complete);
+    assert_eq!(*capture.captured.borrow(), ["PyPI/app-lib@2.0"]);
+    assert_eq!(fs::read_to_string(repo.0.join("sub/pylock.build.toml")).unwrap(), data);
+}

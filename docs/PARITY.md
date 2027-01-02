@@ -62,6 +62,7 @@ Each row links the assignment and its evidence record including implementation f
 | [54](../prompts/54-portfolio.md) | Build the multi-project dashboard | W | – | – | U | Project tree, GitHub URL import, local KEV and EPSS, bounded refresh · [evidence](../context/progress/54.json) |
 | [55](../prompts/55-parity.md) | Check feature parity and handoff recovery | W | W | P | U | Isolated source transfer and interruption rehearsal · [evidence](../context/progress/55.json) |
 | [56](../prompts/56-release-candidate.md) | Prepare the release candidate | P | P | P | U | See release matrix for actual host and blockers · [evidence](../context/progress/56.json) |
+| [64](../prompts/64-pylock.md) | Scan Python pylock 1.0 | W | W | P | U | Shared inventory and graph, CLI offline match, desktop replacement and editor bridge tests. Native editor UI pending · [evidence](../context/progress/64.json) |
 
 ## Project-only desktop update
 

@@ -5,6 +5,17 @@ use std::collections::BTreeMap;
 
 use crate::protocol::{ProtocolError, RelativeSourceLocation};
 
+/// Shared basename allowlist for default and named PEP 751 lock files.
+pub fn is_pylock_filename(name: &str) -> bool {
+    name == "pylock.toml"
+        || name
+            .strip_prefix("pylock.")
+            .and_then(|s| s.strip_suffix(".toml"))
+            .is_some_and(|s| {
+                !s.is_empty() && s.bytes().all(|b| b.is_ascii_alphanumeric() || b"-_".contains(&b))
+            })
+}
+
 /// Computes a deterministic portable identifier from logical components without host paths.
 pub fn stable_id(prefix: &str, parts: &[&str]) -> String {
     let mut hasher = Sha256::new();

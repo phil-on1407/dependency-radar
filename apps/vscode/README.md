@@ -4,14 +4,16 @@ Free, local-first, read-only dependency risk scanner for **VS Code** (`>= 1.90.0
 
 No desktop installation, account, subscription, runtime download, or AI key is required.
 
+Python `pylock.toml` and named locks such as `pylock.ci.toml` appear separately in the dependency tree. Review incomplete coverage when a reference matches multiple environments or a dependency list is missing.
+
 ## Manual VSIX Installation
 
 ```bash
 # VS Code
-code --install-extension philon-radar-1.2.1-<platform>-<arch>.vsix
+code --install-extension philon-radar-1.2.2-<platform>-<arch>.vsix
 
 # Cursor
-cursor --install-extension philon-radar-1.2.1-<platform>-<arch>.vsix
+cursor --install-extension philon-radar-1.2.2-<platform>-<arch>.vsix
 ```
 
 - **Upgrade**: Install the newer matching platform `.vsix` over the existing version.

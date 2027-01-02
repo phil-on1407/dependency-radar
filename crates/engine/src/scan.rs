@@ -174,7 +174,8 @@ pub(crate) fn read_inventory(
         for (manifest,lock) in [("Cargo.toml","Cargo.lock"),("composer.json","composer.lock"),("pyproject.toml","poetry.lock"),("go.sum","go.mod"),("pubspec.yaml","pubspec.lock")] {
             if group.contains_key(manifest)&&!group.contains_key(lock)
                 && !(manifest=="Cargo.toml" && nested_cargo.contains(&dir))
-                && !(manifest=="pyproject.toml" && group.contains_key("uv.lock")){
+                && !(manifest=="pyproject.toml" && (group.contains_key("uv.lock")
+                    || group.keys().any(|name| philon_radar_core::is_pylock_filename(name)))) {
                 issues.push(DiagnosticIssue{code:"missing_resolution".into(),level:DiagnosticLevel::Error,message:format!("Missing resolution for {manifest}. Selected versions are unknown."),location:None,retryable:false});
             }
         }

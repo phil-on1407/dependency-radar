@@ -70,7 +70,7 @@ export function HistoryCompare({projectKey,target,files}: {projectKey:string;tar
   return <section style={{overflowWrap:"anywhere"}}>
     <h1 className="demo-heading">Compare scans</h1>
     <p>Compare the current snapshot with a saved baseline from this project. Inventory alone cannot confirm a fix.</p>
-    {!projectKey.startsWith("github_") && <Replacement scanId={target} files={files.filter(f=>/(^|\/)(package-lock\.json|Gemfile\.lock|pnpm-lock\.yaml|yarn\.lock|composer\.lock|uv\.lock|poetry\.lock|Cargo\.lock|gradle\.lockfile|packages\.lock\.json|pubspec\.lock)$/.test(f))}/>}
+    {!projectKey.startsWith("github_") && <Replacement scanId={target} files={files.filter(f=>/(^|\/)(package-lock\.json|Gemfile\.lock|pnpm-lock\.yaml|yarn\.lock|composer\.lock|uv\.lock|pylock(?:\.[A-Za-z0-9_-]+)?\.toml|poetry\.lock|Cargo\.lock|gradle\.lockfile|packages\.lock\.json|pubspec\.lock)$/.test(f))}/>}
     {list.length>0 && <div style={{display:"flex",gap:12,flexWrap:"wrap"}}>
       <select className="radar-select" aria-label="Baseline scan" value={baseline} disabled={status==="Comparing…"} onChange={e=>{setBaseline(e.target.value);setReport(undefined);}}>
         {list.map(s=><option key={s.scanId} value={s.scanId}>{new Date(s.endedAt).toLocaleString()} · {s.mode} · {s.status}</option>)}

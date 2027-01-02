@@ -16,6 +16,7 @@ These are planned targets. Replace Planned only after fixture and integration te
 | 48 | NuGet | Framework and runtime target | Supported within the profile below |
 | 49 | Dart and Flutter | Inventory versus proven dependency edges | Supported within the profile below |
 | 51 | CycloneDX | Built artifact versus source repository | CycloneDX JSON 1.6 public component export and local 1.6 or 1.7 build comparison |
+| 64 | Python pylock 1.0 | File, marker and optional dependency references | [Supported profile](#python-pylock-10) |
 
 Each adapter needs a versioned fixture, malformed input, unknown source, unresolved range, duplicate identity, platform or optional variant if applicable, explicit OSV mapping, comparison tests, offline behavior and parity across surfaces. When a format provides only a flat inventory, do not infer parentage.
 
@@ -65,3 +66,12 @@ Use Reports or `sbom --input SCAN.json --artifact NAME` to produce a [CycloneDX 
 The profile requires `metadata.timestamp` and a matching application name with a unique bom-ref. Each dependency row must reference a known component or the application once. Each `dependsOn` list must contain unique, known references. A missing row or omitted list leaves `graphComplete` false. An explicit empty list declares no dependencies for that row. Other relationships such as `provides` are outside the comparison.
 
 Only unqualified, versioned PURLs of known types participate in version-set differences. Unknown coordinates remain unresolved. Export contains exact public packages and edges between included components only. Missing edges never imply execution or the absence of a dependency. Build evidence is not merged into source scans.
+
+### Python pylock 1.0
+
+| Input | Coverage |
+|---|---|
+| [PEP 751](https://packaging.python.org/en/latest/specifications/pylock-toml/) in `pylock.toml` or `pylock.NAME.toml` | ASCII letters, digits, hyphen and underscore in NAME. Each file is independent. Read locked packages, normalize names and PEP 440 versions and retain marker variants. |
+| Dependency tables | Resolve a name or name plus version only when unique in this file. Missing lists, missing targets, ambiguous variants and other selectors mean partial coverage. An explicit empty list declares no package dependencies. Project roots, active environments, extras and installation remain unknown. |
+| Source | Only exact versions with public PyPI artifact evidence qualify for advisory review. Keep other indexes, local paths, VCS, direct archives and unknown origins out of lookups. |
+| Unsupported | Other lock versions and malformed input leave a gap. The inventory reader does not validate distributions, verify artifact hashes or install packages. |

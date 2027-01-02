@@ -14,6 +14,7 @@ pub use go::go_workspace_members;
 mod jvm;
 mod nuget;
 mod python;
+mod pylock;
 pub use nuget::assets;
 mod dart;
 mod yarn;
@@ -36,7 +37,10 @@ const READERS: &[(&str, &str, &str, Reader)] = &[
 
 pub fn parse_adjacent(project: &str, dir: &str, files: &Files) -> Vec<ParsedInventory> {
     let mut out = vec![];
-    for &(file, eco, parser, read) in READERS {
+    let pylocks = files.keys()
+        .filter(|name| philon_radar_core::is_pylock_filename(name))
+        .map(|name| (name.as_str(), "PyPI", "pylock-1.0", pylock::parse as Reader));
+    for (file, eco, parser, read) in READERS.iter().copied().chain(pylocks) {
         let Some(text) = files.get(file) else {
             continue;
         };

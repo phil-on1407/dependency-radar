@@ -1,5 +1,10 @@
 # Release notes
 
+## [v1.2.2](https://github.com/phil-on1407/dependency-radar/releases/tag/v1.2.2)
+
+- Scan Python `pylock.toml` and named locks across desktop, CLI and the bundled editor scanner. Review changes in a replacement lockfile locally.
+- Follow unambiguous dependency references even when only a name is recorded. Missing lists and ambiguous references leave coverage incomplete. See [v1.2.2 downloads](docs/releases/v1.2.2.md#downloads).
+
 ## [v1.2.1](https://github.com/phil-on1407/dependency-radar/releases/tag/v1.2.1)
 
 - Compare a CycloneDX 1.7 or 1.6 build JSON file against a lockfile scan in Reports or the CLI. Export stays at 1.6.

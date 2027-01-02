@@ -386,3 +386,34 @@ fn sbom_compares_17_locally_and_keeps_export_at_16() {
     assert!(error.contains("1.6") && error.contains("1.7"));
     assert!(!error.contains("SECRET_CANARY"));
 }
+
+#[test]
+fn pylock_matches_a_reviewed_offline_feed_and_reports_missing_graph_data() {
+    let repo = TempDir::new("pylock");
+    let lock = include_str!("../../../fixtures/python/pylock/pylock.toml");
+    repo.write("pylock.toml", lock);
+    let ext = TempDir::new("pylock_feed");
+    let db = ext.0.join("index.sqlite3");
+    let generated = chrono::Utc::now().to_rfc3339();
+    let feed = serde_json::json!({
+        "source":"OSV", "ecosystem":"PyPI", "generated":generated,
+        "license":"Synthetic", "complete":true, "records":[{
+            "id":"GHSA-0000-0000-0003", "modified":generated,
+            "affected":[{"package":{"ecosystem":"PyPI","name":"mini-util"},"versions":["1.2.3"]}]
+        }]
+    });
+    let path = ext.write("feed.json", &feed.to_string());
+    let digest = philon_radar_engine::index_action(&db, "preview", Some(&path), None).unwrap().remove(0).sha256;
+    philon_radar_engine::index_action(&db, "import", Some(&path), Some(&digest)).unwrap();
+    for (input, code) in [(lock.to_owned(), 0), (lock.replace("dependencies = []", ""), 3)] {
+        repo.write("pylock.toml", &input);
+        let output = Command::new(bin_path()).args(["scan", "--path"]).arg(&repo.0)
+            .args(["--mode", "offline-index", "--index"]).arg(&db).args(["--format", "json"]).output().unwrap();
+        assert_eq!(output.status.code(), Some(code), "{}", String::from_utf8_lossy(&output.stderr));
+        let result: Value = serde_json::from_slice(&output.stdout).unwrap();
+        assert_eq!(result["schemaVersion"], "1.0.0");
+        assert_eq!(result["coverage"]["checkedCount"], 2);
+        assert_eq!(result["payload"]["findings"][0]["advisoryId"], "GHSA-0000-0000-0003");
+        assert_eq!(result["coverage"]["complete"], code == 0);
+    }
+}

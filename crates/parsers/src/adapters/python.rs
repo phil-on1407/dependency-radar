@@ -1,5 +1,5 @@
 use super::*;
-fn normalize(name: &str) -> String {
+pub(super) fn normalize(name: &str) -> String {
     name.split(['.', '_', '-'])
         .filter(|s| !s.is_empty())
         .collect::<Vec<_>>()

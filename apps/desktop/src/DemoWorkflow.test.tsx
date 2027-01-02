@@ -710,3 +710,16 @@ it("previews a selected replacement without starting an advisory lookup",async()
   expect(screen.getByText("lib@2")).toBeTruthy();
   expect(invoke).toHaveBeenCalledWith("compare_replacement",{scanId:"real-scan",relative:"web/package-lock.json"});
 });
+
+it("offers only recognized pylock files for local replacement",async()=>{
+  const {HistoryCompare}=await import("./views/HistoryCompare.js");
+  vi.mocked(invoke).mockReset().mockImplementation(async cmd=>cmd==="compare_replacement"?null:[]);
+  render(<HistoryCompare projectKey="repo" target="scan" files={["pylock.toml","sub/pylock.ci-1.toml","pylock.a.b.toml","pyproject.toml"]}/>);
+  fireEvent.click(screen.getByText("Preview a replacement lockfile"));
+  const select=screen.getByLabelText("Lockfile to replace");
+  expect(screen.getAllByRole("option").map(o=>o.textContent)).toEqual(["pylock.toml","sub/pylock.ci-1.toml"]);
+  fireEvent.change(select,{target:{value:"sub/pylock.ci-1.toml"}});
+  fireEvent.click(screen.getByText("Choose replacement…"));
+  expect(await screen.findByText("Selection canceled.")).toBeTruthy();
+  expect(invoke).toHaveBeenCalledWith("compare_replacement",{scanId:"scan",relative:"sub/pylock.ci-1.toml"});
+});

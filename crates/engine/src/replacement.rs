@@ -81,6 +81,7 @@ pub fn compare(
                     | PnpmLockfile
                     | YarnLockfile
                     | ComposerLockfile
+                    | Pylock
                     | UvLockfile
                     | PoetryLockfile
                     | CargoLockfile

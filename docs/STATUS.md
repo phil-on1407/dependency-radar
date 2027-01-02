@@ -1,5 +1,9 @@
 # Dependency Radar status
 
+## 1.2.2 · 2027-01-02
+
+Scan [Python pylock 1.0](SUPPORT.md#python-pylock-10) across the shared engine. Named locks stay separate. An inventory can contain several environment variants. Missing lists and ambiguous references remain incomplete. See the [release notes](releases/v1.2.2.md) and [checks](../context/progress/64.json).
+
 ## 1.2.1 · 2027-01-01
 
 Compare a [CycloneDX build inventory](SUPPORT.md#build-evidence) from version 1.6 or 1.7 locally. Reports and the CLI share the comparison. See the [release notes](releases/v1.2.1.md) and [checks](../context/progress/63.json).

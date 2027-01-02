@@ -1,0 +1,15 @@
+lock-version = "1.0"
+created-by = "fixture"
+
+[[packages]]
+name = "app-lib"
+version = "2.0"
+index = "https://pypi.org/simple/"
+dependencies = [{name = "mini-util"}]
+sdist = {url = "https://files.pythonhosted.org/packages/app-lib-2.0.tar.gz", hashes = {sha256 = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}}
+
+[[packages]]
+name = "mini-util"
+version = "1.2.3"
+dependencies = []
+wheels = [{url = "https://files.pythonhosted.org/packages/mini_util-1.2.3-py3-none-any.whl", hashes = {sha256 = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"}}]

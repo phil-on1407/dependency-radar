@@ -98,3 +98,4 @@ Execute in numeric order. The active receipt or first missing receipt determines
 - [61 · Implement the macOS Network preview for 1.2](61-network.md)
 - [62 · Verify and release Dependency Radar v1.2](62-release.md)
 - [63 · Compare CycloneDX 1.7 build inventories locally](63-cyclonedx-17.md)
+- [64 · Scan Python pylock inventories and dependency references](64-pylock.md)

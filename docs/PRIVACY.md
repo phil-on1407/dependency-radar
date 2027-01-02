@@ -31,6 +31,8 @@ Test with fake markers in paths, secret stores, metadata, headings and reference
 
 ## Additional data boundaries
 
+Python pylock files use the same read limits as other lockfiles. The reader never follows a source path or fetches a distribution. It retains a local digest of source and marker fields in the occurrence identity. Raw artifact URLs, source paths and hashes stay out of scan results. An eligible PyPI key requires an exact version without a local suffix and at least one distribution. Every wheel and source distribution must use `https://files.pythonhosted.org/packages/` without a path override. An explicit index must match `https://pypi.org/simple` with an optional trailing slash. Only the ecosystem, normalized name and version can enter an approved query. These checks do not authenticate the lock or the artifacts.
+
 Reports and the CLI read the selected CycloneDX JSON locally. The comparison returns the artifact label, generation time, counts, graph status and package URL differences. It does not follow references or send build data to a provider. Build-only package names may be private. Review results before sharing them.
 
 The shared readers only receive allowlisted dependency files. Go checksums and POM requests cannot establish a selected release. NuGet restore assets require a separate explicit input. No loader, package manager, build tool or project hook runs during scanning.
